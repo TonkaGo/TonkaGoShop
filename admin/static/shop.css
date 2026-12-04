@@ -1,0 +1,15 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+}
+
+.shop-admin {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.shop-admin nav {
+  display: flex;
+  gap: 12px;
+}
