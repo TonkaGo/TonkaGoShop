@@ -1,7 +1,7 @@
 # TonkaGoShop
 
 TonkaGoShop is an embedded e-commerce bundle for TonkaGo. It is maintained
-in a separate repository and does not modify or import TonkaGoCore internals.
+in a separate repository and does not modify or import TonkaGoCore intenals.
 
 ## Scope
 
