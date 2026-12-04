@@ -1,5 +1,11 @@
 package tonkagoshop
 
+import (
+	"net/http"
+
+	"github.com/tonkago/tonkago"
+)
+
 // Manifest describes the bundle without depending on TonkaGoCore internals.
 type Manifest struct {
 	Key         string           `json:"key"`
@@ -26,17 +32,17 @@ type Route struct {
 }
 
 // BundleManifest is the immutable public description of the initial shop bundle.
-var BundleManifest = Manifest{
+var BundleManifest = tonkago.BundleManifest{
 	Key:         "shop",
 	Name:        "TonkaGoShop",
 	Version:     "0.1.0",
 	Description: "E-commerce bundle for TonkaGo",
-	Navigation: []NavigationItem{
+	Navigation: []tonkago.BundleNavigationItem{
 		{Key: "shop", Label: "Shop", Icon: "storefront", Route: "/admin/plugins/shop"},
 		{Key: "shop-products", Label: "Products", Parent: "shop", Route: "/admin/plugins/shop/products"},
 		{Key: "shop-orders", Label: "Orders", Parent: "shop", Route: "/admin/plugins/shop/orders"},
 	},
-	Routes: []Route{
+	Routes: []tonkago.BundleRoute{
 		{Method: "GET", Path: "/admin/plugins/shop"},
 		{Method: "GET", Path: "/admin/plugins/shop/products"},
 		{Method: "GET", Path: "/admin/plugins/shop/orders"},
@@ -44,4 +50,22 @@ var BundleManifest = Manifest{
 	},
 	ClassKeys: []string{"Product", "CartItem", "Cart", "Order"},
 	BrickKeys: []string{"product-list", "cart", "checkout", "add-to-cart"},
+}
+
+// Bundle implements the public TonkaGo bundle contract.
+var _ tonkago.Bundle = shopBundle{}
+
+type shopBundle struct{}
+
+func (shopBundle) Manifest() tonkago.BundleManifest {
+	return BundleManifest
+}
+
+func (shopBundle) AdminHandler() http.Handler {
+	return http.HandlerFunc(serveAdmin)
+}
+
+// Bundle returns the TonkaGoShop bundle for registration with tonkago.WithBundle.
+func Bundle() tonkago.Bundle {
+	return shopBundle{}
 }
