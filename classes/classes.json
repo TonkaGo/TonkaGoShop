@@ -1,0 +1,48 @@
+[
+  {
+    "key": "Product",
+    "name": "Product",
+    "group_name": "Shop",
+    "fields": {
+      "title": {"type": "input", "localized": true, "required": true},
+      "price": {"type": "number", "required": true},
+      "stock": {"type": "number", "required": true},
+      "images": {"type": "assets"},
+      "active": {"type": "checkbox"}
+    }
+  },
+  {
+    "key": "CartItem",
+    "name": "Cart Item",
+    "group_name": "Shop",
+    "fields": {
+      "product": {"type": "relation", "allowed_classes": ["Product"], "required": true},
+      "quantity": {"type": "number", "required": true},
+      "price_snapshot": {"type": "number", "required": true}
+    }
+  },
+  {
+    "key": "Cart",
+    "name": "Cart",
+    "group_name": "Shop",
+    "fields": {
+      "items": {"type": "relations", "allowed_classes": ["CartItem"]},
+      "total": {"type": "number", "required": true},
+      "status": {"type": "select", "options": ["active", "checkout", "ordered", "abandoned"]}
+    }
+  },
+  {
+    "key": "Order",
+    "name": "Order",
+    "group_name": "Shop",
+    "fields": {
+      "number": {"type": "input", "required": true},
+      "cart": {"type": "relation", "allowed_classes": ["Cart"], "required": true},
+      "total": {"type": "number", "required": true},
+      "status": {"type": "select", "options": ["open", "paid", "shipped", "cancelled", "refunded"]},
+      "customer_email": {"type": "input", "required": true},
+      "customer_name": {"type": "input", "required": true},
+      "customer_address": {"type": "textarea", "required": true}
+    }
+  }
+]
