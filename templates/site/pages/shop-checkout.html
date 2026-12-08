@@ -1,7 +1,6 @@
 {{ define "content" }}
 <section class="shop-section">
   <h1>Bestellung</h1>
-  {{ if .Form.Preview }}<p class="shop-note">Vorschau: Bestellen ist deaktiviert.</p>{{ end }}
   {{ if .Form.Flash }}<p class="shop-note"><strong>{{ .Form.Flash }}</strong></p>{{ end }}
   {{ if .Controller.Product }}
     {{ $product := .Controller.Product }}
