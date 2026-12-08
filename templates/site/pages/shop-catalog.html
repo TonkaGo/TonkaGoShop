@@ -1,0 +1,18 @@
+{{ define "content" }}
+<section class="shop-section">
+  <h1>Shop</h1>
+  {{ if .Controller.Products.Items }}
+    <ul class="shop-catalog">
+      {{ range .Controller.Products.Items }}
+        <li>
+          <strong>{{ if .Data.title }}{{ .Data.title }}{{ else }}{{ .Key }}{{ end }}</strong>
+          {{ if .Data.price }} — CHF {{ .Data.price }}{{ end }}
+          <a href="/shop/produkt?product={{ .Key }}">Details &amp; Bestellen</a>
+        </li>
+      {{ end }}
+    </ul>
+  {{ else }}
+    <p>Noch keine Produkte im Katalog.</p>
+  {{ end }}
+</section>
+{{ end }}

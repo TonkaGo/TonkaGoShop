@@ -1,0 +1,14 @@
+{{ define "content" }}
+<section class="shop-section">
+  <h1>Produkt</h1>
+  {{ if .Controller.Product }}
+    {{ $product := .Controller.Product }}
+    <h2>{{ if $product.Data.title }}{{ $product.Data.title }}{{ else }}{{ $product.Key }}{{ end }}</h2>
+    {{ if $product.Data.price }}<p><strong>CHF {{ $product.Data.price }}</strong></p>{{ end }}
+    {{ if $product.Data.description }}<p>{{ $product.Data.description }}</p>{{ end }}
+    <p><a href="/shop/bestellung?product={{ $product.Key }}">Jetzt bestellen</a></p>
+  {{ else }}
+    <p>Produkt nicht gefunden. <a href="/shop">Zurück zum Katalog</a>.</p>
+  {{ end }}
+</section>
+{{ end }}

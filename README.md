@@ -55,3 +55,22 @@ func main() {
 
 The bundle is compiled into the TonkaGo binary. It is not loaded from
 `TONKAGO_DATA_DIR` or `TONKAGO_EXTENSIONS_DIR`.
+
+## Small shop (public site)
+
+The package `shop` (import path `github.com/TonkaGo/TonkaGoShop/shop`)
+provides the public site part: catalog, product detail and a direct
+checkout on the protected form pipeline (CSRF, rate limit, field errors,
+local redirect, signed flash cookie).
+
+- Orders are stored as validated unpublished `shop_order` objects under
+  `/shop-bestellungen` (system identity; the controller decides the
+  flow, the core enforces validation).
+- Confirmation mail: publish the `site/emails/shop-order-confirm.html`
+  document and set `TONKAGO_SHOP_ORDER_DOCUMENT_ID`; an operator copy
+  rides along as Bcc with `TONKAGO_SHOP_BCC` (envelope only).
+- Templates live in `templates/site/...`; copy them into the project
+  theme (`cp -r templates/site/* <project>/templates/site/`).
+
+Register the site part from the project binary together with the
+bundle (see `cmd/tonkago` in the skeleton for the working example).

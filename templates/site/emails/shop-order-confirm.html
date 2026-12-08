@@ -1,0 +1,12 @@
+{{ define "content" }}
+<h2>Danke für deine Bestellung</h2>
+<p>Hallo {{ if .Data.Name }}{{ .Data.Name }}{{ else }}liebe Kundin, lieber Kunde{{ end }},</p>
+<p>wir haben deine Bestellung erhalten:</p>
+<ul>
+  <li>Produkt: {{ .Data.Product }}</li>
+  <li>Stückzahl: {{ .Data.Quantity }}</li>
+  <li>Stückpreis: CHF {{ .Data.Price }}</li>
+  <li>Bestellnummer: {{ .Data.OrderID }}</li>
+</ul>
+<p>Dein TonkaGo-Shop-Team</p>
+{{ end }}
