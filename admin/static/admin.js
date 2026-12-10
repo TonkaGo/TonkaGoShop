@@ -279,6 +279,9 @@
         ["Betrag", money(d.price_total != null ? d.price_total : (d.price != null ? d.price : d.unit_price), d.currency)],
         ["Produkt-Schl&uuml;ssel", d.product_key || d.product || ""]
       ];
+      if (d.unit_price != null && d.unit_price !== "") defs.push(["St\u00fcckpreis", money(d.unit_price, d.currency)]);
+      if (d.discounts) defs.push(["Rabatte", String(d.discounts)]);
+      if (d.code) defs.push(["Rabattcode", d.code]);
       body.innerHTML = "<dl>" + defs.map(function (p) {
         return "<dt>" + p[0] + "</dt><dd>" + esc(p[1]) + "</dd>";
       }).join("") + "</dl>";

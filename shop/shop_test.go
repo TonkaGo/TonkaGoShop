@@ -162,7 +162,7 @@ func TestCheckoutCreatesOrderWithFolderAndKey(t *testing.T) {
 	if len(objects.Folders) != 1 || objects.Folders[0] != ordersFolder {
 		t.Fatalf("folders = %v", objects.Folders)
 	}
-	if order.Data["quantity"] != "2" || order.Data["price"] != "2450" || order.Data["currency"] != "CHF" || order.Data["status"] != "open" {
+	if order.Data["quantity"] != "2" || order.Data["price"] != "4900" || order.Data["unit_price"] != "2450" || order.Data["discounts"] != "" || order.Data["code"] != "" || order.Data["currency"] != "CHF" || order.Data["status"] != "open" {
 		t.Fatalf("data = %v", order.Data)
 	}
 	if result.Flash == "" || !strings.Contains(result.Redirect, "ordered=1") {
@@ -177,6 +177,9 @@ func TestCheckoutCreatesOrderWithFolderAndKey(t *testing.T) {
 	}
 	if len(message.Bcc) != 1 || message.Bcc[0] != "shop@example.test" {
 		t.Fatalf("bcc = %v", message.Bcc)
+	}
+	if message.Data["Price"] != "CHF 49.00" || message.Data["UnitPrice"] != "CHF 24.50" {
+		t.Fatalf("mail prices = %v", message.Data)
 	}
 }
 
@@ -247,5 +250,115 @@ func TestRegistrationsShape(t *testing.T) {
 	}
 	if registrations[2].Form == nil {
 		t.Fatalf("checkout registration carries no form")
+	}
+}
+
+func TestCheckoutAppliesQuantityDiscount(t *testing.T) {
+	discount := &site.Object{
+		ID: 9, Key: "rabatt", Path: "/rabatt", ClassKey: "shop_discount",
+		Data: map[string]any{"kind": "quantity", "percent": 10, "min_quantity": 2, "active": true},
+	}
+	objects := &objectsFake{products: map[string]*site.Object{
+		"/shop/bohne-250g": testProduct(), "/rabatt": discount,
+	}}
+	mails := &mailsFake{}
+	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "77")
+	order := func(quantity string) site.NewObject {
+		request := site.FormRequest{
+			Objects: objects, Email: mails, RequestPath: "/shop/bestellung",
+			Values: url.Values{
+				"product": {"bohne-250g"}, "quantity": {quantity}, "name": {"Maria"},
+				"email": {"maria@example.test"}, "address": {"Musterstrasse 1, 8000 Zürich"},
+			},
+		}
+		if _, err := checkoutForm(context.Background(), request); err != nil {
+			t.Fatal(err)
+		}
+		return objects.Created[len(objects.Created)-1]
+	}
+	// 2 pieces reach the quantity threshold: 2450 -10% = 2205 per piece,
+	// 4410 in total.
+	created := order("2")
+	if got := created.Data["unit_price"]; got != "2205" {
+		t.Fatalf("unit_price = %v, want 2205", got)
+	}
+	if got := created.Data["price"]; got != "4410" {
+		t.Fatalf("price total = %v, want 4410", got)
+	}
+	if got := created.Data["discounts"]; got != "quantity -10%" {
+		t.Fatalf("discounts = %v", got)
+	}
+	if got := mails.messages[len(mails.messages)-1].Data["Price"]; got != "CHF 44.10" {
+		t.Fatalf("mail total = %v, want CHF 44.10", got)
+	}
+	// Below the threshold there is no discount.
+	created = order("1")
+	if got := created.Data["price"]; got != "2450" {
+		t.Fatalf("single price = %v, want 2450", got)
+	}
+	if got := created.Data["discounts"]; got != "" {
+		t.Fatalf("discounts below threshold = %v", got)
+	}
+}
+
+func TestCheckoutAppliesCodeDiscount(t *testing.T) {
+	discount := &site.Object{
+		ID: 10, Key: "code-rabatt", Path: "/code-rabatt", ClassKey: "shop_discount",
+		Data: map[string]any{"kind": "code", "percent": 20, "code": "TONKA20", "active": true},
+	}
+	objects := &objectsFake{products: map[string]*site.Object{
+		"/shop/bohne-250g": testProduct(), "/code-rabatt": discount,
+	}}
+	order := func(code string) (site.NewObject, map[string]string) {
+		request := site.FormRequest{
+			Objects: objects, RequestPath: "/shop/bestellung",
+			Values: url.Values{
+				"product": {"bohne-250g"}, "quantity": {"1"}, "name": {"Maria"},
+				"email": {"maria@example.test"}, "address": {"Musterstrasse 1, 8000 Zürich"},
+				"code": {code},
+			},
+		}
+		result, err := checkoutForm(context.Background(), request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(objects.Created) == 0 {
+			return site.NewObject{}, result.Errors
+		}
+		return objects.Created[len(objects.Created)-1], result.Errors
+	}
+	// Codes match case-insensitively; the submitted code is stored.
+	created, errs := order("tonka20")
+	if len(errs) > 0 {
+		t.Fatalf("errors = %v", errs)
+	}
+	if got := created.Data["unit_price"]; got != "1960" {
+		t.Fatalf("unit_price = %v, want 1960", got)
+	}
+	if got := created.Data["price"]; got != "1960" {
+		t.Fatalf("price = %v, want 1960", got)
+	}
+	if got := created.Data["discounts"]; got != "code -20%" {
+		t.Fatalf("discounts = %v", got)
+	}
+	if got := created.Data["code"]; got != "tonka20" {
+		t.Fatalf("stored code = %v", got)
+	}
+	// An unknown code simply does not discount.
+	created, _ = order("NOPE")
+	if got := created.Data["price"]; got != "2450" {
+		t.Fatalf("price with unknown code = %v, want 2450", got)
+	}
+	if got := created.Data["discounts"]; got != "" {
+		t.Fatalf("discounts with unknown code = %v", got)
+	}
+	// An overlong code is a validation error and creates no order.
+	before := len(objects.Created)
+	_, errs = order(strings.Repeat("x", 51))
+	if errs["code"] == "" {
+		t.Fatalf("missing code error: %v", errs)
+	}
+	if len(objects.Created) != before {
+		t.Fatalf("order created despite code error")
 	}
 }

@@ -83,7 +83,7 @@ func productPage(ctx context.Context, request site.PageRequest) (map[string]any,
 	}
 	return map[string]any{
 		"Product":  object,
-		"Price":    priceView(object.Data),
+		"Price":    applyCatalogDiscounts(priceView(object.Data), loadDiscounts(request.Objects)),
 		"Variants": productVariants,
 		"Currency": currentCurrencyEnv(),
 	}, nil
@@ -99,17 +99,28 @@ func checkoutPage(ctx context.Context, request site.PageRequest) (map[string]any
 	if err != nil {
 		return nil, fmt.Errorf("load shop product: %w", err)
 	}
-	return map[string]any{"Product": object}, nil
+	if object == nil {
+		return map[string]any{"Product": object}, nil
+	}
+	return map[string]any{
+		"Product": object,
+		"Price":   applyCatalogDiscounts(priceView(object.Data), loadDiscounts(request.Objects)),
+	}, nil
 }
 
 type checkoutInput struct {
-	Slug     string
-	Quantity int
-	Name     string
-	Email    string
-	Address  string
-	Price    string // minor units of the frozen price
-	Currency string // currency of the frozen price
+	Slug        string
+	Quantity    int
+	Name        string
+	Email       string
+	Address     string
+	Code        string // submitted discount code (optional)
+	Price       string // minor units of the frozen order total
+	UnitPrice   string // minor units of the discounted unit price
+	UnitAmount  int64  // discounted unit price in minor units
+	TotalAmount int64  // order total in minor units (unit price x quantity)
+	Discounts   string // applied discount steps, comma separated
+	Currency    string // currency of the frozen prices
 }
 
 // parseCheckout validates the submitted order; Errors carries
@@ -121,6 +132,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		Name:    strings.TrimSpace(values.Get("name")),
 		Email:   strings.TrimSpace(values.Get("email")),
 		Address: strings.TrimSpace(values.Get("address")),
+		Code:    strings.TrimSpace(values.Get("code")),
 	}
 	quantity, err := strconv.Atoi(strings.TrimSpace(values.Get("quantity")))
 	if err != nil || quantity < 1 || quantity > 99 {
@@ -138,6 +150,9 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	if input.Address == "" || utf8.RuneCountInString(input.Address) > 500 {
 		errors["address"] = "Bitte eine Lieferadresse mit höchstens 500 Zeichen eingeben."
 	}
+	if utf8.RuneCountInString(input.Code) > 50 {
+		errors["code"] = "Bitte einen Rabattcode mit höchstens 50 Zeichen eingeben."
+	}
 	if input.Slug == "" {
 		errors["product"] = "Bitte ein Produkt wählen."
 		return input, errors, nil
@@ -153,11 +168,20 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	price, priceErr := productPrice(product.Data, currentCurrencyEnv())
 	if priceErr != nil {
 		input.Price = fmt.Sprint(product.Data["price"])
+		input.UnitPrice = input.Price
 	} else {
-		// Freeze the effective price in minor units; the order carries
-		// the currency for later rendering.
-		input.Price = strconv.FormatInt(price.Amount, 10)
-		input.Currency = price.Currency
+		// Freeze the effective prices in minor units: applicable
+		// shop_discount objects (quantity, period, code) reduce the
+		// unit price first; the order total is the discounted unit
+		// price times the quantity. The breakdown is stored with the
+		// order for the admin overview.
+		resolved, applied := resolvePrice(price, int64(input.Quantity), input.Code, loadDiscounts(objects))
+		input.UnitAmount = resolved.Amount
+		input.TotalAmount = resolved.Amount * int64(input.Quantity)
+		input.UnitPrice = strconv.FormatInt(input.UnitAmount, 10)
+		input.Price = strconv.FormatInt(input.TotalAmount, 10)
+		input.Currency = resolved.Currency
+		input.Discounts = strings.Join(applied, ", ")
 	}
 	return input, errors, nil
 }
@@ -186,14 +210,17 @@ func checkoutForm(ctx context.Context, request site.FormRequest) (site.FormResul
 		Key:      key,
 		ClassKey: classOrder,
 		Data: map[string]any{
-			"product":  input.Slug,
-			"quantity": fmt.Sprint(input.Quantity),
-			"price":    input.Price,
-			"currency": input.Currency,
-			"name":     input.Name,
-			"email":    input.Email,
-			"address":  input.Address,
-			"status":   "open",
+			"product":    input.Slug,
+			"quantity":   fmt.Sprint(input.Quantity),
+			"price":      input.Price,
+			"unit_price": input.UnitPrice,
+			"discounts":  input.Discounts,
+			"code":       input.Code,
+			"currency":   input.Currency,
+			"name":       input.Name,
+			"email":      input.Email,
+			"address":    input.Address,
+			"status":     "open",
 		},
 	})
 	if err != nil {
@@ -221,13 +248,20 @@ func sendOrderConfirmation(ctx context.Context, request site.FormRequest, orderI
 	if operator := os.Getenv("TONKAGO_SHOP_BCC"); operator != "" {
 		bcc = []string{operator}
 	}
+	total := input.Price
+	unit := input.UnitPrice
+	if input.Currency != "" {
+		total = Price{Amount: input.TotalAmount, Currency: input.Currency}.String()
+		unit = Price{Amount: input.UnitAmount, Currency: input.Currency}.String()
+	}
 	if _, err := request.Email.Send(ctx, site.EmailMessage{
 		DocumentID: documentID,
 		Recipients: []string{input.Email},
 		Bcc:        bcc,
 		Data: map[string]any{
 			"Name": input.Name, "Product": input.Slug,
-			"Quantity": strconv.Itoa(input.Quantity), "Price": input.Price,
+			"Quantity": strconv.Itoa(input.Quantity), "Price": total,
+			"UnitPrice": unit, "Discounts": input.Discounts, "Code": input.Code,
 			"OrderID": strconv.FormatInt(orderID, 10),
 		},
 	}); err != nil {

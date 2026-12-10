@@ -5,7 +5,10 @@
 <ul>
   <li>Produkt: {{ .Data.Product }}</li>
   <li>Stückzahl: {{ .Data.Quantity }}</li>
-  <li>Stückpreis: CHF {{ .Data.Price }}</li>
+  <li>Stückpreis: {{ if .Data.UnitPrice }}{{ .Data.UnitPrice }}{{ else }}CHF {{ .Data.Price }}{{ end }}</li>
+  <li>Gesamtpreis: {{ .Data.Price }}</li>
+  {{ if .Data.Discounts }}<li>Rabatte: {{ .Data.Discounts }}</li>{{ end }}
+  {{ if .Data.Code }}<li>Rabattcode: {{ .Data.Code }}</li>{{ end }}
   <li>Bestellnummer: {{ .Data.OrderID }}</li>
 </ul>
 <p>Dein TonkaGo-Shop-Team</p>

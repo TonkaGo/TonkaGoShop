@@ -40,13 +40,40 @@ CSRF=$(echo "$LOGIN" | jq -r .csrf_token)
 [ -n "$CSRF" ] && [ "$CSRF" != "null" ] || fail "login: $LOGIN"
 say "admin login ok"
 
-# --- classes idempotent ---
+# --- classes: create missing, extend shop_order in place ---
+# POST /classes only creates; an existing class keeps its old definition,
+# so the current order fields are merged into the live definition first.
+CLASS_ID=$(sql "SELECT id FROM object_classes WHERE key = 'shop_order' LIMIT 1")
+if [ -n "$CLASS_ID" ]; then
+  curl -s -b "$JAR" "$API/classes/$CLASS_ID" > /tmp/shop-order-class.json
+  python3 - <<'PY'
+import json
+p='/tmp/shop-order-class.json'
+d=json.load(open(p))
+definition=d.get('definition') or {}
+fields=definition.get('fields') or []
+names=[f.get('name') for f in fields]
+for name,typ in [('unit_price','number'),('discounts','input'),('code','input'),('currency','input')]:
+    if name not in names:
+        new={'name':name,'type':typ}
+        if 'price' in names:
+            fields.insert(names.index('price')+1,new)
+        else:
+            fields.append(new)
+        names=[f.get('name') for f in fields]
+definition['fields']=fields
+json.dump({'definition':definition,'confirm_data_loss':False},open('/tmp/shop-order-class-update.json','w'),ensure_ascii=False)
+PY
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X PUT "$API/classes/$CLASS_ID" \
+    -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d @/tmp/shop-order-class-update.json)
+  [ "$CODE" = "200" ] || fail "extend shop_order class -> $CODE"
+fi
 for def in \
   '{"key":"shop_category","name":"ShopCategory","definition":{"fields":[{"name":"title","type":"input","required":true},{"name":"description","type":"textarea"}]}}' \
   '{"key":"shop_product","name":"ShopProdukt","definition":{"fields":[{"name":"title","type":"input","localized":true,"required":true},{"name":"description","type":"textarea"},{"name":"prices","type":"number","required":true},{"name":"stock","type":"number","required":true},{"name":"images","type":"assets"},{"name":"active","type":"checkbox"},{"name":"product_type","type":"select","options":["kauf","vermietung"],"required":true},{"name":"categories","type":"multiselect"}]}}' \
   '{"key":"shop_variant","name":"ShopVariant","definition":{"fields":[{"name":"sku","type":"input","required":true},{"name":"title","type":"input","required":true},{"name":"prices","type":"number"},{"name":"stock","type":"number"},{"name":"ean","type":"input"},{"name":"active","type":"checkbox"}]}}' \
-  '{"key":"shop_discount","name":"ShopDiscount","definition":{"fields":[{"name":"type","type":"select","options":["quantity","period","code"],"required":true},{"name":"percent","type":"number","required":true},{"name":"min_quantity","type":"number"},{"name":"valid_from","type":"date"},{"name":"valid_to","type":"date"},{"name":"code","type":"input"},{"name":"active","type":"checkbox","required":true}]}}' \
-  '{"key":"shop_order","name":"ShopBestellung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"quantity","type":"number","required":true},{"name":"price","type":"number"},{"name":"currency","type":"input"},{"name":"status","type":"select","options":["open","requested","confirmed","paid","shipped","cancelled","refunded"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}'; do
+  '{"key":"shop_discount","name":"ShopDiscount","definition":{"fields":[{"name":"kind","type":"select","options":["quantity","period","code"],"required":true},{"name":"percent","type":"number","required":true},{"name":"min_quantity","type":"number"},{"name":"valid_from","type":"date"},{"name":"valid_to","type":"date"},{"name":"code","type":"input"},{"name":"active","type":"checkbox","required":true}]}}' \
+  '{"key":"shop_order","name":"ShopBestellung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"quantity","type":"number","required":true},{"name":"price","type":"number"},{"name":"unit_price","type":"number"},{"name":"discounts","type":"input"},{"name":"code","type":"input"},{"name":"currency","type":"input"},{"name":"status","type":"select","options":["open","requested","confirmed","paid","shipped","cancelled","refunded"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}'; do
   curl -s -o /dev/null -b "$JAR" -X POST "$API/classes" -H "X-CSRF-Token: $CSRF" \
     -H 'Content-Type: application/json' -d "$def"
 done
@@ -68,7 +95,8 @@ ensure_object() {
 ensure_object '{"kind":"object","key":"e2e-bohnen","class":"shop_category","data":{"title":"Kaffeebohnen"},"published":false}'
 ensure_object '{"kind":"object","key":"e2e-bohne","class":"shop_product","data":{"title":{"de":"E2E Tonka-Bohne"},"description":"E2E Produkt.","price":2450,"stock":25,"active":true,"product_type":"kauf","categories":"e2e-bohnen"},"published":false}'
 # quantity discount: 10% from 2 pieces
-ensure_object '{"kind":"object","key":"e2e-rabatt","class":"shop_discount","data":{"type":"quantity","percent":10,"min_quantity":2,"active":true},"published":false}'
+ensure_object '{"kind":"object","key":"e2e-rabatt","class":"shop_discount","data":{"kind":"quantity","percent":10,"min_quantity":2,"active":true},"published":true}'
+ensure_object '{"kind":"object","key":"e2e-code-rabatt","class":"shop_discount","data":{"kind":"code","percent":20,"code":"TONKA20","active":true},"published":true}'
 # Move the product under /shop (the checkout resolves /shop/<key>).
 PRODUCT_ID=$(sql "SELECT id FROM objects WHERE key = 'e2e-bohne'")
 SHOP_FOLDER_ID=$(sql "SELECT id FROM objects WHERE path = '/shop' AND type = 'folder'")
@@ -151,9 +179,16 @@ PRICE=$(sql "SELECT o.data->>'price' FROM objects o JOIN object_classes c ON c.i
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$EMAIL'")
 CURRENCY=$(sql "SELECT o.data->>'currency' FROM objects o JOIN object_classes c ON c.id = o.class_id
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$EMAIL'")
-[ "$PRICE" = "2450" ] || fail "frozen price = $PRICE"
+# 2 pieces at 2450 with the 10% quantity discount: unit 2205, total 4410.
+[ "$PRICE" = "4410" ] || fail "frozen discounted total = $PRICE"
 [ "$CURRENCY" = "CHF" ] || fail "currency = $CURRENCY"
-say "order stored with frozen price $PRICE $CURRENCY"
+UNIT_PRICE=$(sql "SELECT o.data->>'unit_price' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$EMAIL'")
+DISCOUNTS=$(sql "SELECT o.data->>'discounts' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$EMAIL'")
+[ "$UNIT_PRICE" = "2205" ] || fail "frozen unit price = $UNIT_PRICE"
+echo "$DISCOUNTS" | grep -q "quantity -10%" || fail "discounts breakdown = $DISCOUNTS"
+say "order stored with frozen total $PRICE $CURRENCY (unit $UNIT_PRICE, discounts: $DISCOUNTS)"
 
 # --- confirmation mail in Mailpit ---
 FOUND=0
@@ -165,7 +200,39 @@ done
 [ "$FOUND" != "0" ] && [ "$FOUND" != "null" ] || fail "confirmation mail missing in Mailpit"
 say "confirmation mail received for $EMAIL"
 
+
+# --- checkout POST with discount code (1 piece, code -20%) ---
+curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/bestellung?product=e2e-bohne" > /tmp/shop-checkout2.html
+TOKEN2=$(grep -o 'name="_csrf" value="[^"]*' /tmp/shop-checkout2.html | cut -d'"' -f4)
+[ -n "$TOKEN2" ] || fail "no csrf token for the code checkout"
+CODE_EMAIL="code$STAMP@tonkago.test"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST" \
+  -X POST "$BASE/shop/bestellung?product=e2e-bohne" \
+  --data-urlencode "_csrf=$TOKEN2" \
+  --data-urlencode "product=e2e-bohne" \
+  --data-urlencode "quantity=1" \
+  --data-urlencode "code=tonka20" \
+  --data-urlencode "name=Maria Muster" \
+  --data-urlencode "email=$CODE_EMAIL" \
+  --data-urlencode "address=Musterstrasse 1, 8000 Zürich")
+case "$CODE" in
+  200|303) ;;
+  *) fail "code checkout post -> $CODE" ;;
+esac
+sleep 1
+CPRICE=$(sql "SELECT o.data->>'price' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$CODE_EMAIL'")
+CCODE=$(sql "SELECT o.data->>'code' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$CODE_EMAIL'")
+CDISCOUNTS=$(sql "SELECT o.data->>'discounts' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$CODE_EMAIL'")
+[ "$CPRICE" = "1960" ] || fail "code-discount total = $CPRICE"
+[ "$CCODE" = "tonka20" ] || fail "stored code = $CCODE"
+echo "$CDISCOUNTS" | grep -q "code -20%" || fail "code discounts breakdown = $CDISCOUNTS"
+say "code discount order stored (total $CPRICE $CURRENCY, code $CCODE)"
+
 # --- cleanup the synthetic rows ---
 sql "DELETE FROM objects WHERE data->>'email' = '$EMAIL'" >/dev/null
+sql "DELETE FROM objects WHERE data->>'email' = '$CODE_EMAIL'" >/dev/null
 say "cleanup done"
-say "SHOP E2E OK (order for $EMAIL, $PRICE $CURRENCY frozen)"
+say "SHOP E2E OK (order for $EMAIL, total $PRICE $CURRENCY frozen; code order $CPRICE $CURRENCY)"

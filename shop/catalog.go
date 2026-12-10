@@ -195,7 +195,7 @@ func loadDiscounts(objects site.ObjectReader) []Discount {
 	for _, object := range page.Items {
 		data := object.Data
 		discount := Discount{
-			Type:      DiscountType(stringField(data, "type", string(DiscountQuantity))),
+			Type:      DiscountType(stringField(data, "kind", string(DiscountQuantity))),
 			ValidFrom: stringField(data, "valid_from", ""),
 			ValidTo:   stringField(data, "valid_to", ""),
 			Code:      stringField(data, "code", ""),

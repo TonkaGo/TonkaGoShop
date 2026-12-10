@@ -123,6 +123,22 @@
         "name": "address",
         "type": "textarea",
         "required": true
+      },
+      {
+        "name": "unit_price",
+        "type": "number"
+      },
+      {
+        "name": "discounts",
+        "type": "input"
+      },
+      {
+        "name": "code",
+        "type": "input"
+      },
+      {
+        "name": "currency",
+        "type": "input"
       }
     ]
   }

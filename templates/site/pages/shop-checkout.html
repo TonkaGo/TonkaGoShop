@@ -15,6 +15,9 @@
     <p><label>Stückzahl
       <input type="number" name="quantity" min="1" max="99" required value="{{ if .Form.Values }}{{ .Form.Values.Get "quantity" }}{{ else }}1{{ end }}">
     </label> {{ index .Form.Errors "quantity" }}</p>
+    <p><label>Rabattcode (optional)
+      <input name="code" maxlength="50" value="{{ .Form.Values.Get "code" }}">
+    </label> {{ index .Form.Errors "code" }}</p>
     <p><label>Name
       <input name="name" maxlength="100" required value="{{ .Form.Values.Get "name" }}">
     </label> {{ index .Form.Errors "name" }}</p>
