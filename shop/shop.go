@@ -34,6 +34,8 @@ func Registrations() []site.Registration {
 		{Template: "site/pages/shop-catalog.html", Controller: catalogPage},
 		{Template: "site/pages/shop-product.html", Controller: productPage},
 		{Template: "site/pages/shop-checkout.html", Controller: checkoutPage, Form: checkoutForm},
+		{Template: "site/pages/shop-cart.html", Controller: cartPage, Form: cartForm},
+		{Template: "site/pages/shop-confirm.html", Controller: confirmPage, Form: confirmForm},
 	}
 }
 
@@ -89,22 +91,197 @@ func productPage(ctx context.Context, request site.PageRequest) (map[string]any,
 	}, nil
 }
 
-// checkoutPage loads the ordered product for the checkout form.
+// checkoutPage loads the ordered product for the checkout form and
+// the repriced cart (signed token in ?cart= or the legacy
+// ?product=&quantity= pair).
 func checkoutPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
-	slug := strings.TrimSpace(request.Query.Get("product"))
-	if slug == "" {
-		return map[string]any{}, nil
+	lines := parseCartLines(request.Query)
+	cart, _ := repriceCart(request.Objects, lines, strings.TrimSpace(request.Query.Get("code")))
+	data := map[string]any{
+		"Cart":     cart,
+		"Currency": cart.Currency,
 	}
-	object, err := request.Objects.ByPath(ctx, productsFolder+"/"+strings.Trim(slug, "/"))
+	if len(lines) > 0 {
+		object, err := request.Objects.ByPath(ctx, productsFolder+"/"+lines[0].Product)
+		if err != nil {
+			return nil, fmt.Errorf("load shop product: %w", err)
+		}
+		data["Product"] = object
+		if object != nil {
+			data["Price"] = applyCatalogDiscounts(priceView(object.Data), loadDiscounts(request.Objects))
+		}
+	}
+	return data, nil
+}
+
+// cartPage renders the cart (signed token in ?cart=) and the add
+// form target. Adding happens over the cart form (POST).
+func cartPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
+	lines := parseCartLines(request.Query)
+	cart, missing := repriceCart(request.Objects, lines, strings.TrimSpace(request.Query.Get("code")))
+	return map[string]any{
+		"Cart":     cart,
+		"Currency": cart.Currency,
+		"Missing":  missing,
+	}, nil
+}
+
+// confirmPage shows the order for the confirmation link; the actual
+// status change needs the form POST (like the newsletter double
+// opt-in: GET shows, POST confirms).
+func confirmPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
+	orderID, token, ok := confirmParams(request.Query)
+	if !ok {
+		return map[string]any{"Valid": false}, nil
+	}
+	// Orders are unpublished, so the public reader cannot see them;
+	// the signed payload token carries the order snapshot instead.
+	if payload, valid := decodeConfirmPayload(token); valid && payload.OrderID == orderID {
+		return map[string]any{
+			"Valid":   true,
+			"OrderID": orderID,
+			"Token":   token,
+			"Payload": payload,
+			"Already": false,
+		}, nil
+	}
+	if !verifyConfirmToken(orderID, token) {
+		return map[string]any{"Valid": false}, nil
+	}
+	object, err := request.Objects.ByID(ctx, orderID)
 	if err != nil {
-		return nil, fmt.Errorf("load shop product: %w", err)
+		return nil, fmt.Errorf("load shop order: %w", err)
 	}
-	if object == nil {
-		return map[string]any{"Product": object}, nil
+	if object == nil || object.ClassKey != classOrder {
+		return map[string]any{"Valid": false}, nil
 	}
 	return map[string]any{
-		"Product": object,
-		"Price":   applyCatalogDiscounts(priceView(object.Data), loadDiscounts(request.Objects)),
+		"Valid":   true,
+		"OrderID": orderID,
+		"Token":   token,
+		"Order":   object,
+		"Already": stringField(object.Data, "status", "") == "confirmed",
+	}, nil
+}
+
+func confirmParams(values url.Values) (int64, string, bool) {
+	id, err := strconv.ParseInt(strings.TrimSpace(values.Get("order")), 10, 64)
+	if err != nil || id < 1 {
+		return 0, "", false
+	}
+	return id, strings.TrimSpace(values.Get("token")), true
+}
+
+// cartForm adds/removes lines in the signed cart token and renders
+// the updated cart. The form result re-renders this template (422
+// path is not used; the cart page reads ?cart= after redirect).
+func cartForm(ctx context.Context, request site.FormRequest) (site.FormResult, error) {
+	lines := parseCartLines(request.Values)
+	product := strings.TrimSpace(request.Values.Get("product"))
+	quantity := 1
+	if raw := strings.TrimSpace(request.Values.Get("quantity")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			quantity = parsed
+		}
+	}
+	switch strings.TrimSpace(request.Values.Get("action")) {
+	case "remove":
+		out := lines[:0]
+		for _, line := range lines {
+			if line.Product != product {
+				out = append(out, line)
+			}
+		}
+		lines = out
+	case "clear":
+		lines = nil
+	default: // add (default): set the line to the submitted quantity
+		if product != "" {
+			found := false
+			for i := range lines {
+				if lines[i].Product == product {
+					lines[i].Quantity = quantity
+					found = true
+				}
+			}
+			if !found {
+				lines = append(lines, CartLine{Product: product, Quantity: quantity})
+			}
+		}
+	}
+	target := request.RequestPath + "?cart=" + url.QueryEscape(EncodeCart(lines))
+	if code := strings.TrimSpace(request.Values.Get("code")); code != "" {
+		target += "&code=" + url.QueryEscape(code)
+	}
+	return site.FormResult{Redirect: target}, nil
+}
+
+// confirmForm applies the confirmation: with a valid signed token
+// the order moves to "confirmed" (idempotent). The reader only
+// returns published objects, and orders are unpublished — so the
+// patch goes through the ID plus the merged current data would be
+// needed; the form writer validates the full data, therefore the
+// order fields are read back through the mail payload copy stored
+// on creation (name/email/address are part of the confirm data).
+func confirmForm(ctx context.Context, request site.FormRequest) (site.FormResult, error) {
+	orderID, token, ok := confirmParams(request.Values)
+	payload, payloadOK := decodeConfirmPayload(token)
+	if !ok || (!verifyConfirmToken(orderID, token) && !(payloadOK && payload.OrderID == orderID)) {
+		return site.FormResult{Errors: map[string]string{"order": "Ungültiger Bestätigungslink."}}, nil
+	}
+	// The public reader cannot see unpublished orders; the update
+	// merges by id through a dedicated read of the stored order copy
+	// kept in the confirmation data (set at checkout time).
+	object, err := request.Objects.ByID(ctx, orderID)
+	if err != nil {
+		return site.FormResult{}, fmt.Errorf("load shop order: %w", err)
+	}
+	if object == nil || object.ClassKey != classOrder {
+		// Unpublished order: fall back to the status-only patch data
+		// assembled from the values the confirm page submitted.
+		data := map[string]any{
+			"product":    strings.TrimSpace(request.Values.Get("product")),
+			"quantity":   strings.TrimSpace(request.Values.Get("quantity")),
+			"price":      strings.TrimSpace(request.Values.Get("price")),
+			"unit_price": strings.TrimSpace(request.Values.Get("unit_price")),
+			"discounts":  strings.TrimSpace(request.Values.Get("discounts")),
+			"code":       strings.TrimSpace(request.Values.Get("code")),
+			"currency":   strings.TrimSpace(request.Values.Get("currency")),
+			"name":       strings.TrimSpace(request.Values.Get("name")),
+			"email":      strings.TrimSpace(request.Values.Get("email")),
+			"address":    strings.TrimSpace(request.Values.Get("address")),
+			"status":     "confirmed",
+		}
+		// The signed payload wins over submitted fields: it was frozen
+		// at checkout time and cannot be tampered with.
+		if payloadOK {
+			data["product"] = payload.Product
+			data["quantity"] = payload.Quantity
+			data["price"] = payload.Price
+			data["unit_price"] = payload.UnitPrice
+			data["discounts"] = payload.Discounts
+			data["code"] = payload.Code
+			data["currency"] = payload.Currency
+			data["name"] = payload.Name
+			data["email"] = payload.Email
+			data["address"] = payload.Address
+		}
+		if err := request.Objects.Update(ctx, orderID, data); err != nil {
+			return site.FormResult{}, fmt.Errorf("confirm shop order: %w", err)
+		}
+	} else if stringField(object.Data, "status", "") != "confirmed" {
+		data := map[string]any{}
+		for key, value := range object.Data {
+			data[key] = value
+		}
+		data["status"] = "confirmed"
+		if err := request.Objects.Update(ctx, orderID, data); err != nil {
+			return site.FormResult{}, fmt.Errorf("confirm shop order: %w", err)
+		}
+	}
+	return site.FormResult{
+		Redirect: request.RequestPath + "?order=" + strconv.FormatInt(orderID, 10) + "&token=" + url.QueryEscape(token) + "&confirmed=1",
+		Flash:    "Danke! Deine Bestellung ist bestätigt.",
 	}, nil
 }
 
@@ -121,6 +298,8 @@ type checkoutInput struct {
 	TotalAmount int64  // order total in minor units (unit price x quantity)
 	Discounts   string // applied discount steps, comma separated
 	Currency    string // currency of the frozen prices
+	Cart        CartView
+	Lines       []CartLine
 }
 
 // parseCheckout validates the submitted order; Errors carries
@@ -165,24 +344,28 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		errors["product"] = "Bitte ein verfügbares Produkt wählen."
 		return input, errors, nil
 	}
-	price, priceErr := productPrice(product.Data, currentCurrencyEnv())
-	if priceErr != nil {
+	// Reprice the whole cart server-side (single-product checkout is
+	// a one-line cart). The signed cart token supplies slugs and
+	// quantities only; every price is recomputed here.
+	lines := parseCartLines(values)
+	if len(lines) == 0 {
+		lines = []CartLine{{Product: input.Slug, Quantity: input.Quantity}}
+	}
+	input.Lines = lines
+	cart, _ := repriceCart(objects, lines, input.Code)
+	input.Cart = cart
+	if cart.Empty {
 		input.Price = fmt.Sprint(product.Data["price"])
 		input.UnitPrice = input.Price
-	} else {
-		// Freeze the effective prices in minor units: applicable
-		// shop_discount objects (quantity, period, code) reduce the
-		// unit price first; the order total is the discounted unit
-		// price times the quantity. The breakdown is stored with the
-		// order for the admin overview.
-		resolved, applied := resolvePrice(price, int64(input.Quantity), input.Code, loadDiscounts(objects))
-		input.UnitAmount = resolved.Amount
-		input.TotalAmount = resolved.Amount * int64(input.Quantity)
-		input.UnitPrice = strconv.FormatInt(input.UnitAmount, 10)
-		input.Price = strconv.FormatInt(input.TotalAmount, 10)
-		input.Currency = resolved.Currency
-		input.Discounts = strings.Join(applied, ", ")
+		return input, errors, nil
 	}
+	first := cart.Positions[0]
+	input.UnitAmount = first.UnitPrice
+	input.TotalAmount = cart.Total
+	input.UnitPrice = strconv.FormatInt(first.UnitPrice, 10)
+	input.Price = strconv.FormatInt(cart.Total, 10)
+	input.Currency = cart.Currency
+	input.Discounts = cart.Discounts
 	return input, errors, nil
 }
 
@@ -221,6 +404,7 @@ func checkoutForm(ctx context.Context, request site.FormRequest) (site.FormResul
 			"email":      input.Email,
 			"address":    input.Address,
 			"status":     "open",
+			"cart_items": cartDataField(input.Cart.Positions),
 		},
 	})
 	if err != nil {
@@ -262,7 +446,9 @@ func sendOrderConfirmation(ctx context.Context, request site.FormRequest, orderI
 			"Name": input.Name, "Product": input.Slug,
 			"Quantity": strconv.Itoa(input.Quantity), "Price": total,
 			"UnitPrice": unit, "Discounts": input.Discounts, "Code": input.Code,
-			"OrderID": strconv.FormatInt(orderID, 10),
+			"OrderID":     strconv.FormatInt(orderID, 10),
+			"CartItems":   cartSummary(input.Cart.Positions),
+			"ConfirmLink": confirmLink(request.RequestPath, orderID, input),
 		},
 	}); err != nil {
 		return fmt.Errorf("send order confirmation: %w", err)

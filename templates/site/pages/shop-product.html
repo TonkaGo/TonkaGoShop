@@ -20,7 +20,14 @@
         {{ end }}
       </ul>
     {{ end }}
-    <p><a href="/shop/bestellung?product={{ $product.Key }}">Jetzt bestellen</a></p>
+    <form method="post" action="../warenkorb">
+      <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
+      <input type="hidden" name="action" value="add">
+      <input type="hidden" name="product" value="{{ $product.Key }}">
+      <label>Stückzahl <input type="number" name="quantity" min="1" max="99" value="1"></label>
+      <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>In den Warenkorb</button>
+    </form>
+    <p><a href="../bestellung?product={{ $product.Key }}">Jetzt bestellen</a> · <a href="../warenkorb">Warenkorb</a></p>
   {{ else }}
     <p>Produkt nicht gefunden. <a href="/shop">Zurück zum Katalog</a>.</p>
   {{ end }}

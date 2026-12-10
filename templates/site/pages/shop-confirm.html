@@ -1,0 +1,44 @@
+{{ define "content" }}
+<section class="shop-section">
+  <h1>Bestellung bestätigen</h1>
+  {{ if .Form.Flash }}<p class="shop-note"><strong>{{ .Form.Flash }}</strong></p>{{ end }}
+  {{ if .Controller.Valid }}
+    {{ if .Controller.Already }}
+      <p>Diese Bestellung ist bereits bestätigt. Vielen Dank!</p>
+    {{ else }}
+      <p>Bitte bestätige deine Bestellanfrage mit einem Klick:</p>
+      <form method="post">
+        <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
+        <input type="hidden" name="order" value="{{ .Controller.OrderID }}">
+        <input type="hidden" name="token" value="{{ .Controller.Token }}">
+        {{ with .Controller.Payload }}
+        <input type="hidden" name="product" value="{{ .Product }}">
+        <input type="hidden" name="quantity" value="{{ .Quantity }}">
+        <input type="hidden" name="price" value="{{ .Price }}">
+        <input type="hidden" name="unit_price" value="{{ .UnitPrice }}">
+        <input type="hidden" name="discounts" value="{{ .Discounts }}">
+        <input type="hidden" name="code" value="{{ .Code }}">
+        <input type="hidden" name="currency" value="{{ .Currency }}">
+        <input type="hidden" name="name" value="{{ .Name }}">
+        <input type="hidden" name="email" value="{{ .Email }}">
+        <input type="hidden" name="address" value="{{ .Address }}">
+        {{ else with .Controller.Order }}
+        <input type="hidden" name="product" value="{{ .Data.product }}">
+        <input type="hidden" name="quantity" value="{{ .Data.quantity }}">
+        <input type="hidden" name="price" value="{{ .Data.price }}">
+        <input type="hidden" name="unit_price" value="{{ .Data.unit_price }}">
+        <input type="hidden" name="discounts" value="{{ .Data.discounts }}">
+        <input type="hidden" name="code" value="{{ .Data.code }}">
+        <input type="hidden" name="currency" value="{{ .Data.currency }}">
+        <input type="hidden" name="name" value="{{ .Data.name }}">
+        <input type="hidden" name="email" value="{{ .Data.email }}">
+        <input type="hidden" name="address" value="{{ .Data.address }}">
+        {{ end }}
+        <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>Bestellung bestätigen</button>
+      </form>
+    {{ end }}
+  {{ else }}
+    <p>Dieser Bestätigungslink ist ungültig oder abgelaufen.</p>
+  {{ end }}
+</section>
+{{ end }}

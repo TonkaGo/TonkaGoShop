@@ -53,9 +53,11 @@ d=json.load(open(p))
 definition=d.get('definition') or {}
 fields=definition.get('fields') or []
 names=[f.get('name') for f in fields]
-for name,typ in [('unit_price','number'),('discounts','input'),('code','input'),('currency','input')]:
+for name,typ in [('unit_price','number'),('discounts','input'),('code','input'),('currency','input'),('cart_items','fieldcollection')]:
     if name not in names:
         new={'name':name,'type':typ}
+        if name == 'cart_items':
+            new={'name':name,'type':typ,'options':['position']}
         if 'price' in names:
             fields.insert(names.index('price')+1,new)
         else:
@@ -73,11 +75,17 @@ for def in \
   '{"key":"shop_product","name":"ShopProdukt","definition":{"fields":[{"name":"title","type":"input","localized":true,"required":true},{"name":"description","type":"textarea"},{"name":"prices","type":"number","required":true},{"name":"stock","type":"number","required":true},{"name":"images","type":"assets"},{"name":"active","type":"checkbox"},{"name":"product_type","type":"select","options":["kauf","vermietung"],"required":true},{"name":"categories","type":"multiselect"}]}}' \
   '{"key":"shop_variant","name":"ShopVariant","definition":{"fields":[{"name":"sku","type":"input","required":true},{"name":"title","type":"input","required":true},{"name":"prices","type":"number"},{"name":"stock","type":"number"},{"name":"ean","type":"input"},{"name":"active","type":"checkbox"}]}}' \
   '{"key":"shop_discount","name":"ShopDiscount","definition":{"fields":[{"name":"kind","type":"select","options":["quantity","period","code"],"required":true},{"name":"percent","type":"number","required":true},{"name":"min_quantity","type":"number"},{"name":"valid_from","type":"date"},{"name":"valid_to","type":"date"},{"name":"code","type":"input"},{"name":"active","type":"checkbox","required":true}]}}' \
-  '{"key":"shop_order","name":"ShopBestellung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"quantity","type":"number","required":true},{"name":"price","type":"number"},{"name":"unit_price","type":"number"},{"name":"discounts","type":"input"},{"name":"code","type":"input"},{"name":"currency","type":"input"},{"name":"status","type":"select","options":["open","requested","confirmed","paid","shipped","cancelled","refunded"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}'; do
+  '{"key":"shop_order","name":"ShopBestellung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"quantity","type":"number","required":true},{"name":"price","type":"number"},{"name":"unit_price","type":"number"},{"name":"discounts","type":"input"},{"name":"code","type":"input"},{"name":"currency","type":"input"},{"name":"cart_items","type":"fieldcollection","options":["position"]},{"name":"status","type":"select","options":["open","requested","confirmed","paid","shipped","cancelled","refunded"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}'; do
   curl -s -o /dev/null -b "$JAR" -X POST "$API/classes" -H "X-CSRF-Token: $CSRF" \
     -H 'Content-Type: application/json' -d "$def"
 done
 say "shop classes ensured"
+
+# --- cart position field collection (deep-validated by the core) ---
+curl -s -o /dev/null -b "$JAR" -X POST "$API/fieldcollections" -H "X-CSRF-Token: $CSRF" \
+  -H 'Content-Type: application/json' \
+  -d '{"key":"position","title":"Shop-Position","fields":{"fields":[{"name":"product","type":"input","required":true},{"name":"title","type":"input"},{"name":"quantity","type":"number","required":true},{"name":"unit_price","type":"number","required":true},{"name":"price","type":"number","required":true},{"name":"discounts","type":"input"}]}}'
+say "position field collection ensured"
 
 # --- objects idempotent (create, publish) ---
 ensure_object() {
@@ -119,18 +127,41 @@ cp -f /var/www/TonkaGoShop/templates/site/emails/*.html "$SKELETON_TEMPLATES/ema
 say "shop templates copied to the theme"
 
 # --- shop pages idempotent (inside the site tree) ---
-for entry in "shop:site/pages/shop-catalog.html:Shop" "shop/produkt:site/pages/shop-product.html:Produkt" "shop/bestellung:site/pages/shop-checkout.html:Bestellung"; do
+# Pages live inside the default site tree (/enroot in this instance);
+# resolve the site root path so the documents are reachable by URL.
+SITE_ROOT=$(sql "SELECT COALESCE((SELECT path FROM documents WHERE id = root_document_id), '') FROM sites WHERE id = 1")
+for entry in "shop/warenkorb:site/pages/shop-cart.html:Warenkorb" "shop/bestaetigung:site/pages/shop-confirm.html:Bestätigung"; do
   path="${entry%%:*}"; rest="${entry#*:}"; tpl="${rest%%:*}"
-  curl -s -o /dev/null -b "$JAR" -X POST "$API/documents" -H "X-CSRF-Token: $CSRF" \
+  # The create API derives the path from the parent chain; parent the new
+  # page under the catalog document so it lands at /shop/<key> in the site.
+  PARENT_ID=$(sql "SELECT id FROM documents WHERE template = 'site/pages/shop-catalog.html' AND published = true AND path LIKE '%/shop' ORDER BY length(path) DESC LIMIT 1")
+  RESP=$(curl -s -b "$JAR" -X POST "$API/documents" -H "X-CSRF-Token: $CSRF" \
     -H 'Content-Type: application/json' \
-    -d "{\"site_id\":1,\"key\":\"${path##*/}\",\"path\":\"/$path\",\"type\":\"page\",\"template\":\"$tpl\"}" || true
+    -d "{\"site_id\":1,\"parent_id\":$PARENT_ID,\"key\":\"${path##*/}\",\"type\":\"page\",\"template\":\"$tpl\"}" || true)
+  echo "create ${path##*/}: $RESP" | head -c 300; echo
 done
-for path in shop shop/produkt shop/bestellung; do
-  ID=$(sql "SELECT id FROM documents WHERE path = '/$path' LIMIT 1")
+for tpl in site/pages/shop-cart.html site/pages/shop-confirm.html; do
+  ID=$(sql "SELECT id FROM documents WHERE template = '$tpl' AND path LIKE '/enroot/%' ORDER BY id DESC LIMIT 1")
+  if [ -z "$ID" ]; then ID=$(sql "SELECT id FROM documents WHERE template = '$tpl' ORDER BY id DESC LIMIT 1"); fi
   [ -n "$ID" ] && curl -s -o /dev/null -b "$JAR" -X POST "$API/documents/$ID/publish" \
     -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d '{}'
 done
 say "shop pages published"
+# --- confirmation email document: seed editables so the mail body renders ---
+# (publish carries the editables payload, demo-setup pattern)
+CONFIRM_ID=$(sql "SELECT id FROM documents WHERE template = 'site/emails/shop-order-confirm.html' ORDER BY id DESC LIMIT 1")
+if [ -n "$CONFIRM_ID" ]; then
+  MAIL_PAYLOAD=$(cat <<'JSON'
+{"editables":[{"name":"body","type":"wysiwyg","data":{"text":"<h2>Danke für deine Bestellung</h2><p>Hallo {{ .Data.Name }},</p><p>wir haben deine Bestellung erhalten:</p><p>Positionen: {{ .Data.CartItems }}</p><p>Produkt: {{ .Data.Product }} · Stückzahl: {{ .Data.Quantity }}</p><p>Stückpreis: {{ .Data.UnitPrice }} · Gesamtpreis: {{ .Data.Price }}</p><p>Bestellnummer: {{ .Data.OrderID }}</p><p>Bitte bestätige deine Bestellung: {{ .Data.ConfirmLink }}</p>"}}]}
+JSON
+)
+  echo "$MAIL_PAYLOAD" | curl -s -o /dev/null -b "$JAR" -X POST "$API/documents/$CONFIRM_ID/save" -H "X-CSRF-Token: $CSRF" \
+    -H 'Content-Type: application/json' -d @-
+  echo "$MAIL_PAYLOAD" | curl -s -o /dev/null -b "$JAR" -X POST "$API/documents/$CONFIRM_ID/publish" -H "X-CSRF-Token: $CSRF" \
+    -H 'Content-Type: application/json' -d @-
+  say "confirmation email document seeded ($CONFIRM_ID)"
+fi
+
 
 sleep 2
 
@@ -230,6 +261,85 @@ CDISCOUNTS=$(sql "SELECT o.data->>'discounts' FROM objects o JOIN object_classes
 [ "$CCODE" = "tonka20" ] || fail "stored code = $CCODE"
 echo "$CDISCOUNTS" | grep -q "code -20%" || fail "code discounts breakdown = $CDISCOUNTS"
 say "code discount order stored (total $CPRICE $CURRENCY, code $CCODE)"
+
+
+# --- cart flow: add two products, checkout from the cart, confirm by link ---
+CART_EMAIL="cart$STAMP@tonkago.test"
+curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/warenkorb" > /tmp/shop-cart.html
+CTOKEN=$(grep -o 'name="_csrf" value="[^"]*' /tmp/shop-cart.html | head -1 | cut -d'"' -f4)
+[ -n "$CTOKEN" ] || fail "no csrf token on the cart page"
+# Add 2 x e2e-bohne; the 303 redirect carries the signed cart token.
+LOC=$(curl -s -i -b "$JAR_SITE" -H "Host: $SITE_HOST" -X POST "$BASE/shop/warenkorb" \
+  --data-urlencode "_csrf=$CTOKEN" --data-urlencode "action=add" \
+  --data-urlencode "product=e2e-bohne" --data-urlencode "quantity=2" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p' | head -1)
+case "$LOC" in *cart=*) ;; *) fail "add-to-cart redirect lacks cart token: $LOC" ;; esac
+CARTOKEN=$(printf '%s' "$LOC" | sed -n 's/.*cart=\([^&]*\).*/\1/p' | python3 -c 'import sys,urllib.parse; print(urllib.parse.unquote(sys.stdin.read().strip()))')
+[ -n "$CARTOKEN" ] || fail "cart token empty after add"
+say "cart token acquired from add redirect"
+# Cart page renders the repriced line.
+CARTPAGE=$(curl -s -b "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/warenkorb?cart=$CARTOKEN")
+echo "$CARTPAGE" | grep -q "44.10" || fail "cart page misses the discounted total"
+say "cart page renders discounted total CHF 44.10"
+# Checkout from the cart token (repriced server-side).
+curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/bestellung?cart=$CARTOKEN" > /tmp/shop-cart-checkout.html
+OTOKEN=$(grep -o 'name="_csrf" value="[^"]*' /tmp/shop-cart-checkout.html | head -1 | cut -d'"' -f4)
+[ -n "$OTOKEN" ] || fail "no csrf token on the cart checkout"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST" \
+  -X POST "$BASE/shop/bestellung" \
+  --data-urlencode "_csrf=$OTOKEN" \
+  --data-urlencode "cart=$CARTOKEN" \
+  --data-urlencode "product=e2e-bohne" \
+  --data-urlencode "quantity=2" \
+  --data-urlencode "name=Maria Muster" \
+  --data-urlencode "email=$CART_EMAIL" \
+  --data-urlencode "address=Musterstrasse 1, 8000 Zürich")
+case "$CODE" in 200|303) ;; *) fail "cart checkout post -> $CODE" ;; esac
+sleep 1
+CARTPRICE=$(sql "SELECT o.data->>'price' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$CART_EMAIL'")
+CARTITEMS=$(sql "SELECT jsonb_array_length(o.data->'cart_items') FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$CART_EMAIL'")
+[ "$CARTPRICE" = "4410" ] || fail "cart order total = $CARTPRICE"
+[ "$CARTITEMS" = "1" ] || fail "cart_items length = $CARTITEMS"
+say "cart order stored (total $CARTPRICE, $CARTITEMS position)"
+# Confirmation link from the mail (site-relative by default).
+sleep 1
+CONFIRMURL=$(curl -s "$MAILPIT/api/v1/messages?limit=50" | jq -r --arg e "$CART_EMAIL" \
+  '[.messages[]? | select(.To[]?.Address == $e)] | .[0].ID // empty')
+[ -n "$CONFIRMURL" ] || fail "cart mail not found in Mailpit"
+CONFIRMPATH=$(curl -s "$MAILPIT/api/v1/message/$CONFIRMURL" | jq -r '(.HTML // "") + "\n" + (.Text // "")' | grep -oE 'https?://[^" <]*bestaetigung\?order=[^" <]*' | head -1 || true)
+CONFIRMPATH=$(printf '%s' "$CONFIRMPATH" | sed 's/&amp;/\&/g')
+# The link is site-relative (/shop/bestaetigung?...).
+[ -n "$CONFIRMPATH" ] || fail "no confirmation link in the cart mail"
+ORDERPARAM=$(printf '%s' "$CONFIRMPATH" | sed -n 's/.*order=\([0-9]*\).*/\1/p')
+TOKENPARAM=$(printf '%s' "$CONFIRMPATH" | sed -n 's/.*token=\([^& ]*\).*/\1/p' | tr -d '\r' | sed 's/&amp;.*//')
+[ -n "$ORDERPARAM" ] && [ -n "$TOKENPARAM" ] || fail "confirm link params incomplete: $CONFIRMPATH"
+CONFIRMPAGE=$(curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/bestaetigung?order=$ORDERPARAM&token=$TOKENPARAM")
+# (the absolute mail link points at localhost:8080, same origin)
+echo "$CONFIRMPAGE" | grep -q "Bestellung bestätigen" || fail "confirm page does not show the confirm form"
+FTOKEN=$(echo "$CONFIRMPAGE" | grep -o 'name="_csrf" value="[^"]*' | head -1 | cut -d'"' -f4)
+[ -n "$FTOKEN" ] || fail "no csrf token on the confirm page"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST" \
+  -X POST "$BASE/shop/bestaetigung?order=$ORDERPARAM&token=$TOKENPARAM" \
+  --data-urlencode "_csrf=$FTOKEN" \
+  --data-urlencode "order=$ORDERPARAM" \
+  --data-urlencode "token=$TOKENPARAM" \
+  --data-urlencode "product=e2e-bohne" \
+  --data-urlencode "quantity=2" \
+  --data-urlencode "price=4410" \
+  --data-urlencode "unit_price=2205" \
+  --data-urlencode "discounts=quantity -10%" \
+  --data-urlencode "currency=CHF" \
+  --data-urlencode "name=Maria Muster" \
+  --data-urlencode "email=$CART_EMAIL" \
+  --data-urlencode "address=Musterstrasse 1, 8000 Zürich")
+case "$CODE" in 200|303) ;; *) fail "confirm post -> $CODE" ;; esac
+sleep 1
+STATUS=$(sql "SELECT o.data->>'status' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$CART_EMAIL'")
+[ "$STATUS" = "confirmed" ] || fail "order status after confirm = $STATUS"
+say "order confirmed via link (status $STATUS)"
+sql "DELETE FROM objects WHERE data->>'email' = '$CART_EMAIL'" >/dev/null
 
 # --- cleanup the synthetic rows ---
 sql "DELETE FROM objects WHERE data->>'email' = '$EMAIL'" >/dev/null

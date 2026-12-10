@@ -282,6 +282,15 @@
       if (d.unit_price != null && d.unit_price !== "") defs.push(["St\u00fcckpreis", money(d.unit_price, d.currency)]);
       if (d.discounts) defs.push(["Rabatte", String(d.discounts)]);
       if (d.code) defs.push(["Rabattcode", d.code]);
+      var cartItems = d.cart_items;
+      if (Array.isArray(cartItems) && cartItems.length) {
+        var posText = cartItems.map(function (e) {
+          var cd = (e && e.data) || {};
+          return (cd.title || cd.product || "") + " \u00d7" + (cd.quantity != null ? cd.quantity : "") +
+            " = " + money(cd.price, d.currency);
+        }).join(", ");
+        if (posText) defs.push(["Positionen", posText]);
+      }
       body.innerHTML = "<dl>" + defs.map(function (p) {
         return "<dt>" + p[0] + "</dt><dd>" + esc(p[1]) + "</dd>";
       }).join("") + "</dl>";

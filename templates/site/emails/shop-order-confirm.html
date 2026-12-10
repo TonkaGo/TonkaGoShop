@@ -1,7 +1,12 @@
-{{ define "content" }}
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><title>{{ .Subject }}</title></head>
+<body>
 <h2>Danke für deine Bestellung</h2>
 <p>Hallo {{ if .Data.Name }}{{ .Data.Name }}{{ else }}liebe Kundin, lieber Kunde{{ end }},</p>
 <p>wir haben deine Bestellung erhalten:</p>
+{{ if .Data.CartItems }}<p>Deine Positionen:</p>
+<pre>{{ .Data.CartItems }}</pre>{{ end }}
 <ul>
   <li>Produkt: {{ .Data.Product }}</li>
   <li>Stückzahl: {{ .Data.Quantity }}</li>
@@ -11,5 +16,7 @@
   {{ if .Data.Code }}<li>Rabattcode: {{ .Data.Code }}</li>{{ end }}
   <li>Bestellnummer: {{ .Data.OrderID }}</li>
 </ul>
+{{ if .Data.ConfirmLink }}<p>Bitte bestätige deine Bestellung: <a href="{{ .Data.ConfirmLink }}">{{ .Data.ConfirmLink }}</a></p>{{ end }}
 <p>Dein TonkaGo-Shop-Team</p>
-{{ end }}
+</body>
+</html>

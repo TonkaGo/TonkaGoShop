@@ -15,11 +15,17 @@ import (
 )
 
 // objectsFake implements site.FormObjects for the shop tests.
+type updatedFake struct {
+	ID   int64
+	Data map[string]any
+}
+
 type objectsFake struct {
 	products map[string]*site.Object
 	Folders  []string
 	Keys     []string
 	Created  []site.NewObject
+	Updated  []updatedFake
 	Err      error
 	NextID   int64
 }
@@ -34,7 +40,14 @@ func (f *objectsFake) List(_ context.Context, filter site.ObjectFilter) (site.Ob
 	return page, f.Err
 }
 
-func (f *objectsFake) ByID(context.Context, int64) (*site.Object, error) { return nil, nil }
+func (f *objectsFake) ByID(_ context.Context, id int64) (*site.Object, error) {
+	for _, object := range f.products {
+		if object.ID == id {
+			return object, nil
+		}
+	}
+	return nil, nil
+}
 
 func (f *objectsFake) ByPath(_ context.Context, path string) (*site.Object, error) {
 	if f.Err != nil {
@@ -72,7 +85,25 @@ func (f *objectsFake) Create(_ context.Context, input site.NewObject) (site.Crea
 func (f *objectsFake) Publish(context.Context, int64) error   { return f.Err }
 func (f *objectsFake) Unpublish(context.Context, int64) error { return f.Err }
 
-func (f *objectsFake) Update(context.Context, int64, map[string]any) error { return f.Err }
+func (f *objectsFake) Update(_ context.Context, id int64, data map[string]any) error {
+	if f.Err != nil {
+		return f.Err
+	}
+	f.Updated = append(f.Updated, updatedFake{ID: id, Data: data})
+	if object, ok := f.byID(id); ok {
+		object.Data = data
+	}
+	return nil
+}
+
+func (f *objectsFake) byID(id int64) (*site.Object, bool) {
+	for _, object := range f.products {
+		if object.ID == id {
+			return object, true
+		}
+	}
+	return nil, false
+}
 
 func (f *objectsFake) Delete(context.Context, int64) error { return f.Err }
 
@@ -165,6 +196,13 @@ func TestCheckoutCreatesOrderWithFolderAndKey(t *testing.T) {
 	if order.Data["quantity"] != "2" || order.Data["price"] != "4900" || order.Data["unit_price"] != "2450" || order.Data["discounts"] != "" || order.Data["code"] != "" || order.Data["currency"] != "CHF" || order.Data["status"] != "open" {
 		t.Fatalf("data = %v", order.Data)
 	}
+	items, ok := order.Data["cart_items"].([]any)
+	if !ok || len(items) != 1 {
+		t.Fatalf("cart_items = %v", order.Data["cart_items"])
+	}
+	if entry, ok := items[0].(map[string]any); !ok || entry["type"] != "position" {
+		t.Fatalf("cart item entry = %v", items[0])
+	}
 	if result.Flash == "" || !strings.Contains(result.Redirect, "ordered=1") {
 		t.Fatalf("result = %+v", result)
 	}
@@ -213,7 +251,7 @@ func TestCheckoutValidation(t *testing.T) {
 }
 
 func TestTemplatesParse(t *testing.T) {
-	for _, name := range []string{"site/pages/shop-catalog.html", "site/pages/shop-product.html", "site/pages/shop-checkout.html"} {
+	for _, name := range []string{"site/pages/shop-catalog.html", "site/pages/shop-product.html", "site/pages/shop-checkout.html", "site/pages/shop-cart.html", "site/pages/shop-confirm.html"} {
 		source, err := os.ReadFile("../templates/" + name)
 		if err != nil {
 			t.Fatal(err)
@@ -231,7 +269,7 @@ func TestTemplatesParse(t *testing.T) {
 		t.Fatal(err)
 	}
 	var output bytes.Buffer
-	if err := view.ExecuteTemplate(&output, "content", map[string]any{"Data": map[string]any{
+	if err := view.Execute(&output, map[string]any{"Data": map[string]any{
 		"Name": "Maria", "Product": "bohne-250g", "Quantity": "2", "Price": "24.50", "OrderID": "9",
 	}}); err != nil {
 		t.Fatal(err)
@@ -245,11 +283,14 @@ func TestTemplatesParse(t *testing.T) {
 
 func TestRegistrationsShape(t *testing.T) {
 	registrations := Registrations()
-	if len(registrations) != 3 {
+	if len(registrations) != 5 {
 		t.Fatalf("registrations = %d", len(registrations))
 	}
 	if registrations[2].Form == nil {
 		t.Fatalf("checkout registration carries no form")
+	}
+	if registrations[3].Form == nil || registrations[4].Form == nil {
+		t.Fatalf("cart/confirm registrations carry no form")
 	}
 }
 
@@ -360,5 +401,174 @@ func TestCheckoutAppliesCodeDiscount(t *testing.T) {
 	}
 	if len(objects.Created) != before {
 		t.Fatalf("order created despite code error")
+	}
+}
+
+func TestCartTokenAndRepricing(t *testing.T) {
+	t.Setenv("TONKAGO_SHOP_CART_SECRET", "test-cart-secret-for-unit-tests-only-0123456789")
+	bohne := testProduct()
+	espresso := &site.Object{
+		ID: 4, Key: "espresso-1kg", Path: "/shop/espresso-1kg", ClassKey: classProduct,
+		Data: map[string]any{"title": "Espresso 1kg", "price": "62.00"},
+	}
+	discount := &site.Object{
+		ID: 9, Key: "rabatt", Path: "/rabatt", ClassKey: "shop_discount",
+		Data: map[string]any{"kind": "quantity", "percent": 10, "min_quantity": 2, "active": true},
+	}
+	objects := &objectsFake{products: map[string]*site.Object{
+		"/shop/bohne-250g": bohne, "/shop/espresso-1kg": espresso, "/rabatt": discount,
+	}}
+	lines := []CartLine{{Product: "bohne-250g", Quantity: 2}, {Product: "espresso-1kg", Quantity: 1}}
+	token := EncodeCart(lines)
+	if token == "" {
+		t.Fatal("empty cart token")
+	}
+	decoded := DecodeCart(token)
+	if len(decoded) != 2 || decoded[0].Product != "bohne-250g" || decoded[1].Quantity != 1 {
+		t.Fatalf("decoded = %+v", decoded)
+	}
+	// Tampered token decodes to an empty cart.
+	if got := DecodeCart(token + "x"); len(got) != 0 {
+		t.Fatalf("tampered token decoded = %+v", got)
+	}
+	// Repricing recomputes: 2x2450 -10% = 4410, plus 6200 = 10610.
+	view, missing := repriceCart(objects, decoded, "")
+	if len(missing) != 0 || len(view.Positions) != 2 {
+		t.Fatalf("positions = %+v missing = %v", view.Positions, missing)
+	}
+	if view.Positions[0].UnitPrice != 2205 || view.Positions[0].LineTotal != 4410 {
+		t.Fatalf("first position = %+v", view.Positions[0])
+	}
+	if view.Total != 10610 || view.TotalFormat != "CHF 106.10" {
+		t.Fatalf("total = %d (%s)", view.Total, view.TotalFormat)
+	}
+	if view.Discounts != "quantity -10%" {
+		t.Fatalf("discounts = %q", view.Discounts)
+	}
+	// Unknown products drop out but stay reported.
+	view, missing = repriceCart(objects, []CartLine{{Product: "nope", Quantity: 1}}, "")
+	if !view.Empty || len(missing) != 1 {
+		t.Fatalf("missing view = %+v missing = %v", view, missing)
+	}
+}
+
+func TestCheckoutWithCartToken(t *testing.T) {
+	t.Setenv("TONKAGO_SHOP_CART_SECRET", "test-cart-secret-for-unit-tests-only-0123456789")
+	bohne := testProduct()
+	espresso := &site.Object{
+		ID: 4, Key: "espresso-1kg", Path: "/shop/espresso-1kg", ClassKey: classProduct,
+		Data: map[string]any{"title": "Espresso 1kg", "price": "62.00"},
+	}
+	objects := &objectsFake{products: map[string]*site.Object{
+		"/shop/bohne-250g": bohne, "/shop/espresso-1kg": espresso,
+	}}
+	mails := &mailsFake{}
+	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "77")
+	token := EncodeCart([]CartLine{{Product: "bohne-250g", Quantity: 2}, {Product: "espresso-1kg", Quantity: 1}})
+	// The client also submits forged single-product fields; the cart
+	// token and the server repricing decide the frozen total.
+	request := site.FormRequest{
+		Objects: objects, Email: mails, RequestPath: "/shop/bestellung",
+		Values: url.Values{
+			"cart": {token}, "product": {"espresso-1kg"}, "quantity": {"1"},
+			"name": {"Maria"}, "email": {"maria@example.test"},
+			"address": {"Musterstrasse 1, 8000 Zürich"},
+		},
+	}
+	result, err := checkoutForm(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Errors) > 0 {
+		t.Fatalf("errors = %v", result.Errors)
+	}
+	if len(objects.Created) != 1 {
+		t.Fatalf("created = %+v", objects.Created)
+	}
+	order := objects.Created[0]
+	if got := order.Data["price"]; got != "11100" {
+		t.Fatalf("cart total = %v, want 11100 (2x2450 + 6200)", got)
+	}
+	items, ok := order.Data["cart_items"].([]any)
+	if !ok || len(items) != 2 {
+		t.Fatalf("cart_items = %v", order.Data["cart_items"])
+	}
+	// The mail carries the positions and a signed confirm link.
+	if len(mails.messages) != 1 {
+		t.Fatalf("messages = %+v", mails.messages)
+	}
+	data := mails.messages[0].Data
+	if data["CartItems"] == "" || data["ConfirmLink"] == "" {
+		t.Fatalf("mail data = %v", data)
+	}
+	orderID := objects.Created[0].Key
+	_ = orderID
+}
+
+func TestConfirmFlow(t *testing.T) {
+	t.Setenv("TONKAGO_SHOP_CART_SECRET", "test-cart-secret-for-unit-tests-only-0123456789")
+	order := &site.Object{
+		ID: 59, Key: "bestellung", Path: "/shop-bestellungen/bestellung", ClassKey: classOrder,
+		Data: map[string]any{
+			"product": "bohne-250g", "quantity": "2", "price": "4410",
+			"unit_price": "2205", "discounts": "quantity -10%", "code": "",
+			"currency": "CHF", "name": "Maria", "email": "maria@example.test",
+			"address": "Musterstrasse 1", "status": "open",
+		},
+	}
+	objects := &objectsFake{products: map[string]*site.Object{"/shop-bestellungen/bestellung": order}}
+	token := confirmToken(59)
+	if !verifyConfirmToken(59, token) || verifyConfirmToken(59, token+"x") || verifyConfirmToken(60, token) {
+		t.Fatal("confirm token verification broken")
+	}
+	// Page controller: valid token shows the order.
+	data, err := confirmPage(context.Background(), site.PageRequest{
+		Objects: objects,
+		Query:   url.Values{"order": {"59"}, "token": {token}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data["Valid"] != true || data["Already"] != false {
+		t.Fatalf("confirm data = %v", data)
+	}
+	// Bad token: invalid page data, no write.
+	data, err = confirmPage(context.Background(), site.PageRequest{
+		Objects: objects,
+		Query:   url.Values{"order": {"59"}, "token": {"bogus"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data["Valid"] != false {
+		t.Fatalf("bogus confirm data = %v", data)
+	}
+	// POST with the valid token patches the status to confirmed.
+	result, err := confirmForm(context.Background(), site.FormRequest{
+		Objects: objects, RequestPath: "/shop/bestaetigung",
+		Values: url.Values{"order": {"59"}, "token": {token}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Errors) > 0 {
+		t.Fatalf("confirm errors = %v", result.Errors)
+	}
+	if len(objects.Updated) != 1 || objects.Updated[0].ID != 59 {
+		t.Fatalf("updated = %+v", objects.Updated)
+	}
+	if got := objects.Updated[0].Data["status"]; got != "confirmed" {
+		t.Fatalf("status after confirm = %v", got)
+	}
+	// Confirming again is a no-op (already confirmed).
+	objects.Updated = nil
+	if _, err := confirmForm(context.Background(), site.FormRequest{
+		Objects: objects, RequestPath: "/shop/bestaetigung",
+		Values: url.Values{"order": {"59"}, "token": {token}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(objects.Updated) != 0 {
+		t.Fatalf("second confirm wrote: %+v", objects.Updated)
 	}
 }

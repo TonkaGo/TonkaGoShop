@@ -1,0 +1,51 @@
+{{ define "content" }}
+<section class="shop-section">
+  <h1>Warenkorb</h1>
+  {{ if .Form.Flash }}<p class="shop-note"><strong>{{ .Form.Flash }}</strong></p>{{ end }}
+  {{ if .Controller.Cart.Empty }}
+    <p>Dein Warenkorb ist leer. <a href="/shop">Zum Katalog</a></p>
+    <form method="post" action="warenkorb">
+      <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
+      <input type="hidden" name="action" value="add">
+      <p><label>Produkt-Schlüssel <input name="product" required></label>
+      <label>Stückzahl <input type="number" name="quantity" min="1" max="99" value="1"></label>
+      <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>In den Warenkorb</button></p>
+    </form>
+  {{ else }}
+    <table class="shop-cart-table">
+      <thead><tr><th>Produkt</th><th>Menge</th><th>Stückpreis</th><th>Betrag</th><th></th></tr></thead>
+      <tbody>
+        {{ range .Controller.Cart.Positions }}
+          <tr>
+            <td><strong>{{ .Title }}</strong> <small>({{ .Product }})</small>
+              {{ if .Discounts }}<br><em>{{ .Discounts }}</em>{{ end }}</td>
+            <td>{{ .Quantity }}</td>
+            <td>{{ .PriceFormat }}</td>
+            <td>{{ .LineFormat }}</td>
+            <td>
+              <form method="post" action="warenkorb">
+                <input type="hidden" name="_csrf" value="{{ $.Form.Token }}">
+                <input type="hidden" name="cart" value="{{ $.Controller.Cart.Token }}">
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="product" value="{{ .Product }}">
+                <button type="submit" {{ if $.Form.Preview }}disabled{{ end }}>Entfernen</button>
+              </form>
+            </td>
+          </tr>
+        {{ end }}
+      </tbody>
+      <tfoot><tr><th colspan="3">Gesamt{{ if .Controller.Cart.Discounts }} ({{ .Controller.Cart.Discounts }}){{ end }}</th><th>{{ .Controller.Cart.TotalFormat }}</th><th></th></tr></tfoot>
+    </table>
+    {{ if .Controller.Missing }}<p class="shop-note">Nicht mehr verfügbar: {{ range $i, $m := .Controller.Missing }}{{ if $i }}, {{ end }}{{ $m }}{{ end }}</p>{{ end }}
+    <p>
+      <a href="bestellung?cart={{ .Controller.Cart.Token }}">Zur Bestellung</a>
+      <form method="post" action="warenkorb" style="display:inline">
+        <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
+        <input type="hidden" name="cart" value="{{ .Controller.Cart.Token }}">
+        <input type="hidden" name="action" value="clear">
+        <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>Warenkorb leeren</button>
+      </form>
+    </p>
+  {{ end }}
+</section>
+{{ end }}

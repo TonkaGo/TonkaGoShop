@@ -2,13 +2,24 @@
 <section class="shop-section">
   <h1>Bestellung</h1>
   {{ if .Form.Flash }}<p class="shop-note"><strong>{{ .Form.Flash }}</strong></p>{{ end }}
-  {{ if .Controller.Product }}
-    {{ $product := .Controller.Product }}
-    <p>Produkt: <strong>{{ if $product.Data.title }}{{ $product.Data.title }}{{ else }}{{ $product.Key }}{{ end }}</strong>
-      {{ if .Controller.Price.Format }} — {{ .Controller.Price.Format }}{{ end }}</p>
+  {{ if .Controller.Cart }}
+    {{ if not .Controller.Cart.Empty }}
+      <h2>Warenkorb</h2>
+      <ul>
+        {{ range .Controller.Cart.Positions }}
+          <li>{{ .Title }} × {{ .Quantity }} = {{ .LineFormat }}{{ if .Discounts }} <em>({{ .Discounts }})</em>{{ end }}</li>
+        {{ end }}
+      </ul>
+      <p><strong>Gesamt: {{ .Controller.Cart.TotalFormat }}</strong></p>
+    {{ else if .Controller.Product }}
+      {{ $product := .Controller.Product }}
+      <p>Produkt: <strong>{{ if $product.Data.title }}{{ $product.Data.title }}{{ else }}{{ $product.Key }}{{ end }}</strong>
+        {{ if .Controller.Price.Format }} — {{ .Controller.Price.Format }}{{ end }}</p>
+    {{ end }}
   {{ end }}
   <form method="post">
     <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
+    {{ if .Controller.Cart }}<input type="hidden" name="cart" value="{{ .Controller.Cart.Token }}">{{ end }}
     <p><label>Produkt-Schlüssel
       <input name="product" required value="{{ .Form.Values.Get "product" }}">
     </label> {{ index .Form.Errors "product" }}</p>

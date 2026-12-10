@@ -139,6 +139,13 @@
       {
         "name": "currency",
         "type": "input"
+      },
+      {
+        "name": "cart_items",
+        "type": "fieldcollection",
+        "options": [
+          "position"
+        ]
       }
     ]
   }
