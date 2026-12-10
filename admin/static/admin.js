@@ -17,7 +17,7 @@
       .replace(/"/g, "&quot;");
   }
   function badge(text, cls) {
-    return '<span class="badge ' + cls + '">' + esc(text) + "</span>";
+    return '<span class="badge ' + esc(cls) + '">' + esc(text) + "</span>";
   }
 
   function loadCSRF() {
@@ -461,12 +461,33 @@
     function load() {
       clearNotice();
       list.textContent = "Lade Reservierungen \u2026";
-      gridAll("shop_reservation").then(function (items) {
-        rows = items;
-        render();
-      }).catch(function (e) {
-        list.innerHTML = "";
-        notice("Reservierungen konnten nicht geladen werden: " + e.message, "error");
+      var contacts = {};
+      // Customer PII lives on unpublished contact records (the published
+      // reservation carries the window only); older rows may still hold
+      // the fields inline.
+      var contactFetch = gridAll("shop_reservation_contact")
+        .then(function (list_) {
+          list_.forEach(function (c) {
+            var d = c.data || {};
+            if (d.reservation != null) contacts[String(d.reservation)] = d;
+          });
+        })
+        .catch(function () {});
+      contactFetch.then(function () {
+        gridAll("shop_reservation").then(function (items) {
+          rows = items.map(function (r) {
+            var d = r.data || {};
+            var c = contacts[String(r.id)];
+            return Object.assign({}, r, { data: Object.assign({}, d, {
+              name: (c && c.name) || d.name || "",
+              email: (c && c.email) || d.email || ""
+            }) });
+          });
+          render();
+        }).catch(function (e) {
+          list.innerHTML = "";
+          notice("Reservierungen konnten nicht geladen werden: " + e.message, "error");
+        });
       });
     }
     el("#reload").addEventListener("click", load);

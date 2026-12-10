@@ -74,18 +74,21 @@ fi
 PROD_CLASS_ID=$(sql "SELECT id FROM object_classes WHERE key = 'shop_product' LIMIT 1")
 if [ -n "$PROD_CLASS_ID" ]; then
   curl -s -b "$JAR" "$API/classes/$PROD_CLASS_ID" > /tmp/shop-prod-class.json
-  jq '.definition.fields += ([{"name":"price_day","type":"number"},{"name":"price_week","type":"number"}] as $add | [.definition.fields[].name] as $have | $add | map(select(.name as $n | $have | index($n) | not))) | {definition: .definition, confirm_data_loss: false}' /tmp/shop-prod-class.json > /tmp/shop-prod-class-update.json
-  CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X PUT "$API/classes/$PROD_CLASS_ID" \
-    -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d @/tmp/shop-prod-class-update.json)
-  [ "$CODE" = "200" ] || fail "extend shop_product class -> $CODE"
+  jq '.definition.fields += ([{"name":"price_day","type":"number"},{"name":"price_week","type":"number"},{"name":"sku","type":"input"},{"name":"ean","type":"input"}] as $add | [.definition.fields[].name] as $have | $add | map(select(.name as $n | $have | index($n) | not))) | .definition.allow_inheritance = true | {definition: .definition, confirm_data_loss: false}' /tmp/shop-prod-class.json > /tmp/shop-prod-class-update.json
+  NEEDS=$(jq '[.definition.fields[].name] as $have | ["price_day","price_week","sku","ean"] | map(select(. as $n | $have | index($n) | not)) | length' /tmp/shop-prod-class.json)
+  if [ "$NEEDS" != "0" ]; then
+    CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X PUT "$API/classes/$PROD_CLASS_ID" \
+      -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d @/tmp/shop-prod-class-update.json)
+    [ "$CODE" = "200" ] || fail "extend shop_product class -> $CODE"
+  fi
 fi
 for def in \
   '{"key":"shop_category","name":"ShopCategory","definition":{"fields":[{"name":"title","type":"input","required":true},{"name":"description","type":"textarea"}]}}' \
-  '{"key":"shop_product","name":"ShopProdukt","definition":{"fields":[{"name":"title","type":"input","localized":true,"required":true},{"name":"description","type":"textarea"},{"name":"prices","type":"number","required":true},{"name":"stock","type":"number","required":true},{"name":"price","type":"number"},{"name":"price_eur","type":"number"},{"name":"price_day","type":"number"},{"name":"price_week","type":"number"},{"name":"images","type":"assets"},{"name":"active","type":"checkbox"},{"name":"product_type","type":"select","options":["kauf","vermietung"],"required":true},{"name":"categories","type":"multiselect"}]}}' \
-  '{"key":"shop_variant","name":"ShopVariant","definition":{"fields":[{"name":"sku","type":"input","required":true},{"name":"title","type":"input","required":true},{"name":"prices","type":"number"},{"name":"stock","type":"number"},{"name":"ean","type":"input"},{"name":"active","type":"checkbox"}]}}' \
+  '{"key":"shop_product","name":"ShopProdukt","definition":{"allow_inheritance":true,"fields":[{"name":"sku","type":"input"},{"name":"title","type":"input","localized":true,"required":true},{"name":"description","type":"textarea"},{"name":"price","type":"number","required":true},{"name":"price_eur","type":"number"},{"name":"stock","type":"number","required":true},{"name":"ean","type":"input"},{"name":"images","type":"assets"},{"name":"active","type":"checkbox"},{"name":"product_type","type":"select","options":["kauf","vermietung"],"required":true},{"name":"categories","type":"multiselect"},{"name":"price_day","type":"number"},{"name":"price_week","type":"number"},{"name":"weight","type":"number"},{"name":"related","type":"input"}]}}' \
   '{"key":"shop_discount","name":"ShopDiscount","definition":{"fields":[{"name":"kind","type":"select","options":["quantity","period","code"],"required":true},{"name":"percent","type":"number","required":true},{"name":"min_quantity","type":"number"},{"name":"valid_from","type":"date"},{"name":"valid_to","type":"date"},{"name":"code","type":"input"},{"name":"active","type":"checkbox","required":true}]}}' \
   '{"key":"shop_order","name":"ShopBestellung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"quantity","type":"number","required":true},{"name":"price","type":"number"},{"name":"unit_price","type":"number"},{"name":"discounts","type":"input"},{"name":"code","type":"input"},{"name":"currency","type":"input"},{"name":"cart_items","type":"fieldcollection","options":["position"]},{"name":"status","type":"select","options":["open","requested","confirmed","paid","shipped","cancelled","refunded"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true},{"name":"billing_address","type":"textarea"},{"name":"shipping_method","type":"input"},{"name":"shipping_price","type":"number"},{"name":"payment","type":"input"},{"name":"payment_note","type":"input"},{"name":"tracking_code","type":"input"},{"name":"tracking_url","type":"input"}]}}' \
-  '{"key":"shop_reservation","name":"ShopReservierung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"title","type":"input"},{"name":"from_date","type":"date","required":true},{"name":"to_date","type":"date","required":true},{"name":"days","type":"number"},{"name":"price","type":"number"},{"name":"currency","type":"input"},{"name":"status","type":"select","options":["requested","confirmed","paid","shipped","cancelled","expired"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}' \
+  '{"key":"shop_reservation","name":"ShopReservierung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"title","type":"input"},{"name":"from_date","type":"date","required":true},{"name":"to_date","type":"date","required":true},{"name":"days","type":"number"},{"name":"price","type":"number"},{"name":"currency","type":"input"},{"name":"status","type":"select","options":["requested","confirmed","paid","shipped","cancelled","expired"]},{"name":"name","type":"input"},{"name":"email","type":"email"},{"name":"address","type":"textarea"}]}}' \
+  '{"key":"shop_reservation_contact","name":"ShopReservierungKontakt","definition":{"fields":[{"name":"reservation","type":"input","required":true},{"name":"product","type":"input"},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}' \
   '{"key":"shop_shipping","name":"ShopVersand","definition":{"fields":[{"name":"title","type":"input","localized":true,"required":true},{"name":"price","type":"number"},{"name":"currency","type":"input"},{"name":"pickup","type":"checkbox"},{"name":"weight_grid","type":"textarea"},{"name":"active","type":"checkbox"}]}}' \
   '{"key":"shop_customer","name":"ShopKunde","definition":{"fields":[{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true},{"name":"billing_address","type":"textarea"}]}}'; do
   curl -s -o /dev/null -b "$JAR" -X POST "$API/classes" -H "X-CSRF-Token: $CSRF" \
@@ -113,7 +116,7 @@ ensure_object() {
   fi
 }
 ensure_object '{"kind":"object","key":"e2e-bohnen","class":"shop_category","data":{"title":"Kaffeebohnen"},"published":false}'
-ensure_object '{"kind":"object","key":"e2e-bohne","class":"shop_product","data":{"title":{"de":"E2E Tonka-Bohne"},"description":"E2E Produkt.","price":2450,"stock":25,"active":true,"product_type":"kauf","categories":"e2e-bohnen","weight":0.5},"published":false}'
+ensure_object '{"kind":"object","key":"e2e-bohne","class":"shop_product","data":{"title":{"de":"E2E Tonka-Bohne"},"description":"E2E Produkt.","price":2450,"stock":25,"active":true,"product_type":"kauf","categories":"bohnen","weight":0.5},"published":false}'
 # quantity discount: 10% from 2 pieces
 ensure_object '{"kind":"object","key":"e2e-rabatt","class":"shop_discount","data":{"kind":"quantity","percent":10,"min_quantity":2,"active":true},"published":true}'
 ensure_object '{"kind":"object","key":"e2e-code-rabatt","class":"shop_discount","data":{"kind":"code","percent":20,"code":"TONKA20","active":true},"published":true}'
@@ -193,7 +196,7 @@ echo "$CATALOG" | grep -q "CHF 24.50" || fail "catalog missing CHF 24.50"
 say "catalog renders product with CHF 24.50"
 
 # --- category filter ---
-CATEGORY=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop?category=e2e-bohnen")
+CATEGORY=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop?category=bohnen")
 echo "$CATEGORY" | grep -q "E2E Tonka-Bohne" || fail "category filter lost the product"
 say "category filter works"
 
@@ -201,6 +204,30 @@ say "category filter works"
 PRODUCT=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop/produkt?product=e2e-bohne")
 echo "$PRODUCT" | grep -q "CHF 24.50" || fail "product page missing price"
 say "product page renders price"
+
+# --- variants: same-class children created through the inheritance
+# --- automation; the catalog hides them, the product page lists them ---
+# Re-run safety: drop variants (and their contacts) of earlier runs.
+sql "DELETE FROM objects WHERE key LIKE 'e2e-variant-%'" >/dev/null
+sql "DELETE FROM objects WHERE key LIKE 'e2e-variant-%-kontakt'" >/dev/null
+PRODUCT_ID=$(sql "SELECT id FROM objects WHERE key = 'e2e-bohne' LIMIT 1")
+VARIANT_ID=$(sql "SELECT id FROM objects WHERE key = 'e2e-variant-fein' LIMIT 1")
+if [ -z "$VARIANT_ID" ] || [ "$VARIANT_ID" = "null" ]; then
+  VARIANT_ID=$(curl -s -b "$JAR" -X POST "$API/objects" -H "X-CSRF-Token: $CSRF" \
+    -H 'Content-Type: application/json' \
+    -d "{\"kind\":\"object\",\"key\":\"e2e-variant-fein\",\"parent_id\":$PRODUCT_ID,\"class\":\"shop_product\",\"data\":{\"title\":{\"de\":\"E2E Tonka-Bohne – fein gemahlen\"},\"sku\":\"E2E-BOH-F\",\"price\":2650,\"stock\":12,\"ean\":\"4250000000099\",\"active\":true}}" | jq -r '.id // empty')
+fi
+[ -n "$VARIANT_ID" ] && [ "$VARIANT_ID" != "null" ] || fail "variant creation via inheritance automation"
+version=$(curl -s -b "$JAR" "$API/objects/$VARIANT_ID" | jq -r '.versions[0].number // 0')
+curl -s -o /dev/null -b "$JAR" -X POST "$API/objects/$VARIANT_ID/publish" \
+  -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d "{\"base_version\":$version}"
+INHERIT=$(sql "SELECT inherit_parent FROM objects WHERE id = $VARIANT_ID")
+[ "$INHERIT" = "t" ] || fail "variant is not an inherited child (inherit_parent=$INHERIT)"
+PRODUCT_PAGE=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop/produkt?product=e2e-bohne")
+echo "$PRODUCT_PAGE" | grep -q "E2E-BOH-F" || fail "product page missing variant sku"
+CATALOG_PAGE=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop")
+if echo "$CATALOG_PAGE" | grep -q "E2E-BOH-F"; then fail "catalog leaks the variant"; fi
+say "variant flow works (automation + catalog filter)"
 
 # --- checkout GET issues the CSRF token ---
 curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/bestellung?product=e2e-bohne" > /tmp/shop-checkout.html
@@ -369,6 +396,9 @@ say "order confirmed via link (status $STATUS)"
 RENTAL_EMAIL="rental$STAMP@tonkago.test"
 FROM_D=$(date -d '+30 days' +%F)
 TO_D=$(date -d '+32 days' +%F)
+# Re-run safety: drop reservations (and contacts) of earlier runs.
+sql "DELETE FROM objects o USING object_classes c WHERE c.id = o.class_id AND c.key = 'shop_reservation' AND o.data->>'product' = 'e2e-bohrer'" >/dev/null
+sql "DELETE FROM objects o USING object_classes c WHERE c.id = o.class_id AND c.key = 'shop_reservation_contact' AND o.data->>'product' = 'e2e-bohrer'" >/dev/null
 # Availability GET (free window): 3 days at day rate 1200 = 3600.
 AVAIL=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop/vermietung?product=e2e-bohrer&from=$FROM_D&to=$TO_D")
 echo "$AVAIL" | grep -q "Frei" || fail "availability window not free"
@@ -382,15 +412,23 @@ CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOS
 case "$CODE" in 200|303) ;; *) fail "reservation post -> $CODE" ;; esac
 sleep 1
 RPRICE=$(sql "SELECT o.data->>'price' FROM objects o JOIN object_classes c ON c.id = o.class_id
-  WHERE c.key = 'shop_reservation' AND o.data->>'email' = '$RENTAL_EMAIL'")
+  WHERE c.key = 'shop_reservation' AND o.data->>'product' = 'e2e-bohrer' AND o.data->>'from_date' = '$FROM_D'")
 RDAYS=$(sql "SELECT o.data->>'days' FROM objects o JOIN object_classes c ON c.id = o.class_id
-  WHERE c.key = 'shop_reservation' AND o.data->>'email' = '$RENTAL_EMAIL'")
+  WHERE c.key = 'shop_reservation' AND o.data->>'product' = 'e2e-bohrer' AND o.data->>'from_date' = '$FROM_D'")
 RPUB=$(sql "SELECT o.published FROM objects o JOIN object_classes c ON c.id = o.class_id
-  WHERE c.key = 'shop_reservation' AND o.data->>'email' = '$RENTAL_EMAIL'")
+  WHERE c.key = 'shop_reservation' AND o.data->>'product' = 'e2e-bohrer' AND o.data->>'from_date' = '$FROM_D'")
+RPII=$(sql "SELECT o.data->>'email' IS NULL FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_reservation' AND o.data->>'product' = 'e2e-bohrer' AND o.data->>'from_date' = '$FROM_D'")
 [ "$RPRICE" = "3600" ] || fail "reservation price = $RPRICE"
 [ "$RDAYS" = "3" ] || fail "reservation days = $RDAYS"
 [ "$RPUB" = "t" ] || fail "reservation not published (published=$RPUB)"
-say "reservation stored (3 days, $RPRICE, published)"
+[ "$RPII" = "t" ] || fail "reservation carries customer PII"
+CPUB=$(sql "SELECT o.published FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_reservation_contact' AND o.data->>'email' = '$RENTAL_EMAIL'")
+CLINK=$(sql "SELECT (SELECT o.data->>'reservation' FROM objects o JOIN object_classes c ON c.id = o.class_id WHERE c.key = 'shop_reservation_contact' AND o.data->>'email' = '$RENTAL_EMAIL' LIMIT 1) = (SELECT o2.id::text FROM objects o2 JOIN object_classes c2 ON c2.id = o2.class_id WHERE c2.key = 'shop_reservation' AND o2.data->>'product' = 'e2e-bohrer' AND o2.data->>'from_date' = '$FROM_D' LIMIT 1)")
+[ "$CPUB" = "f" ] || fail "reservation contact is not unpublished (published=$CPUB)"
+[ "$CLINK" = "t" ] || fail "reservation contact not linked to its reservation"
+say "reservation stored (3 days, $RPRICE, published, PII on unpublished contact)"
 # Collision: overlapping window must be rejected with 422.
 CODE=$(curl -s -o /tmp/collision.html -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST"   -X POST "$BASE/shop/vermietung?product=e2e-bohrer"   --data-urlencode "_csrf=$RTOKEN"   --data-urlencode "product=e2e-bohrer"   --data-urlencode "from_date=$FROM_D"   --data-urlencode "to_date=$TO_D"   --data-urlencode "name=Maria Muster"   --data-urlencode "email=$RENTAL_EMAIL"   --data-urlencode "address=Musterstrasse 1, 8000 Zürich")
 [ "$CODE" = "422" ] || fail "collision post -> $CODE (want 422)"
@@ -442,5 +480,7 @@ sql "DELETE FROM objects WHERE data->>'email' = '$TRACK_EMAIL'" >/dev/null
 # --- cleanup the synthetic rows ---
 sql "DELETE FROM objects WHERE data->>'email' = '$EMAIL'" >/dev/null
 sql "DELETE FROM objects WHERE data->>'email' = '$CODE_EMAIL'" >/dev/null
+sql "DELETE FROM objects WHERE data->>'email' = '$RENTAL_EMAIL'" >/dev/null
+sql "DELETE FROM objects o USING object_classes c WHERE c.id = o.class_id AND c.key = 'shop_reservation' AND o.data->>'product' = 'e2e-bohrer'" >/dev/null
 say "cleanup done"
 say "SHOP E2E OK (order for $EMAIL, total $PRICE $CURRENCY frozen; code order $CPRICE $CURRENCY)"

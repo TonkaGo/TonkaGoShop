@@ -7,14 +7,32 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/tonkago/tonkago/site"
 )
+
+// confirmTokenMaxAge bounds how long a confirmation link works.
+const confirmTokenMaxAge = 30 * 24 * time.Hour
+
+// errRentalWindowTooLong marks windows beyond the rental maximum.
+var errRentalWindowTooLong = errors.New("rental window too long")
+
+// maxRentalDays bounds one rental window (decades-long windows would
+// block a product indefinitely and break the availability check).
+const maxRentalDays = 90
+
+// isRentalWindowTooLong reports the availability-cap error without
+// colliding with form-code "errors" maps.
+func isRentalWindowTooLong(err error) bool {
+	return errors.Is(err, errRentalWindowTooLong)
+}
 
 const (
 	classCartItem = "shop_cart_item"
@@ -296,11 +314,17 @@ type confirmPayload struct {
 	ShippingPrice  string `json:"shipping_price"`
 	Payment        string `json:"payment"`
 	PaymentNote    string `json:"payment_note"`
+	// CartItems carries the frozen positions snapshot inside the
+	// signed payload; the confirm form must not trust client values.
+	CartItems string `json:"cart_items,omitempty"`
+	// IssuedAt (unix seconds) expires the link.
+	IssuedAt int64 `json:"issued_at"`
 }
 
 // encodeConfirmPayload signs the payload into the link token:
 // base64url(json).hexhmac, same scheme as the cart token.
 func encodeConfirmPayload(payload confirmPayload) string {
+	payload.IssuedAt = time.Now().Unix()
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return ""
@@ -311,7 +335,9 @@ func encodeConfirmPayload(payload confirmPayload) string {
 
 func decodeConfirmPayload(token string) (confirmPayload, bool) {
 	parts := strings.SplitN(strings.TrimSpace(token), ".", 2)
-	if len(parts) != 2 {
+	// An empty signature must never verify (empty secret would make
+	// hmac.Equal("") == "" true — fail closed like DecodeCart).
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" || len(cartSecret()) == 0 {
 		return confirmPayload{}, false
 	}
 	if !hmac.Equal([]byte(signPayload("shop-confirm:"+parts[0])), []byte(parts[1])) {
@@ -325,7 +351,13 @@ func decodeConfirmPayload(token string) (confirmPayload, bool) {
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return confirmPayload{}, false
 	}
-	return payload, payload.OrderID >= 1
+	if payload.OrderID < 1 || payload.IssuedAt == 0 {
+		return confirmPayload{}, false
+	}
+	if time.Since(time.Unix(payload.IssuedAt, 0)) > confirmTokenMaxAge {
+		return confirmPayload{}, false
+	}
+	return payload, true
 }
 
 // confirmLink builds the confirmation URL for the mail. Mail
@@ -352,6 +384,7 @@ func confirmLink(requestPath string, orderID int64, input *checkoutInput) string
 			ShippingPrice:  strconv.FormatInt(input.ShippingAmount, 10),
 			Payment:        input.Payment,
 			PaymentNote:    input.PaymentNote,
+			CartItems:      input.PositionsJSON,
 		})
 	}
 	query := "?order=" + strconv.FormatInt(orderID, 10) + "&token=" + token

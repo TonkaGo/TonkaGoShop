@@ -5,6 +5,10 @@
     "group_name": "Shop",
     "fields": [
       {
+        "name": "sku",
+        "type": "input"
+      },
+      {
         "name": "title",
         "type": "input",
         "localized": true,
@@ -18,6 +22,10 @@
         "name": "prices",
         "type": "number",
         "required": true
+      },
+      {
+        "name": "ean",
+        "type": "input"
       },
       {
         "name": "stock",
@@ -61,41 +69,8 @@
         "name": "related",
         "type": "input"
       }
-    ]
-  },
-  {
-    "key": "shop_variant",
-    "name": "ShopProduktVariante",
-    "group_name": "Shop",
-    "fields": [
-      {
-        "name": "sku",
-        "type": "input",
-        "required": true
-      },
-      {
-        "name": "title",
-        "type": "input",
-        "localized": true,
-        "required": true
-      },
-      {
-        "name": "prices",
-        "type": "number"
-      },
-      {
-        "name": "stock",
-        "type": "number"
-      },
-      {
-        "name": "ean",
-        "type": "input"
-      },
-      {
-        "name": "active",
-        "type": "checkbox"
-      }
-    ]
+    ],
+    "allow_inheritance": true
   },
   {
     "key": "shop_order",
@@ -244,23 +219,41 @@
           "cancelled",
           "expired"
         ]
-      },
-      {
-        "name": "name",
-        "type": "input",
-        "required": true
-      },
-      {
-        "name": "email",
-        "type": "email",
-        "required": true
-      },
-      {
-        "name": "address",
-        "type": "textarea",
-        "required": true
       }
     ]
+  },
+  {
+    "key": "shop_reservation_contact",
+    "name": "ShopReservierungKontakt",
+    "group_name": "Shop",
+    "definition": {
+      "fields": [
+        {
+          "name": "reservation",
+          "type": "input",
+          "required": true
+        },
+        {
+          "name": "product",
+          "type": "input"
+        },
+        {
+          "name": "name",
+          "type": "input",
+          "required": true
+        },
+        {
+          "name": "email",
+          "type": "email",
+          "required": true
+        },
+        {
+          "name": "address",
+          "type": "textarea",
+          "required": true
+        }
+      ]
+    }
   },
   {
     "key": "shop_shipping",

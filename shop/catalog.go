@@ -136,6 +136,11 @@ func catalogData(objects site.ObjectReader, activeCategory string) (map[string]a
 	discounts := loadDiscounts(objects)
 	views := make([]ProductView, 0, len(page.Items))
 	for _, object := range page.Items {
+		// Inherited children are the product's variants; they belong to
+		// the product detail page, not the catalog.
+		if object.InheritParent {
+			continue
+		}
 		views = append(views, ProductView{Object: object, Price: applyCatalogDiscounts(priceView(object.Data), discounts)})
 	}
 	// Category filter: a product matches when its categories

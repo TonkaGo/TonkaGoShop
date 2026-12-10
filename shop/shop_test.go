@@ -705,8 +705,22 @@ func TestReservationFormCollision(t *testing.T) {
 	if len(result.Errors) > 0 {
 		t.Fatalf("free reservation errors = %v", result.Errors)
 	}
-	if len(objects.Created) != 1 || objects.Created[0].ClassKey != classReservation {
+	// Two objects: the published window reservation and the
+	// unpublished contact record with the customer PII.
+	if len(objects.Created) != 2 || objects.Created[0].ClassKey != classReservation || objects.Created[1].ClassKey != classReservationContact {
 		t.Fatalf("created = %+v", objects.Created)
+	}
+	if objects.Created[0].Data["name"] != nil || objects.Created[0].Data["email"] != nil || objects.Created[0].Data["address"] != nil {
+		t.Fatalf("published reservation carries PII: %+v", objects.Created[0].Data)
+	}
+	if objects.Created[1].Published {
+		t.Fatal("reservation contact must be unpublished")
+	}
+	if objects.Created[1].Data["email"] != "maria@example.test" {
+		t.Fatalf("contact email = %v", objects.Created[1].Data["email"])
+	}
+	if objects.Created[1].Data["reservation"] == nil || objects.Created[1].Data["reservation"] == "" {
+		t.Fatalf("contact reservation link missing: %v", objects.Created[1].Data)
 	}
 	if !objects.Created[0].Published {
 		t.Fatal("reservation must be published for availability checks")
@@ -740,8 +754,13 @@ func TestReservationFormCollision(t *testing.T) {
 	if len(result.Errors) > 0 {
 		t.Fatalf("week reservation errors = %v", result.Errors)
 	}
-	last := objects.Created[len(objects.Created)-1]
-	if got := last.Data["price"]; got != "7200" {
+	// Last created is the contact record; the reservation is the one
+	// before it.
+	reservation := objects.Created[len(objects.Created)-2]
+	if reservation.ClassKey != classReservation {
+		t.Fatalf("week reservation class = %v", reservation.ClassKey)
+	}
+	if got := reservation.Data["price"]; got != "7200" {
 		t.Fatalf("week reservation price = %v, want 7200", got)
 	}
 	// A purchase product cannot be reserved.

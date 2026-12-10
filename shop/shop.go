@@ -72,20 +72,15 @@ func productPage(ctx context.Context, request site.PageRequest) (map[string]any,
 	if object == nil {
 		return map[string]any{}, nil
 	}
+	// Variants are same-class children created through the object
+	// inheritance automation; their data resolves the product's values.
 	variants, err := request.Objects.List(ctx, site.ObjectFilter{
-		ClassKey: classVariant, PerPage: 50,
+		ClassKey: classProduct, ParentID: &object.ID, PerPage: 50,
 	})
 	if err != nil {
 		variants = site.ObjectPage{}
 	}
-	productVariants := make([]site.Object, 0, len(variants.Items))
-	for _, variant := range variants.Items {
-		// A variant of this product sits directly under the product path
-		// (until the inheritance rollout makes the parent explicit).
-		if parentPath(variant.Path) == object.Path {
-			productVariants = append(productVariants, variant)
-		}
-	}
+	productVariants := variants.Items
 	related := relatedProducts(ctx, request.Objects, object.Key)
 	return map[string]any{
 		"Product":  object,
@@ -405,12 +400,11 @@ func confirmForm(ctx context.Context, request site.FormRequest) (site.FormResult
 			data["payment"] = payload.Payment
 			data["payment_note"] = payload.PaymentNote
 		}
-		// cart_items (frozen positions snapshot) ride along when
-		// the confirm form carries them; the payload deliberately
-		// does not duplicate them.
-		if raw := strings.TrimSpace(request.Values.Get("cart_items")); raw != "" {
+		// cart_items (frozen positions snapshot) come from the signed
+		// payload only — client-submitted values never reach the order.
+		if payloadOK && payload.CartItems != "" {
 			var items []any
-			if err := json.Unmarshal([]byte(raw), &items); err == nil {
+			if err := json.Unmarshal([]byte(payload.CartItems), &items); err == nil {
 				data["cart_items"] = items
 			}
 		}
@@ -418,6 +412,15 @@ func confirmForm(ctx context.Context, request site.FormRequest) (site.FormResult
 			return site.FormResult{}, fmt.Errorf("confirm shop order: %w", err)
 		}
 	} else if stringField(object.Data, "status", "") != "confirmed" {
+		// Confirmation links stay valid for weeks; operator decisions
+		// (cancelled, paid, shipped) must not be reverted by them.
+		status := stringField(object.Data, "status", "")
+		if status != "open" && status != "requested" {
+			return site.FormResult{
+				Redirect: request.RequestPath + "?order=" + strconv.FormatInt(orderID, 10) + "&token=" + url.QueryEscape(token),
+				Flash:    "Diese Bestellung kann nicht mehr bestätigt werden.",
+			}, nil
+		}
 		data := map[string]any{}
 		for key, value := range object.Data {
 			data[key] = value
@@ -448,6 +451,9 @@ type checkoutInput struct {
 	GoodsAmount    int64  // goods total in minor units (without shipping)
 	Discounts      string // applied discount steps, comma separated
 	Currency       string // currency of the frozen prices
+	// PositionsJSON is the frozen cart_items snapshot (signed into the
+	// confirmation link).
+	PositionsJSON  string
 	Cart           CartView
 	Lines          []CartLine
 	ShippingMethod string // shop_shipping object key
@@ -508,6 +514,10 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		errors["product"] = "Bitte ein verfügbares Produkt wählen."
 		return input, errors, nil
 	}
+	if isRentalProduct(product.Data) {
+		errors["product"] = "Mietprodukte sind nicht käuflich — bitte eine Reservierung anfragen."
+		return input, errors, nil
+	}
 	// Reprice the whole cart server-side (single-product checkout is
 	// a one-line cart). The signed cart token supplies slugs and
 	// quantities only; every price is recomputed here.
@@ -517,11 +527,21 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	}
 	input.Lines = lines
 	cart, _ := repriceCart(objects, lines, input.Code)
-	input.Cart = cart
 	if cart.Empty {
-		input.Price = fmt.Sprint(product.Data["price"])
-		input.UnitPrice = input.Price
+		// A stale/poisoned cart token with only unknown lines: fall
+		// back to the submitted single product; anything still unpriced
+		// is refused instead of freezing raw stored display strings.
+		lines = []CartLine{{Product: input.Slug, Quantity: input.Quantity}}
+		cart, _ = repriceCart(objects, lines, input.Code)
+	}
+	input.Cart = cart
+	input.Lines = lines
+	if cart.Empty {
+		errors["product"] = "Bitte ein verfügbares Produkt wählen."
 		return input, errors, nil
+	}
+	if raw, err := json.Marshal(cartDataField(cart.Positions)); err == nil {
+		input.PositionsJSON = string(raw)
 	}
 	first := cart.Positions[0]
 	input.UnitAmount = first.UnitPrice
@@ -534,6 +554,15 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	// (weight-based) on top of the goods total. No method selected
 	// (or none configured) means no shipping fee.
 	methods := loadShippingMethods(objects)
+	// Methods priced in another currency cannot be summed with the
+	// goods total; they do not exist for this checkout.
+	filtered := make([]ShippingMethod, 0, len(methods))
+	for _, candidate := range methods {
+		if candidate.Currency == "" || candidate.Currency == input.Currency {
+			filtered = append(filtered, candidate)
+		}
+	}
+	methods = filtered
 	if len(methods) > 0 {
 		method, ok := findShippingMethod(methods, input.ShippingMethod)
 		if !ok {
@@ -606,7 +635,9 @@ func checkoutForm(ctx context.Context, request site.FormRequest) (site.FormResul
 	}
 	// Guest-first customer record (no login): repeat buyers get
 	// their addresses refreshed on the shop_customer object.
-	_ = upsertCustomer(ctx, request.Objects, input)
+	if err := upsertCustomer(ctx, request.Objects, input); err != nil {
+		slog.WarnContext(ctx, "shop customer upsert failed", "error", err)
+	}
 	if err := sendOrderConfirmation(ctx, request, created.ID, input); err != nil {
 		return site.FormResult{}, err
 	}
