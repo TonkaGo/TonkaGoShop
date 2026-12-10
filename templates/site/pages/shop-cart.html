@@ -1,6 +1,6 @@
 {{ define "content" }}
 <section class="shop-section">
-  <h1>Warenkorb</h1>
+  <h1>{{ .Doc.Translation.T "shop.cart.title" }}</h1>
   {{ if .Form.Flash }}<p class="shop-note"><strong>{{ .Form.Flash }}</strong></p>{{ end }}
   {{ if .Controller.Cart.Empty }}
     <p>Dein Warenkorb ist leer. <a href="/shop">Zum Katalog</a></p>

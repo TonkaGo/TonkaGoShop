@@ -1,6 +1,6 @@
 {{ define "content" }}
 <section class="shop-section">
-  <h1>Mieten &amp; Reservieren</h1>
+  <h1>{{ .Doc.Translation.T "shop.rental.title" }}</h1>
   {{ if .Form.Flash }}<p class="shop-note"><strong>{{ .Form.Flash }}</strong></p>{{ end }}
   <form method="get">
     <p><label>Produkt-Schlüssel

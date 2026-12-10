@@ -1,10 +1,10 @@
 {{ define "content" }}
 <section class="shop-section">
-  <h1>Bestellung</h1>
+  <h1>{{ .Doc.Translation.T "shop.checkout.title" }}</h1>
   {{ if .Form.Flash }}<p class="shop-note"><strong>{{ .Form.Flash }}</strong></p>{{ end }}
   {{ if .Controller.Cart }}
     {{ if not .Controller.Cart.Empty }}
-      <h2>Warenkorb</h2>
+      <h2>{{ .Doc.Translation.T "shop.cart.title" }}</h2>
       <ul>
         {{ range .Controller.Cart.Positions }}
           <li>{{ .Title }} × {{ .Quantity }} = {{ .LineFormat }}{{ if .Discounts }} <em>({{ .Discounts }})</em>{{ end }}</li>

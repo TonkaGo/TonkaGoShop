@@ -3,7 +3,9 @@ package tonkagoshop
 import (
 	"net/http"
 
+	"github.com/TonkaGo/TonkaGoShop/translations"
 	"github.com/tonkago/tonkago"
+	"github.com/tonkago/tonkago/bundle"
 )
 
 // Manifest describes the bundle without depending on TonkaGoCore internals.
@@ -72,4 +74,14 @@ func (shopBundle) AdminHandler() http.Handler {
 // Bundle returns the TonkaGoShop bundle for registration with tonkago.WithBundle.
 func Bundle() tonkago.Bundle {
 	return shopBundle{}
+}
+
+// Translations exposes the shop UI catalogs (domain "shop"); the core
+// installs missing keys at startup without overwriting existing ones.
+func (shopBundle) Translations() []bundle.TranslationCatalog {
+	catalogs, err := translations.Catalogs()
+	if err != nil {
+		panic(err)
+	}
+	return catalogs
 }
