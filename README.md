@@ -82,3 +82,10 @@ local redirect, signed flash cookie).
 
 Register the site part from the project binary together with the
 bundle (see `cmd/tonkago` in the skeleton for the working example).
+
+## Ausbau
+
+Der geplante Ausbau (Kategorien, Varianten, Währungen, Rabatte,
+Warenkorb, Bestellanfrage, Vermietung/Reservierung, Versand,
+Zahlung, Statistik, Templatisierung) ist in [docs/roadmap.md]
+(docs/roadmap.md) in Phasen mit Akzeptanzkriterien gegliedert.
