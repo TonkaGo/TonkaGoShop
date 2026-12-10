@@ -5,8 +5,8 @@
 package shop
 
 import (
+	"encoding/json"
 	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -89,10 +89,20 @@ func parseMinorUnits(raw any) (int64, error) {
 		// from 24.50), so we treat every plain integer as minor units.
 		return parsed, nil
 	case float64:
+		// JSON numbers arrive as float64. A value with decimals is a
+		// major-unit display price (24.5 -> 2450); a whole number was
+		// stored as minor units (2450). json.Decoder with UseNumber
+		// would deliver json.Number — but the public reader decodes
+		// plain (float64), so the magnitude disambiguates.
 		if value < 0 {
 			return 0, fmt.Errorf("negative price")
 		}
+		if value == float64(int64(value)) {
+			return int64(value), nil
+		}
 		return int64(value*100 + 0.5), nil
+	case json.Number:
+		return parseMinorUnits(string(value))
 	case int64:
 		return value, nil
 	case int:
@@ -113,24 +123,17 @@ func productPrice(data map[string]any, currency string) (Price, error) {
 	if currency == "" {
 		return Price{}, fmt.Errorf("no currency configured")
 	}
-	if rawPrices, ok := data["prices"]; ok {
-		if prices, ok := rawPrices.(map[string]any); ok {
-			if raw, present := prices[currency]; present {
-				amount, err := parseMinorUnits(raw)
-				if err != nil {
-					return Price{}, fmt.Errorf("prices[%s]: %w", currency, err)
-				}
-				return Price{Amount: amount, Currency: currency}, nil
+	// Per-currency fields (price = default currency, price_<lower> =
+	// additional currencies); the number fields hold minor units.
+	if currency != DefaultCurrency {
+		if raw, ok := data["price_"+strings.ToLower(currency)]; ok {
+			amount, err := parseMinorUnits(raw)
+			if err != nil {
+				return Price{}, fmt.Errorf("price_%s: %w", strings.ToLower(currency), err)
 			}
-			// Explicit map without the requested currency: fail loudly
-			// instead of silently mixing currencies.
-			available := make([]string, 0, len(prices))
-			for key := range prices {
-				available = append(available, key)
-			}
-			sort.Strings(available)
-			return Price{}, fmt.Errorf("no price for %s (available: %s)", currency, strings.Join(available, ", "))
+			return Price{Amount: amount, Currency: currency}, nil
 		}
+		return Price{}, fmt.Errorf("no price for %s", currency)
 	}
 	if raw, ok := data["price"]; ok {
 		amount, err := parseMinorUnits(raw)

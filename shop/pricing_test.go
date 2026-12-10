@@ -17,6 +17,8 @@ func TestParseMinorUnits(t *testing.T) {
 		{"integer string is minor units", "2450", 2450, false},
 		{"float from json", 24.5, 2450, false},
 		{"int64", int64(1990), 1990, false},
+		{"whole float is minor units", float64(2450), 2450, false},
+		{"decimal float is major", float64(24.5), 2450, false},
 		{"empty string", "", 0, true},
 		{"garbage", "abc", 0, true},
 		{"three decimals", "24.505", 0, true},
@@ -55,27 +57,27 @@ func TestPriceString(t *testing.T) {
 	}
 }
 
-func TestProductPricePrefersCurrencyMap(t *testing.T) {
-	data := map[string]any{
-		"prices": map[string]any{"CHF": "24.50", "EUR": "22.90"},
-		"price":  "9.99",
-	}
+func TestProductPricePerCurrencyFields(t *testing.T) {
+	// Default currency from the "price" field (minor units).
+	data := map[string]any{"price": "2450", "price_eur": 1990}
 	chf, err := productPrice(data, "CHF")
 	if err != nil || chf.Amount != 2450 || chf.Currency != "CHF" {
 		t.Fatalf("chf = %+v, %v", chf, err)
 	}
+	// Additional currencies via price_<lower> fields.
 	eur, err := productPrice(data, "EUR")
-	if err != nil || eur.Amount != 2290 {
+	if err != nil || eur.Amount != 1990 || eur.Currency != "EUR" {
 		t.Fatalf("eur = %+v, %v", eur, err)
 	}
-	// Requesting an unavailable currency fails loudly.
+	// A currency without a field fails loudly.
 	if _, err := productPrice(data, "USD"); err == nil {
-		t.Fatal("USD accepted without a map entry")
+		t.Fatal("USD accepted without a field")
 	}
-	// Legacy products without the map fall back to price.
-	legacy, err := productPrice(map[string]any{"price": "9.99"}, "CHF")
-	if err != nil || legacy.Amount != 999 {
-		t.Fatalf("legacy = %+v, %v", legacy, err)
+	// Whole floats are minor units (JSON decode path).
+	floatData := map[string]any{"price": float64(2450)}
+	chf, err = productPrice(floatData, "CHF")
+	if err != nil || chf.Amount != 2450 {
+		t.Fatalf("float price = %+v, %v", chf, err)
 	}
 	// No price at all fails.
 	if _, err := productPrice(map[string]any{}, "CHF"); err == nil {
