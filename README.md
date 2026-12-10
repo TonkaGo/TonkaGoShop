@@ -32,6 +32,14 @@ TonkaGoCore.
 
 ## TonkaGo host integration
 
+The Studio navigation opens one Shop workspace with product and order
+subtabs. The bundle supplies its own native Studio module; the existing
+admin pages remain available in sandboxed iframes and as direct routes.
+The subtabs use the shared document navigation with icons and an active label.
+If the native module cannot load, the original iframe navigation remains
+available. Its opt-in sidebar icon opens the Shop directly, including the
+iframe fallback when the native module is unavailable.
+
 Register the bundle from the customer's thin `main.go`:
 
 ```go

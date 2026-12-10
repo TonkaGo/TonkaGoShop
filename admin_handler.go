@@ -12,6 +12,16 @@ import (
 
 func serveAdmin(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
+	if path == "/admin/plugins/shop/studio-module.js" {
+		data, err := fs.ReadFile(shopadmin.Files, "static/studio-module.js")
+		if err != nil {
+			http.Error(w, "failed to load shop studio module", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		_, _ = w.Write(data)
+		return
+	}
 	if strings.HasSuffix(path, "/static/shop.css") {
 		data, err := fs.ReadFile(shopadmin.Files, "static/shop.css")
 		if err != nil {

@@ -33,12 +33,13 @@ type Route struct {
 
 // BundleManifest is the immutable public description of the initial shop bundle.
 var BundleManifest = tonkago.BundleManifest{
-	Key:         "shop",
-	Name:        "TonkaGoShop",
-	Version:     "0.1.0",
-	Description: "E-commerce bundle for TonkaGo",
+	Key:          "shop",
+	Name:         "TonkaGoShop",
+	Version:      "0.1.0",
+	Description:  "E-commerce bundle for TonkaGo",
+	StudioModule: "/studio-module.js",
 	Navigation: []tonkago.BundleNavigationItem{
-		{Key: "shop", Label: "Shop", Icon: "storefront", Route: "/admin/plugins/shop"},
+		{Key: "shop", Label: "Shop", Icon: "category", Route: "/admin/plugins/shop", Sidebar: true},
 		{Key: "shop-products", Label: "Products", Parent: "shop", Route: "/admin/plugins/shop/products"},
 		{Key: "shop-orders", Label: "Orders", Parent: "shop", Route: "/admin/plugins/shop/orders"},
 	},
