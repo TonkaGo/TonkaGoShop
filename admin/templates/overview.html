@@ -1,9 +1,20 @@
 {{define "content"}}
-<section>
-  <h1>Shop</h1>
-  <nav>
-    <a href="/admin/plugins/shop/products">Produkte</a>
-    <a href="/admin/plugins/shop/orders">Bestellungen</a>
-  </nav>
+<section class="panel">
+  <h2>&Uuml;bersicht</h2>
+  <p>Die Shop-Verwaltung arbeitet direkt mit den Objektklassen des Cores
+  (<code>shop_product</code>, <code>shop_order</code> und weitere). Es gibt keine
+  shop-eigenen Tabellen &ndash; alle Inhalte bleiben im Objektbaum und lassen sich
+  im Studio wie gewohnt bearbeiten.</p>
+  <ul class="checklist">
+    <li>Navigieren Sie links zu <strong>Produkte</strong> f&uuml;r Preise, Bestand,
+    Kategorien und den Ver&ouml;ffentlichungsstatus.</li>
+    <li>Navigieren Sie zu <strong>Bestellungen</strong>, um die &uuml;ber das
+    Formular eingegangenen Bestellanfragen zu bearbeiten und ihren Status
+    fortzuschreiten &ndash; von <em>angefragt</em> &uuml;ber <em>best&auml;tigt</em> und
+    <em>bezahlt</em> bis <em>versandt</em>.</li>
+    <li>Preise, Kategorien, Varianten und Rabatte werden als Objekte gepflegt
+    (Klassen <code>shop_category</code>, <code>shop_variant</code>,
+    <code>shop_discount</code>).</li>
+  </ul>
 </section>
 {{end}}

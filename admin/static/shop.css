@@ -13,3 +13,43 @@
   display: flex;
   gap: 12px;
 }
+
+.page-header{display:flex;align-items:baseline;gap:16px;max-width:1200px;margin:0 auto;padding:24px 24px 0}
+.page-header h1{font-size:28px;margin:0}
+.version{color:#666;font-size:13px}
+.notice{max-width:1200px;margin:12px auto 0;padding:10px 14px;border-radius:8px}
+.notice.error{background:#fff1f0;color:#8a1f1a}
+.notice.success{background:#eef7ee;color:#1d5c1d}
+.notice.info{background:#eef3fb;color:#1d3a5c}
+.panel{background:#fff;border:1px solid #ddd;border-radius:12px;padding:20px;box-shadow:0 1px 4px rgba(0,0,0,.06);margin-top:20px}
+.panel h2{margin-top:0}
+.hint{color:#555}
+.muted{color:#666}
+.checklist{margin-left:18px}
+code{background:#f1f1f1;padding:1px 5px;border-radius:4px}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0}
+.toolbar input[type=search]{min-width:280px;padding:8px;border:1px solid #ccc;border-radius:8px}
+.toolbar select{padding:8px;border:1px solid #ccc;border-radius:8px}
+button{padding:8px 14px;border:1px solid #bbb;background:#f8f8f8;border-radius:8px;cursor:pointer}
+button:hover{background:#eee}
+button.primary{background:#222;color:#fff;border-color:#222}
+button:disabled{opacity:.5;cursor:default}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px;border-bottom:1px solid #e5e5e5;vertical-align:top}
+th{font-size:12px;text-transform:uppercase;color:#777}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#eee;font-size:12px}
+.badge.pub{background:#dff2d5;color:#245c15}
+.badge.draft{background:#ffe8c2;color:#7a4a00}
+.badge.st-requested{background:#eef3fb;color:#1d3a5c}
+.badge.st-confirmed{background:#e8f7ee;color:#1d5c1d}
+.badge.st-paid{background:#dff2d5;color:#245c15}
+.badge.st-shipped{background:#efe4fb;color:#4a1d7a}
+.badge.st-cancelled{background:#f1f1f1;color:#666}
+.stock-low{color:#b3261e;font-weight:600}
+dialog{border:1px solid #ccc;border-radius:12px;padding:24px;min-width:min(480px,90vw)}
+dialog label{display:block;margin:12px 0}
+dialog label input,dialog label select{width:100%;padding:8px;margin-top:4px;border:1px solid #ccc;border-radius:8px}
+.dialog-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+dl{margin:0}
+dl dt{font-weight:600}
+dl dd{margin:0 0 8px}

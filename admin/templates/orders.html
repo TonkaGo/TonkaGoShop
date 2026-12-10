@@ -1,6 +1,47 @@
 {{define "content"}}
-<section>
-  <h1>Bestellungen</h1>
-  <p>Diese Ansicht zeigt Bestellungen und zulässige Statuswechsel.</p>
+<section class="panel">
+  <h2>Bestellungen</h2>
+  <p class="hint">Bestellanfragen aus dem Shop-Formular (Objekte der Klasse
+  <code>shop_order</code>). Der Status wird hier fortgeschrieben; die Kundendaten
+  stammen aus dem eingefrorenen Bestellformular.</p>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Suche (Produkt, Name, E-Mail) &hellip;" aria-label="Suche">
+    <label>Status:
+      <select id="status">
+        <option value="">alle</option>
+        <option value="requested">Angefragt</option>
+        <option value="confirmed">Best&auml;tigt</option>
+        <option value="paid">Bezahlt</option>
+        <option value="shipped">Versandt</option>
+        <option value="cancelled">Abgebrochen</option>
+      </select>
+    </label>
+    <button id="reload" type="button">Aktualisieren</button>
+  </div>
+  <div id="summary" class="muted">&nbsp;</div>
+  <div id="list" class="muted">Lade Bestellungen &hellip;</div>
 </section>
+{{template "order-dialog" .}}
+{{end}}
+
+{{define "order-dialog"}}
+<dialog id="order-dialog">
+  <h3>Bestellung bearbeiten</h3>
+  <p id="dlg-meta" class="muted"></p>
+  <div id="dlg-body"></div>
+  <label>Status
+    <select id="dlg-status">
+      <option value="requested">Angefragt</option>
+      <option value="confirmed">Best&auml;tigt</option>
+      <option value="paid">Bezahlt</option>
+      <option value="shipped">Versandt</option>
+      <option value="cancelled">Abgebrochen</option>
+    </select>
+  </label>
+  <label>Notiz <input id="dlg-note" type="text"></label>
+  <div class="dialog-actions">
+    <button id="dlg-cancel" type="button">Abbrechen</button>
+    <button id="dlg-save" type="button" class="primary">Speichern</button>
+  </div>
+</dialog>
 {{end}}

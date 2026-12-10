@@ -1,6 +1,21 @@
 {{define "content"}}
-<section>
-  <h1>Produkte</h1>
-  <p>Diese Ansicht wird über die TonkaGo Object-Grid-API befüllt.</p>
+<section class="panel">
+  <h2>Produkte</h2>
+  <p class="hint">Alle Objekte der Klasse <code>shop_product</code> &ndash; mit Preis,
+  Bestand, Kategorien und Ver&ouml;ffentlichung. Neue Produkte legen Sie im Studio im
+  Objektbaum an; hier steuern Sie die Ver&ouml;ffentlichung schnell aus der
+  &Uuml;bersicht.</p>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Suche (Titel, Schl&uuml;ssel, Pfad) &hellip;" aria-label="Suche">
+    <label>Anzeigen:
+      <select id="published">
+        <option value="">alle</option>
+        <option value="true">nur ver&ouml;ffentlicht</option>
+        <option value="false">nur Entw&uuml;rfe</option>
+      </select>
+    </label>
+    <button id="reload" type="button">Aktualisieren</button>
+  </div>
+  <div id="list" class="muted">Lade Produkte &hellip;</div>
 </section>
 {{end}}
