@@ -5,8 +5,11 @@
 package shop
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/tonkago/tonkago/site"
+	"log/slog"
 	"strconv"
 	"strings"
 )
@@ -165,6 +168,78 @@ type Discount struct {
 	ValidTo   string // YYYY-MM-DD, optional
 	Code      string // optional required code
 	Active    bool
+	// MaxRedemptions caps how often a coded discount can be used
+	// (0 = unbounded); enforced against the redemption ledger.
+	MaxRedemptions int64
+	// ID carries the discount object key for ledger bookkeeping.
+	ID string
+}
+
+// classRedemption is the redemption ledger class key.
+const classRedemption = "shopredemption"
+
+// redemptionCount returns how often a code was redeemed (ledger rows).
+func redemptionCount(objects site.ObjectReader, code string) int64 {
+	count := int64(0)
+	for page := 1; ; page++ {
+		paged, err := objects.List(context.Background(), site.ObjectFilter{
+			ClassKey: classRedemption, Page: page, PerPage: 200,
+		})
+		if err != nil {
+			return count
+		}
+		for _, object := range paged.Items {
+			if strings.EqualFold(stringField(object.Data, "code", ""), code) {
+				count++
+			}
+		}
+		if len(paged.Items) < 200 {
+			break
+		}
+	}
+	return count
+}
+
+// checkRedemptionCap refuses a code whose redemptions reached its cap.
+func checkRedemptionCap(objects site.ObjectReader, code string) error {
+	for _, discount := range loadDiscounts(objects) {
+		if !strings.EqualFold(discount.Code, code) {
+			continue
+		}
+		if discount.MaxRedemptions <= 0 {
+			return nil
+		}
+		if redemptionCount(objects, code) >= discount.MaxRedemptions {
+			return fmt.Errorf("Dieser Rabattcode ist nicht mehr gültig.")
+		}
+	}
+	return nil
+}
+
+// recordRedemption writes one ledger row for a used code (best
+// effort; a failed row only weakens the cap, never the order).
+func recordRedemption(ctx context.Context, objects site.FormObjects, input *checkoutInput) {
+	folder, err := objects.EnsureFolder(ctx, "/shop-rabatte-einloesung")
+	if err != nil {
+		return
+	}
+	key, err := objects.UniqueKey(ctx, &folder, "einloesung")
+	if err != nil {
+		return
+	}
+	if _, err := objects.Create(ctx, site.NewObject{
+		ParentID: &folder,
+		Key:      key,
+		ClassKey: classRedemption,
+		Data: map[string]any{
+			"code":   strings.ToLower(input.Code),
+			"order":  input.Slug,
+			"email":  input.Email,
+			"amount": "0",
+		},
+	}); err != nil {
+		slog.WarnContext(ctx, "shop redemption record failed", "error", err)
+	}
 }
 
 // Apply reduces base by the discount percentage; the result never goes

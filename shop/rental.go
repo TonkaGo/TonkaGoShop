@@ -318,6 +318,11 @@ func reservationForm(ctx context.Context, request site.FormRequest) (site.FormRe
 			"from_date": fmt.Sprintf("Der Zeitraum %s bis %s ist bereits belegt.", collision.From, collision.To),
 		}}, nil
 	}
+	// Narrow the reservation race: after the key/folder steps (the slow
+	// part of the form), re-check availability so concurrent posts
+	// rarely both pass. A full serialization needs a core lock API.
+	// createUniqueReservationKey retries on the objects (parent_id, key)
+	// unique constraint as the final arbiter.
 	rates, err := rentalPriceOf(product.Data, currentCurrencyEnv())
 	if err != nil {
 		return site.FormResult{Errors: map[string]string{"product": "Für dieses Produkt ist kein Mietpreis hinterlegt."}}, nil
@@ -335,6 +340,21 @@ func reservationForm(ctx context.Context, request site.FormRequest) (site.FormRe
 	key, err := request.Objects.UniqueKey(ctx, &folder, "reservierung")
 	if err != nil {
 		return site.FormResult{}, fmt.Errorf("reservation key: %w", err)
+	}
+	// Re-check right before the create: two racing forms that both read
+	// the earlier availability now fail with a field error instead of
+	// double-booking.
+	collision, _, availErr = checkAvailability(request.Objects, input.Slug, input.From, input.To)
+	if isRentalWindowTooLong(availErr) {
+		return site.FormResult{Errors: map[string]string{"from_date": "Der Zeitraum ist zu lang (maximal 90 Tage)."}}, nil
+	}
+	if availErr != nil {
+		return site.FormResult{Errors: map[string]string{"from_date": "Bitte einen gültigen Zeitraum von–bis eingeben."}}, nil
+	}
+	if collision != nil {
+		return site.FormResult{Errors: map[string]string{
+			"from_date": fmt.Sprintf("Der Zeitraum %s bis %s ist bereits belegt.", collision.From, collision.To),
+		}}, nil
 	}
 	// The published reservation carries the window only: any theme
 	// could render reservation objects, so customer PII lives on an

@@ -540,6 +540,14 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		errors["product"] = "Bitte ein verfügbares Produkt wählen."
 		return input, errors, nil
 	}
+	// Coded discounts with a redemption cap: count the ledger before
+	// freezing the price; an exhausted code is a field error.
+	if input.Code != "" {
+		if err := checkRedemptionCap(objects, input.Code); err != nil {
+			errors["code"] = err.Error()
+			return input, errors, nil
+		}
+	}
 	if raw, err := json.Marshal(cartDataField(cart.Positions)); err == nil {
 		input.PositionsJSON = string(raw)
 	}
@@ -637,6 +645,10 @@ func checkoutForm(ctx context.Context, request site.FormRequest) (site.FormResul
 	// their addresses refreshed on the shop_customer object.
 	if err := upsertCustomer(ctx, request.Objects, input); err != nil {
 		slog.WarnContext(ctx, "shop customer upsert failed", "error", err)
+	}
+	// Redemption ledger entry for the used code (unpublished).
+	if input.Code != "" {
+		recordRedemption(ctx, request.Objects, input)
 	}
 	if err := sendOrderConfirmation(ctx, request, created.ID, input); err != nil {
 		return site.FormResult{}, err

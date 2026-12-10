@@ -207,6 +207,8 @@ func loadDiscounts(objects site.ObjectReader) []Discount {
 		}
 		discount.Percent = int64Field(data, "percent", 0)
 		discount.MinQty = int64Field(data, "min_quantity", 1)
+		discount.MaxRedemptions = int64Field(data, "max_redemptions", 0)
+		discount.ID = object.Key
 		discount.Active = boolField(data, "active", true)
 		if discount.Percent > 0 && discount.Percent <= 100 {
 			discounts = append(discounts, discount)
