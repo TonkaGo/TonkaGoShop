@@ -38,6 +38,7 @@ var BundleManifest = tonkago.BundleManifest{
 	Version:      "0.1.0",
 	Description:  "E-commerce bundle for TonkaGo",
 	StudioModule: "/studio-module.js",
+	Permissions:  []string{"shop.manage"},
 	Navigation: []tonkago.BundleNavigationItem{
 		{Key: "shop", Label: "Shop", Icon: "category", Route: "/admin/plugins/shop", Sidebar: true},
 		{Key: "shop-products", Label: "Products", Parent: "shop", Route: "/admin/plugins/shop/products"},
