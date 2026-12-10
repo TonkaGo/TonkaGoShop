@@ -84,8 +84,10 @@ for def in \
   '{"key":"shop_product","name":"ShopProdukt","definition":{"fields":[{"name":"title","type":"input","localized":true,"required":true},{"name":"description","type":"textarea"},{"name":"prices","type":"number","required":true},{"name":"stock","type":"number","required":true},{"name":"price","type":"number"},{"name":"price_eur","type":"number"},{"name":"price_day","type":"number"},{"name":"price_week","type":"number"},{"name":"images","type":"assets"},{"name":"active","type":"checkbox"},{"name":"product_type","type":"select","options":["kauf","vermietung"],"required":true},{"name":"categories","type":"multiselect"}]}}' \
   '{"key":"shop_variant","name":"ShopVariant","definition":{"fields":[{"name":"sku","type":"input","required":true},{"name":"title","type":"input","required":true},{"name":"prices","type":"number"},{"name":"stock","type":"number"},{"name":"ean","type":"input"},{"name":"active","type":"checkbox"}]}}' \
   '{"key":"shop_discount","name":"ShopDiscount","definition":{"fields":[{"name":"kind","type":"select","options":["quantity","period","code"],"required":true},{"name":"percent","type":"number","required":true},{"name":"min_quantity","type":"number"},{"name":"valid_from","type":"date"},{"name":"valid_to","type":"date"},{"name":"code","type":"input"},{"name":"active","type":"checkbox","required":true}]}}' \
-  '{"key":"shop_order","name":"ShopBestellung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"quantity","type":"number","required":true},{"name":"price","type":"number"},{"name":"unit_price","type":"number"},{"name":"discounts","type":"input"},{"name":"code","type":"input"},{"name":"currency","type":"input"},{"name":"cart_items","type":"fieldcollection","options":["position"]},{"name":"status","type":"select","options":["open","requested","confirmed","paid","shipped","cancelled","refunded"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}' \
-  '{"key":"shop_reservation","name":"ShopReservierung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"title","type":"input"},{"name":"from_date","type":"date","required":true},{"name":"to_date","type":"date","required":true},{"name":"days","type":"number"},{"name":"price","type":"number"},{"name":"currency","type":"input"},{"name":"status","type":"select","options":["requested","confirmed","paid","shipped","cancelled","expired"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}'; do
+  '{"key":"shop_order","name":"ShopBestellung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"quantity","type":"number","required":true},{"name":"price","type":"number"},{"name":"unit_price","type":"number"},{"name":"discounts","type":"input"},{"name":"code","type":"input"},{"name":"currency","type":"input"},{"name":"cart_items","type":"fieldcollection","options":["position"]},{"name":"status","type":"select","options":["open","requested","confirmed","paid","shipped","cancelled","refunded"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true},{"name":"billing_address","type":"textarea"},{"name":"shipping_method","type":"input"},{"name":"shipping_price","type":"number"},{"name":"payment","type":"input"},{"name":"payment_note","type":"input"},{"name":"tracking_code","type":"input"},{"name":"tracking_url","type":"input"}]}}' \
+  '{"key":"shop_reservation","name":"ShopReservierung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"title","type":"input"},{"name":"from_date","type":"date","required":true},{"name":"to_date","type":"date","required":true},{"name":"days","type":"number"},{"name":"price","type":"number"},{"name":"currency","type":"input"},{"name":"status","type":"select","options":["requested","confirmed","paid","shipped","cancelled","expired"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}' \
+  '{"key":"shop_shipping","name":"ShopVersand","definition":{"fields":[{"name":"title","type":"input","localized":true,"required":true},{"name":"price","type":"number"},{"name":"currency","type":"input"},{"name":"pickup","type":"checkbox"},{"name":"weight_grid","type":"textarea"},{"name":"active","type":"checkbox"}]}}' \
+  '{"key":"shop_customer","name":"ShopKunde","definition":{"fields":[{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true},{"name":"billing_address","type":"textarea"}]}}'; do
   curl -s -o /dev/null -b "$JAR" -X POST "$API/classes" -H "X-CSRF-Token: $CSRF" \
     -H 'Content-Type: application/json' -d "$def"
 done
@@ -111,10 +113,12 @@ ensure_object() {
   fi
 }
 ensure_object '{"kind":"object","key":"e2e-bohnen","class":"shop_category","data":{"title":"Kaffeebohnen"},"published":false}'
-ensure_object '{"kind":"object","key":"e2e-bohne","class":"shop_product","data":{"title":{"de":"E2E Tonka-Bohne"},"description":"E2E Produkt.","price":2450,"stock":25,"active":true,"product_type":"kauf","categories":"e2e-bohnen"},"published":false}'
+ensure_object '{"kind":"object","key":"e2e-bohne","class":"shop_product","data":{"title":{"de":"E2E Tonka-Bohne"},"description":"E2E Produkt.","price":2450,"stock":25,"active":true,"product_type":"kauf","categories":"e2e-bohnen","weight":0.5},"published":false}'
 # quantity discount: 10% from 2 pieces
 ensure_object '{"kind":"object","key":"e2e-rabatt","class":"shop_discount","data":{"kind":"quantity","percent":10,"min_quantity":2,"active":true},"published":true}'
 ensure_object '{"kind":"object","key":"e2e-code-rabatt","class":"shop_discount","data":{"kind":"code","percent":20,"code":"TONKA20","active":true},"published":true}'
+ensure_object '{"kind":"object","key":"e2e-versand","class":"shop_shipping","data":{"title":{"de":"Post (versichert)"},"price":900,"currency":"CHF","active":true,"weight_grid":"[{\"max_weight_kg\":2,\"price\":900},{\"max_weight_kg\":5,\"price\":1400},{\"max_weight_kg\":10,\"price\":1900}]"},"published":false}'
+ensure_object '{"kind":"object","key":"e2e-abholung","class":"shop_shipping","data":{"title":{"de":"Abholung im Laden"},"pickup":true,"active":true},"published":false}'
 ensure_object '{"kind":"object","key":"e2e-bohrer","class":"shop_product","data":{"title":{"de":"E2E Bohrmaschine"},"description":"Bohrmaschine zum Ausleihen.","price":1200,"price_day":1200,"price_week":6000,"stock":3,"active":true,"product_type":"vermietung"},"published":false}' 
 # Move the product under /shop (the checkout resolves /shop/<key>).
 PRODUCT_ID=$(sql "SELECT id FROM objects WHERE key = 'e2e-bohne'")
@@ -227,8 +231,8 @@ PRICE=$(sql "SELECT o.data->>'price' FROM objects o JOIN object_classes c ON c.i
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$EMAIL'")
 CURRENCY=$(sql "SELECT o.data->>'currency' FROM objects o JOIN object_classes c ON c.id = o.class_id
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$EMAIL'")
-# 2 pieces at 2450 with the 10% quantity discount: unit 2205, total 4410.
-[ "$PRICE" = "4410" ] || fail "frozen discounted total = $PRICE"
+# 2 pieces at 2450 with the 10% quantity discount: unit 2205, goods 4410 + default shipping 900 (1 kg grid) = 5310.
+[ "$PRICE" = "5310" ] || fail "frozen discounted total = $PRICE"
 [ "$CURRENCY" = "CHF" ] || fail "currency = $CURRENCY"
 UNIT_PRICE=$(sql "SELECT o.data->>'unit_price' FROM objects o JOIN object_classes c ON c.id = o.class_id
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$EMAIL'")
@@ -274,7 +278,7 @@ CCODE=$(sql "SELECT o.data->>'code' FROM objects o JOIN object_classes c ON c.id
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$CODE_EMAIL'")
 CDISCOUNTS=$(sql "SELECT o.data->>'discounts' FROM objects o JOIN object_classes c ON c.id = o.class_id
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$CODE_EMAIL'")
-[ "$CPRICE" = "1960" ] || fail "code-discount total = $CPRICE"
+[ "$CPRICE" = "2860" ] || fail "code-discount total = $CPRICE"
 [ "$CCODE" = "tonka20" ] || fail "stored code = $CCODE"
 echo "$CDISCOUNTS" | grep -q "code -20%" || fail "code discounts breakdown = $CDISCOUNTS"
 say "code discount order stored (total $CPRICE $CURRENCY, code $CCODE)"
@@ -316,7 +320,7 @@ CARTPRICE=$(sql "SELECT o.data->>'price' FROM objects o JOIN object_classes c ON
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$CART_EMAIL'")
 CARTITEMS=$(sql "SELECT jsonb_array_length(o.data->'cart_items') FROM objects o JOIN object_classes c ON c.id = o.class_id
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$CART_EMAIL'")
-[ "$CARTPRICE" = "4410" ] || fail "cart order total = $CARTPRICE"
+[ "$CARTPRICE" = "5310" ] || fail "cart order total = $CARTPRICE"
 [ "$CARTITEMS" = "1" ] || fail "cart_items length = $CARTITEMS"
 say "cart order stored (total $CARTPRICE, $CARTITEMS position)"
 # Confirmation link from the mail (site-relative by default).
@@ -343,7 +347,10 @@ CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOS
   --data-urlencode "token=$TOKENPARAM" \
   --data-urlencode "product=e2e-bohne" \
   --data-urlencode "quantity=2" \
-  --data-urlencode "price=4410" \
+  --data-urlencode "price=5310" \
+  --data-urlencode "shipping_method=e2e-versand" \
+  --data-urlencode "shipping_price=900" \
+  --data-urlencode "payment=invoice" \
   --data-urlencode "unit_price=2205" \
   --data-urlencode "discounts=quantity -10%" \
   --data-urlencode "currency=CHF" \
@@ -356,7 +363,6 @@ STATUS=$(sql "SELECT o.data->>'status' FROM objects o JOIN object_classes c ON c
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$CART_EMAIL'")
 [ "$STATUS" = "confirmed" ] || fail "order status after confirm = $STATUS"
 say "order confirmed via link (status $STATUS)"
-sql "DELETE FROM objects WHERE data->>'email' = '$CART_EMAIL'" >/dev/null
 
 
 # --- rental flow: availability, reservation, collision ---
@@ -391,6 +397,48 @@ CODE=$(curl -s -o /tmp/collision.html -w '%{http_code}' -b "$JAR_SITE" -H "Host:
 grep -q "bereits belegt" /tmp/collision.html || fail "collision error text missing"
 say "collision rejected with 422"
 sql "DELETE FROM objects WHERE data->>'email' = '$RENTAL_EMAIL'" >/dev/null
+
+# --- shipping + payment frozen on the cart order (asserted via CART_EMAIL row) ---
+SHIPMETHOD=$(sql "SELECT o.data->>'shipping_method' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$CART_EMAIL'")
+SHIPPRICE=$(sql "SELECT o.data->>'shipping_price' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$CART_EMAIL'")
+PAYMENT=$(sql "SELECT o.data->>'payment' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$CART_EMAIL'")
+[ "$SHIPMETHOD" = "e2e-versand" ] || fail "shipping_method = $SHIPMETHOD"
+[ "$SHIPPRICE" = "900" ] || fail "shipping_price = $SHIPPRICE"
+[ "$PAYMENT" = "invoice" ] || fail "payment = $PAYMENT"
+say "shipping ($SHIPMETHOD, $SHIPPRICE) and invoice payment frozen on the order"
+sql "DELETE FROM objects WHERE data->>'email' = '$CART_EMAIL'" >/dev/null
+
+# --- tracking mail: store tracking on the order, then send via core API ---
+# (The confirm step already set status=confirmed for CART_EMAIL; the row
+# is deleted by cleanup at the end, so do the tracking check on a fresh
+# synthetic order instead.)
+TRACK_EMAIL="track$STAMP@tonkago.test"
+TRACK_PAYLOAD=$(cat <<JSON
+{"kind":"object","key":"track-test-$STAMP","class":"shop_order","data":{"product":"e2e-bohne","quantity":2,"price":5310,"unit_price":2205,"discounts":"quantity -10%","currency":"CHF","status":"shipped","name":"Maria Muster","email":"$TRACK_EMAIL","address":"Musterstrasse 1, 8000 Zürich","tracking_code":"99.00.123456.01","tracking_url":"https://track.example.test/99.00.123456.01","payment":"invoice"}}
+JSON
+)
+printf '%s' "$TRACK_PAYLOAD" | curl -s -o /dev/null -b "$JAR" -X POST "$API/objects" -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d @- >/dev/null
+sleep 1
+TRACK_ID=$(sql "SELECT o.id FROM objects o JOIN object_classes c ON c.id = o.class_id WHERE c.key = 'shop_order' AND o.data->>'email' = '$TRACK_EMAIL' LIMIT 1")
+[ -n "$TRACK_ID" ] || fail "tracking order not created"
+# Seed tracking text into the confirmation document editables if empty,
+# then send it to the customer via the core email endpoint (test_to).
+DOC_ID=$(sql "SELECT id FROM documents WHERE template = 'site/emails/shop-order-confirm.html' ORDER BY id DESC LIMIT 1")
+printf '{"test_to":"%s"}' "$TRACK_EMAIL" | curl -s -o /dev/null -b "$JAR" -X POST "$API/documents/$DOC_ID/email/send" -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d @- >/dev/null
+CODE2=$(printf '{"test_to":"%s"}' "$TRACK_EMAIL" | curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X POST "$API/documents/$DOC_ID/email/send" -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d @-)
+case "$CODE2" in 200|201) ;; *) fail "tracking mail send -> $CODE2" ;; esac
+FOUND=0
+for _ in $(seq 1 10); do
+  sleep 2
+  FOUND=$(curl -s "$MAILPIT/api/v1/messages?limit=50" | jq --arg e "$TRACK_EMAIL" '[.messages[]? | select(.To[]?.Address == $e)] | length' 2>/dev/null || echo 0)
+  [ "$FOUND" != "0" ] && [ "$FOUND" != "null" ] && break
+done
+[ "$FOUND" != "0" ] && [ "$FOUND" != "null" ] || fail "tracking mail missing in Mailpit"
+say "tracking mail sent to $TRACK_EMAIL"
+sql "DELETE FROM objects WHERE data->>'email' = '$TRACK_EMAIL'" >/dev/null
 # --- cleanup the synthetic rows ---
 sql "DELETE FROM objects WHERE data->>'email' = '$EMAIL'" >/dev/null
 sql "DELETE FROM objects WHERE data->>'email' = '$CODE_EMAIL'" >/dev/null

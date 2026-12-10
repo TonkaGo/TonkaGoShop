@@ -7,11 +7,13 @@ package shop
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/mail"
 	"net/url"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -84,12 +86,130 @@ func productPage(ctx context.Context, request site.PageRequest) (map[string]any,
 			productVariants = append(productVariants, variant)
 		}
 	}
+	related := relatedProducts(ctx, request.Objects, object.Key)
 	return map[string]any{
 		"Product":  object,
 		"Price":    applyCatalogDiscounts(priceView(object.Data), loadDiscounts(request.Objects)),
 		"Variants": productVariants,
+		"Related":  related,
 		"Currency": currentCurrencyEnv(),
 	}, nil
+}
+
+// relatedProducts ranks products that were bought together with
+// the given one in confirmed orders (co-occurrence over the frozen
+// cart_items snapshots). Editorial "related" relations on the
+// product win when present.
+func relatedProducts(ctx context.Context, objects site.ObjectReader, slug string) []ProductView {
+	// Editorial picks first.
+	if product, err := objects.ByPath(ctx, productsFolder+"/"+slug); err == nil && product != nil {
+		if picks := editorialRelated(objects, product); len(picks) > 0 {
+			return picks
+		}
+	}
+	page, err := objects.List(ctx, site.ObjectFilter{
+		ClassKey: classOrder, PerPage: 100,
+		Fields: []site.ObjectCondition{{Field: "status", Value: "confirmed"}},
+	})
+	if err != nil || page.Total == 0 {
+		// Fall back to paid/shipped orders when none are confirmed yet.
+		page, err = objects.List(ctx, site.ObjectFilter{
+			ClassKey: classOrder, PerPage: 100,
+			Fields: []site.ObjectCondition{{Field: "status", Value: "paid"}},
+		})
+		if err != nil || page.Total == 0 {
+			return nil
+		}
+	}
+	counts := map[string]int{}
+	for _, order := range page.Items {
+		items, _ := order.Data["cart_items"].([]any)
+		slugs := map[string]bool{}
+		for _, entry := range items {
+			if m, ok := entry.(map[string]any); ok {
+				if data, ok := m["data"].(map[string]any); ok {
+					if p, ok := data["product"].(string); ok && p != "" {
+						slugs[p] = true
+					}
+				}
+			}
+		}
+		if !slugs[slug] {
+			continue
+		}
+		for other := range slugs {
+			if other != slug {
+				counts[other]++
+			}
+		}
+	}
+	if len(counts) == 0 {
+		return nil
+	}
+	ranked := make([]string, 0, len(counts))
+	for other := range counts {
+		ranked = append(ranked, other)
+	}
+	sort.Slice(ranked, func(i, j int) bool {
+		if counts[ranked[i]] != counts[ranked[j]] {
+			return counts[ranked[i]] > counts[ranked[j]]
+		}
+		return ranked[i] < ranked[j]
+	})
+	discounts := loadDiscounts(objects)
+	views := []ProductView{}
+	for _, other := range ranked {
+		if len(views) >= 3 {
+			break
+		}
+		object, err := objects.ByPath(ctx, productsFolder+"/"+other)
+		if err != nil || object == nil {
+			continue
+		}
+		views = append(views, ProductView{
+			Object: *object,
+			Price:  applyCatalogDiscounts(priceView(object.Data), discounts),
+		})
+	}
+	return views
+}
+
+func editorialRelated(objects site.ObjectReader, product *site.Object) []ProductView {
+	raw, ok := product.Data["related"]
+	if !ok {
+		return nil
+	}
+	slugs := []string{}
+	switch value := raw.(type) {
+	case string:
+		for _, part := range strings.Split(value, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				slugs = append(slugs, part)
+			}
+		}
+	case []any:
+		for _, item := range value {
+			if text, ok := item.(string); ok && text != "" {
+				slugs = append(slugs, text)
+			}
+		}
+	}
+	if len(slugs) == 0 {
+		return nil
+	}
+	discounts := loadDiscounts(objects)
+	views := []ProductView{}
+	for _, slug := range slugs {
+		object, err := objects.ByPath(context.Background(), productsFolder+"/"+strings.Trim(slug, "/"))
+		if err != nil || object == nil {
+			continue
+		}
+		views = append(views, ProductView{
+			Object: *object,
+			Price:  applyCatalogDiscounts(priceView(object.Data), discounts),
+		})
+	}
+	return views
 }
 
 // checkoutPage loads the ordered product for the checkout form and
@@ -98,9 +218,17 @@ func productPage(ctx context.Context, request site.PageRequest) (map[string]any,
 func checkoutPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
 	lines := parseCartLines(request.Query)
 	cart, _ := repriceCart(request.Objects, lines, strings.TrimSpace(request.Query.Get("code")))
+	methods := loadShippingMethods(request.Objects)
+	weight := cartWeight(request.Objects, cart)
+	for i := range methods {
+		methods[i].BasePrice = methods[i].PriceFor(weight)
+	}
 	data := map[string]any{
-		"Cart":     cart,
-		"Currency": cart.Currency,
+		"Cart":            cart,
+		"Currency":        cart.Currency,
+		"ShippingMethods": methods,
+		"PaymentLabel":    InvoiceProvider.Label(),
+		"PaymentKey":      InvoiceProvider.Key(),
 	}
 	if len(lines) > 0 {
 		object, err := request.Objects.ByPath(ctx, productsFolder+"/"+lines[0].Product)
@@ -241,17 +369,22 @@ func confirmForm(ctx context.Context, request site.FormRequest) (site.FormResult
 		// Unpublished order: fall back to the status-only patch data
 		// assembled from the values the confirm page submitted.
 		data := map[string]any{
-			"product":    strings.TrimSpace(request.Values.Get("product")),
-			"quantity":   strings.TrimSpace(request.Values.Get("quantity")),
-			"price":      strings.TrimSpace(request.Values.Get("price")),
-			"unit_price": strings.TrimSpace(request.Values.Get("unit_price")),
-			"discounts":  strings.TrimSpace(request.Values.Get("discounts")),
-			"code":       strings.TrimSpace(request.Values.Get("code")),
-			"currency":   strings.TrimSpace(request.Values.Get("currency")),
-			"name":       strings.TrimSpace(request.Values.Get("name")),
-			"email":      strings.TrimSpace(request.Values.Get("email")),
-			"address":    strings.TrimSpace(request.Values.Get("address")),
-			"status":     "confirmed",
+			"product":         strings.TrimSpace(request.Values.Get("product")),
+			"quantity":        strings.TrimSpace(request.Values.Get("quantity")),
+			"price":           strings.TrimSpace(request.Values.Get("price")),
+			"unit_price":      strings.TrimSpace(request.Values.Get("unit_price")),
+			"discounts":       strings.TrimSpace(request.Values.Get("discounts")),
+			"code":            strings.TrimSpace(request.Values.Get("code")),
+			"currency":        strings.TrimSpace(request.Values.Get("currency")),
+			"name":            strings.TrimSpace(request.Values.Get("name")),
+			"email":           strings.TrimSpace(request.Values.Get("email")),
+			"address":         strings.TrimSpace(request.Values.Get("address")),
+			"billing_address": strings.TrimSpace(request.Values.Get("billing_address")),
+			"shipping_method": strings.TrimSpace(request.Values.Get("shipping_method")),
+			"shipping_price":  strings.TrimSpace(request.Values.Get("shipping_price")),
+			"payment":         strings.TrimSpace(request.Values.Get("payment")),
+			"payment_note":    strings.TrimSpace(request.Values.Get("payment_note")),
+			"status":          "confirmed",
 		}
 		// The signed payload wins over submitted fields: it was frozen
 		// at checkout time and cannot be tampered with.
@@ -266,6 +399,20 @@ func confirmForm(ctx context.Context, request site.FormRequest) (site.FormResult
 			data["name"] = payload.Name
 			data["email"] = payload.Email
 			data["address"] = payload.Address
+			data["billing_address"] = payload.BillingAddress
+			data["shipping_method"] = payload.ShippingMethod
+			data["shipping_price"] = payload.ShippingPrice
+			data["payment"] = payload.Payment
+			data["payment_note"] = payload.PaymentNote
+		}
+		// cart_items (frozen positions snapshot) ride along when
+		// the confirm form carries them; the payload deliberately
+		// does not duplicate them.
+		if raw := strings.TrimSpace(request.Values.Get("cart_items")); raw != "" {
+			var items []any
+			if err := json.Unmarshal([]byte(raw), &items); err == nil {
+				data["cart_items"] = items
+			}
 		}
 		if err := request.Objects.Update(ctx, orderID, data); err != nil {
 			return site.FormResult{}, fmt.Errorf("confirm shop order: %w", err)
@@ -287,20 +434,27 @@ func confirmForm(ctx context.Context, request site.FormRequest) (site.FormResult
 }
 
 type checkoutInput struct {
-	Slug        string
-	Quantity    int
-	Name        string
-	Email       string
-	Address     string
-	Code        string // submitted discount code (optional)
-	Price       string // minor units of the frozen order total
-	UnitPrice   string // minor units of the discounted unit price
-	UnitAmount  int64  // discounted unit price in minor units
-	TotalAmount int64  // order total in minor units (unit price x quantity)
-	Discounts   string // applied discount steps, comma separated
-	Currency    string // currency of the frozen prices
-	Cart        CartView
-	Lines       []CartLine
+	Slug           string
+	Quantity       int
+	Name           string
+	Email          string
+	Address        string // delivery address
+	BillingAddress string // separate billing address (optional)
+	Code           string // submitted discount code (optional)
+	Price          string // minor units of the frozen order total (incl. shipping)
+	UnitPrice      string // minor units of the discounted unit price
+	UnitAmount     int64  // discounted unit price in minor units
+	TotalAmount    int64  // order total in minor units (goods + shipping)
+	GoodsAmount    int64  // goods total in minor units (without shipping)
+	Discounts      string // applied discount steps, comma separated
+	Currency       string // currency of the frozen prices
+	Cart           CartView
+	Lines          []CartLine
+	ShippingMethod string // shop_shipping object key
+	ShippingTitle  string
+	ShippingAmount int64  // minor units
+	Payment        string // provider key (invoice)
+	PaymentNote    string
 }
 
 // parseCheckout validates the submitted order; Errors carries
@@ -308,11 +462,14 @@ type checkoutInput struct {
 func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput, map[string]string, error) {
 	errors := map[string]string{}
 	input := &checkoutInput{
-		Slug:    strings.TrimSpace(values.Get("product")),
-		Name:    strings.TrimSpace(values.Get("name")),
-		Email:   strings.TrimSpace(values.Get("email")),
-		Address: strings.TrimSpace(values.Get("address")),
-		Code:    strings.TrimSpace(values.Get("code")),
+		Slug:           strings.TrimSpace(values.Get("product")),
+		Name:           strings.TrimSpace(values.Get("name")),
+		Email:          strings.TrimSpace(values.Get("email")),
+		Address:        strings.TrimSpace(values.Get("address")),
+		BillingAddress: strings.TrimSpace(values.Get("billing_address")),
+		Code:           strings.TrimSpace(values.Get("code")),
+		ShippingMethod: strings.TrimSpace(values.Get("shipping")),
+		Payment:        InvoiceProvider.Key(),
 	}
 	quantity, err := strconv.Atoi(strings.TrimSpace(values.Get("quantity")))
 	if err != nil || quantity < 1 || quantity > 99 {
@@ -332,6 +489,12 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	}
 	if utf8.RuneCountInString(input.Code) > 50 {
 		errors["code"] = "Bitte einen Rabattcode mit höchstens 50 Zeichen eingeben."
+	}
+	if utf8.RuneCountInString(input.BillingAddress) > 500 {
+		errors["billing_address"] = "Bitte eine Rechnungsadresse mit höchstens 500 Zeichen eingeben."
+	}
+	if utf8.RuneCountInString(input.ShippingMethod) > 100 {
+		errors["shipping"] = "Bitte eine Versandart wählen."
 	}
 	if input.Slug == "" {
 		errors["product"] = "Bitte ein Produkt wählen."
@@ -362,11 +525,36 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	}
 	first := cart.Positions[0]
 	input.UnitAmount = first.UnitPrice
-	input.TotalAmount = cart.Total
+	input.GoodsAmount = cart.Total
 	input.UnitPrice = strconv.FormatInt(first.UnitPrice, 10)
-	input.Price = strconv.FormatInt(cart.Total, 10)
 	input.Currency = cart.Currency
 	input.Discounts = cart.Discounts
+
+	// Shipping: resolve the chosen method and freeze its fee
+	// (weight-based) on top of the goods total. No method selected
+	// (or none configured) means no shipping fee.
+	methods := loadShippingMethods(objects)
+	if len(methods) > 0 {
+		method, ok := findShippingMethod(methods, input.ShippingMethod)
+		if !ok {
+			if input.ShippingMethod != "" {
+				errors["shipping"] = "Bitte eine verfügbare Versandart wählen."
+				return input, errors, nil
+			}
+			method = methods[0]
+			input.ShippingMethod = method.Key
+		}
+		input.ShippingTitle = method.Title
+		input.ShippingAmount = method.PriceFor(cartWeight(objects, cart))
+		if method.Currency != "" {
+			input.Currency = method.Currency
+		}
+	}
+	input.TotalAmount = input.GoodsAmount + input.ShippingAmount
+	input.Price = strconv.FormatInt(input.TotalAmount, 10)
+	if note, err := InvoiceProvider.Charge(Price{Amount: input.TotalAmount, Currency: input.Currency}); err == nil {
+		input.PaymentNote = note
+	}
 	return input, errors, nil
 }
 
@@ -394,23 +582,31 @@ func checkoutForm(ctx context.Context, request site.FormRequest) (site.FormResul
 		Key:      key,
 		ClassKey: classOrder,
 		Data: map[string]any{
-			"product":    input.Slug,
-			"quantity":   fmt.Sprint(input.Quantity),
-			"price":      input.Price,
-			"unit_price": input.UnitPrice,
-			"discounts":  input.Discounts,
-			"code":       input.Code,
-			"currency":   input.Currency,
-			"name":       input.Name,
-			"email":      input.Email,
-			"address":    input.Address,
-			"status":     "open",
-			"cart_items": cartDataField(input.Cart.Positions),
+			"product":         input.Slug,
+			"quantity":        fmt.Sprint(input.Quantity),
+			"price":           input.Price,
+			"unit_price":      input.UnitPrice,
+			"discounts":       input.Discounts,
+			"code":            input.Code,
+			"currency":        input.Currency,
+			"name":            input.Name,
+			"email":           input.Email,
+			"address":         input.Address,
+			"billing_address": input.BillingAddress,
+			"shipping_method": input.ShippingMethod,
+			"shipping_price":  strconv.FormatInt(input.ShippingAmount, 10),
+			"payment":         input.Payment,
+			"payment_note":    input.PaymentNote,
+			"status":          "open",
+			"cart_items":      cartDataField(input.Cart.Positions),
 		},
 	})
 	if err != nil {
 		return site.FormResult{}, fmt.Errorf("create shop order: %w", err)
 	}
+	// Guest-first customer record (no login): repeat buyers get
+	// their addresses refreshed on the shop_customer object.
+	_ = upsertCustomer(ctx, request.Objects, input)
 	if err := sendOrderConfirmation(ctx, request, created.ID, input); err != nil {
 		return site.FormResult{}, err
 	}
@@ -447,9 +643,13 @@ func sendOrderConfirmation(ctx context.Context, request site.FormRequest, orderI
 			"Name": input.Name, "Product": input.Slug,
 			"Quantity": strconv.Itoa(input.Quantity), "Price": total,
 			"UnitPrice": unit, "Discounts": input.Discounts, "Code": input.Code,
-			"OrderID":     strconv.FormatInt(orderID, 10),
-			"CartItems":   cartSummary(input.Cart.Positions),
-			"ConfirmLink": confirmLink(request.RequestPath, orderID, input),
+			"OrderID":        strconv.FormatInt(orderID, 10),
+			"CartItems":      cartSummary(input.Cart.Positions),
+			"ConfirmLink":    confirmLink(request.RequestPath, orderID, input),
+			"ShippingMethod": input.ShippingTitle,
+			"ShippingPrice":  Price{Amount: input.ShippingAmount, Currency: input.Currency}.String(),
+			"Payment":        input.PaymentNote,
+			"BillingAddress": input.BillingAddress,
 		},
 	}); err != nil {
 		return fmt.Errorf("send order confirmation: %w", err)

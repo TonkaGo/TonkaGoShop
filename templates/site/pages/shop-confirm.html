@@ -22,6 +22,11 @@
         <input type="hidden" name="name" value="{{ .Name }}">
         <input type="hidden" name="email" value="{{ .Email }}">
         <input type="hidden" name="address" value="{{ .Address }}">
+        <input type="hidden" name="billing_address" value="{{ .BillingAddress }}">
+        <input type="hidden" name="shipping_method" value="{{ .ShippingMethod }}">
+        <input type="hidden" name="shipping_price" value="{{ .ShippingPrice }}">
+        <input type="hidden" name="payment" value="{{ .Payment }}">
+        <input type="hidden" name="payment_note" value="{{ .PaymentNote }}">
         {{ else with .Controller.Order }}
         <input type="hidden" name="product" value="{{ .Data.product }}">
         <input type="hidden" name="quantity" value="{{ .Data.quantity }}">
@@ -33,6 +38,11 @@
         <input type="hidden" name="name" value="{{ .Data.name }}">
         <input type="hidden" name="email" value="{{ .Data.email }}">
         <input type="hidden" name="address" value="{{ .Data.address }}">
+        <input type="hidden" name="billing_address" value="{{ .Data.billing_address }}">
+        <input type="hidden" name="shipping_method" value="{{ .Data.shipping_method }}">
+        <input type="hidden" name="shipping_price" value="{{ .Data.shipping_price }}">
+        <input type="hidden" name="payment" value="{{ .Data.payment }}">
+        <input type="hidden" name="payment_note" value="{{ .Data.payment_note }}">
         {{ end }}
         <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>Bestellung bestätigen</button>
       </form>

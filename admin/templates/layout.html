@@ -12,6 +12,7 @@
     <span class="version">Bundle {{ .Version }}</span>
   </header>
   <div id="notice" class="notice" hidden></div>
+  {{ if .OrderDocumentID }}<meta name="shop-order-document-id" content="{{ .OrderDocumentID }}">{{ end }}
   <main class="shop-admin">{{template "content" .}}</main>
   <script src="/admin/plugins/shop/static/admin.js"></script>
 </body>

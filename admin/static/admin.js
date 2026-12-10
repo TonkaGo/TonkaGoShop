@@ -282,6 +282,12 @@
       if (d.unit_price != null && d.unit_price !== "") defs.push(["St\u00fcckpreis", money(d.unit_price, d.currency)]);
       if (d.discounts) defs.push(["Rabatte", String(d.discounts)]);
       if (d.code) defs.push(["Rabattcode", d.code]);
+      if (d.shipping_method) defs.push(["Versandart", String(d.shipping_method)]);
+      if (d.shipping_price != null && d.shipping_price !== "") defs.push(["Versandkosten", money(d.shipping_price, d.currency)]);
+      if (d.payment_note) defs.push(["Zahlung", String(d.payment_note)]);
+      else if (d.payment) defs.push(["Zahlung", String(d.payment)]);
+      if (d.billing_address) defs.push(["Rechnungsadresse", String(d.billing_address)]);
+      if (d.tracking_code) defs.push(["Tracking-Code", String(d.tracking_code)]);
       var cartItems = d.cart_items;
       if (Array.isArray(cartItems) && cartItems.length) {
         var posText = cartItems.map(function (e) {
@@ -296,6 +302,8 @@
       }).join("") + "</dl>";
       el("#dlg-status").value = normStatus(d);
       el("#dlg-note").value = "";
+      el("#dlg-tracking-code").value = d.tracking_code || "";
+      el("#dlg-tracking-url").value = d.tracking_url || "";
       if (typeof dlg.showModal === "function") dlg.showModal();
       else dlg.setAttribute("open", "");
     }
@@ -304,13 +312,47 @@
       else dlg.removeAttribute("open");
     }
     el("#dlg-cancel").addEventListener("click", closeDialog);
+    el("#dlg-send-tracking").addEventListener("click", function () {
+      if (!editing) return;
+      var code = (el("#dlg-tracking-code").value || "").trim();
+      var url = (el("#dlg-tracking-url").value || "").trim();
+      var patch = {};
+      if (code) patch.tracking_code = code;
+      if (url) patch.tracking_url = url;
+      var btn = el("#dlg-send-tracking");
+      btn.disabled = true;
+      saveObject(editing.id, patch, "tracking").then(function () {
+        // Send the shop order email document as tracking mail to
+        // the customer (test_to path of the core email endpoint).
+        var docMeta = document.querySelector('meta[name="shop-order-document-id"]');
+        var docID = docMeta ? docMeta.getAttribute("content") : "";
+        var to = (editing.data && (editing.data.email || editing.data.customer_email)) || "";
+        if (!docID || !to) {
+          throw new Error("Kein E-Mail-Dokument konfiguriert (TONKAGO_SHOP_ORDER_DOCUMENT_ID) oder keine Kunden-E-Mail auf der Bestellung.");
+        }
+        return api("/documents/" + docID + "/email/send", {
+          method: "POST", json: { test_to: to }
+        });
+      }).then(function () {
+        notice("Tracking gespeichert" + (code ? " (" + code + ")" : "") + ". E-Mail über das Studio-Log prüfen.", "success");
+        closeDialog();
+        load();
+      }).catch(function (e) {
+        notice("Tracking konnte nicht gesendet werden: " + e.message, "error");
+      }).then(function () { btn.disabled = false; });
+    });
     el("#dlg-save").addEventListener("click", function () {
       if (!editing) return;
       var newStatus = el("#dlg-status").value;
       var note = el("#dlg-note").value || null;
+      var code = (el("#dlg-tracking-code").value || "").trim();
+      var url = (el("#dlg-tracking-url").value || "").trim();
+      var patch = { status: newStatus };
+      if (code) patch.tracking_code = code;
+      if (url) patch.tracking_url = url;
       var btn = el("#dlg-save");
       btn.disabled = true;
-      saveObject(editing.id, { status: newStatus }, note).then(function () {
+      saveObject(editing.id, patch, note).then(function () {
         notice("Bestellung " + editing.key + " auf \u00ab" +
           (ORDER_STATUSES[newStatus] || newStatus) + "\u00bb gesetzt.", "success");
         closeDialog();

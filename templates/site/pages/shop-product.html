@@ -32,6 +32,15 @@
       </form>
       <p><a href="../bestellung?product={{ $product.Key }}">Jetzt bestellen</a> · <a href="../warenkorb">Warenkorb</a></p>
     {{ end }}
+    {{ if .Controller.Related }}
+      <h3>Passend dazu</h3>
+      <ul class="shop-related">
+        {{ range .Controller.Related }}
+          <li><a href="?product={{ .Object.Key }}">{{ if .Object.Data.title }}{{ .Object.Data.title }}{{ else }}{{ .Object.Key }}{{ end }}</a>
+            {{ if .Price.Format }} — {{ .Price.Format }}{{ end }}</li>
+        {{ end }}
+      </ul>
+    {{ end }}
   {{ else }}
     <p>Produkt nicht gefunden. <a href="/shop">Zurück zum Katalog</a>.</p>
   {{ end }}

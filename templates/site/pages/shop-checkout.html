@@ -38,6 +38,19 @@
     <p><label>Lieferadresse
       <textarea name="address" maxlength="500" required>{{ .Form.Values.Get "address" }}</textarea>
     </label> {{ index .Form.Errors "address" }}</p>
+    <p><label>Rechnungsadresse (optional, falls abweichend)
+      <textarea name="billing_address" maxlength="500">{{ .Form.Values.Get "billing_address" }}</textarea>
+    </label> {{ index .Form.Errors "billing_address" }}</p>
+    {{ if .Controller.ShippingMethods }}
+      <p><label>Versandart
+        <select name="shipping">
+          {{ range .Controller.ShippingMethods }}
+            <option value="{{ .Key }}">{{ .Title }} — {{ if .Pickup }}kostenlos (Abholung){{ else }}{{ .BasePrice }}{{ end }}</option>
+          {{ end }}
+        </select>
+      </label> {{ index .Form.Errors "shipping" }}</p>
+    {{ end }}
+    <p>Zahlung: {{ .Controller.PaymentLabel }} ({{ .Controller.PaymentKey }})</p>
     <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>Bestellen</button>
   </form>
 </section>

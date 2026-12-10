@@ -5,6 +5,8 @@ import (
 	"html/template"
 	"io/fs"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 
 	shopadmin "github.com/TonkaGo/TonkaGoShop/admin"
@@ -12,6 +14,17 @@ import (
 
 type shopAdminPageData struct {
 	Version string
+	// OrderDocumentID exposes TONKAGO_SHOP_ORDER_DOCUMENT_ID to the
+	// admin pages (tracking mail recipient document).
+	OrderDocumentID int64
+}
+
+func orderDocumentID() int64 {
+	id, err := strconv.ParseInt(strings.TrimSpace(os.Getenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID")), 10, 64)
+	if err != nil || id < 1 {
+		return 0
+	}
+	return id
 }
 
 func serveAdmin(w http.ResponseWriter, r *http.Request) {
@@ -67,7 +80,8 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var output bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&output, "layout.html", shopAdminPageData{Version: BundleManifest.Version}); err != nil {
+	data := shopAdminPageData{Version: BundleManifest.Version, OrderDocumentID: orderDocumentID()}
+	if err := tmpl.ExecuteTemplate(&output, "layout.html", data); err != nil {
 		http.Error(w, "failed to render shop template", http.StatusInternalServerError)
 		return
 	}

@@ -14,6 +14,9 @@
   <li>Gesamtpreis: {{ .Data.Price }}</li>
   {{ if .Data.Discounts }}<li>Rabatte: {{ .Data.Discounts }}</li>{{ end }}
   {{ if .Data.Code }}<li>Rabattcode: {{ .Data.Code }}</li>{{ end }}
+  {{ if .Data.ShippingMethod }}<li>Versand: {{ .Data.ShippingMethod }} ({{ .Data.ShippingPrice }})</li>{{ end }}
+  {{ if .Data.Payment }}<li>Zahlung: {{ .Data.Payment }}</li>{{ end }}
+  {{ if .Data.BillingAddress }}<li>Rechnungsadresse: {{ .Data.BillingAddress }}</li>{{ end }}
   <li>Bestellnummer: {{ .Data.OrderID }}</li>
 </ul>
 {{ if .Data.ConfirmLink }}<p>Bitte bestätige deine Bestellung: <a href="{{ .Data.ConfirmLink }}">{{ .Data.ConfirmLink }}</a></p>{{ end }}

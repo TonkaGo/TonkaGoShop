@@ -39,9 +39,16 @@
     </select>
   </label>
   <label>Notiz <input id="dlg-note" type="text"></label>
+  <label>Tracking-Code <input id="dlg-tracking-code" type="text" placeholder="z. B. 99.00.123456.01"></label>
+  <label>Tracking-URL <input id="dlg-tracking-url" type="url" placeholder="https://…"></label>
   <div class="dialog-actions">
     <button id="dlg-cancel" type="button">Abbrechen</button>
     <button id="dlg-save" type="button" class="primary">Speichern</button>
   </div>
+  <div class="dialog-actions">
+    <button id="dlg-send-tracking" type="button">Tracking-Mail senden</button>
+  </div>
+  <p class="muted">Die Tracking-Mail geht ans Kunden-E-Mail-Feld der Bestellung
+  (E-Mail-Dokument aus <code>TONKAGO_SHOP_ORDER_DOCUMENT_ID</code>).</p>
 </dialog>
 {{end}}

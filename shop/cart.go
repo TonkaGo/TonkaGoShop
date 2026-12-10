@@ -280,17 +280,22 @@ func verifyConfirmToken(orderID int64, token string) bool {
 // the confirmation link, so the confirm page can render and the
 // POST can patch the unpublished order without a public read.
 type confirmPayload struct {
-	OrderID   int64  `json:"order"`
-	Product   string `json:"product"`
-	Quantity  string `json:"quantity"`
-	Price     string `json:"price"`
-	UnitPrice string `json:"unit_price"`
-	Discounts string `json:"discounts"`
-	Code      string `json:"code"`
-	Currency  string `json:"currency"`
-	Name      string `json:"name"`
-	Email     string `json:"email"`
-	Address   string `json:"address"`
+	OrderID        int64  `json:"order"`
+	Product        string `json:"product"`
+	Quantity       string `json:"quantity"`
+	Price          string `json:"price"`
+	UnitPrice      string `json:"unit_price"`
+	Discounts      string `json:"discounts"`
+	Code           string `json:"code"`
+	Currency       string `json:"currency"`
+	Name           string `json:"name"`
+	Email          string `json:"email"`
+	Address        string `json:"address"`
+	BillingAddress string `json:"billing_address"`
+	ShippingMethod string `json:"shipping_method"`
+	ShippingPrice  string `json:"shipping_price"`
+	Payment        string `json:"payment"`
+	PaymentNote    string `json:"payment_note"`
 }
 
 // encodeConfirmPayload signs the payload into the link token:
@@ -342,6 +347,11 @@ func confirmLink(requestPath string, orderID int64, input *checkoutInput) string
 			Price: input.Price, UnitPrice: input.UnitPrice, Discounts: input.Discounts,
 			Code: input.Code, Currency: input.Currency, Name: input.Name,
 			Email: input.Email, Address: input.Address,
+			BillingAddress: input.BillingAddress,
+			ShippingMethod: input.ShippingMethod,
+			ShippingPrice:  strconv.FormatInt(input.ShippingAmount, 10),
+			Payment:        input.Payment,
+			PaymentNote:    input.PaymentNote,
 		})
 	}
 	query := "?order=" + strconv.FormatInt(orderID, 10) + "&token=" + token

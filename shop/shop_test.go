@@ -33,10 +33,23 @@ type objectsFake struct {
 func (f *objectsFake) List(_ context.Context, filter site.ObjectFilter) (site.ObjectPage, error) {
 	page := site.ObjectPage{}
 	for _, object := range f.products {
-		if filter.ClassKey == object.ClassKey {
+		if filter.ClassKey != object.ClassKey {
+			continue
+		}
+		match := true
+		for _, cond := range filter.Fields {
+			value, ok := object.Data[cond.Field]
+			text, isText := value.(string)
+			if !ok || !isText || text != cond.Value {
+				match = false
+				break
+			}
+		}
+		if match {
 			page.Items = append(page.Items, *object)
 		}
 	}
+	page.Total = int64(len(page.Items))
 	return page, f.Err
 }
 
@@ -183,15 +196,35 @@ func TestCheckoutCreatesOrderWithFolderAndKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(objects.Created) != 1 || objects.Created[0].ClassKey != classOrder {
+	if len(objects.Created) < 1 || objects.Created[0].ClassKey != classOrder {
 		t.Fatalf("created = %+v", objects.Created)
 	}
 	order := objects.Created[0]
+	// The checkout also upserts the guest customer record.
+	orders := 0
+	customers := 0
+	for _, created := range objects.Created {
+		if created.ClassKey == classOrder {
+			orders++
+		}
+		if created.ClassKey == "shop_customer" {
+			customers++
+		}
+	}
+	if orders != 1 || customers != 1 {
+		t.Fatalf("created by class: orders=%d customers=%d (%+v)", orders, customers, objects.Created)
+	}
 	if !strings.HasPrefix(order.Key, "bestellung") {
 		t.Fatalf("key = %q", order.Key)
 	}
-	if len(objects.Folders) != 1 || objects.Folders[0] != ordersFolder {
-		t.Fatalf("folders = %v", objects.Folders)
+	foundOrdersFolder := false
+	for _, folder := range objects.Folders {
+		if folder == ordersFolder {
+			foundOrdersFolder = true
+		}
+	}
+	if !foundOrdersFolder {
+		t.Fatalf("folders = %v, want orders folder %q among them", objects.Folders, ordersFolder)
 	}
 	if order.Data["quantity"] != "2" || order.Data["price"] != "4900" || order.Data["unit_price"] != "2450" || order.Data["discounts"] != "" || order.Data["code"] != "" || order.Data["currency"] != "CHF" || order.Data["status"] != "open" {
 		t.Fatalf("data = %v", order.Data)
@@ -315,7 +348,13 @@ func TestCheckoutAppliesQuantityDiscount(t *testing.T) {
 		if _, err := checkoutForm(context.Background(), request); err != nil {
 			t.Fatal(err)
 		}
-		return objects.Created[len(objects.Created)-1]
+		for i := len(objects.Created) - 1; i >= 0; i-- {
+			if objects.Created[i].ClassKey == classOrder {
+				return objects.Created[i]
+			}
+		}
+		t.Fatal("no order created")
+		return site.NewObject{}
 	}
 	// 2 pieces reach the quantity threshold: 2450 -10% = 2205 per piece,
 	// 4410 in total.
@@ -363,10 +402,12 @@ func TestCheckoutAppliesCodeDiscount(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(objects.Created) == 0 {
-			return site.NewObject{}, result.Errors
+		for i := len(objects.Created) - 1; i >= 0; i-- {
+			if objects.Created[i].ClassKey == classOrder {
+				return objects.Created[i], result.Errors
+			}
 		}
-		return objects.Created[len(objects.Created)-1], result.Errors
+		return site.NewObject{}, result.Errors
 	}
 	// Codes match case-insensitively; the submitted code is stored.
 	created, errs := order("tonka20")
@@ -482,7 +523,7 @@ func TestCheckoutWithCartToken(t *testing.T) {
 	if len(result.Errors) > 0 {
 		t.Fatalf("errors = %v", result.Errors)
 	}
-	if len(objects.Created) != 1 {
+	if len(objects.Created) < 1 || objects.Created[0].ClassKey != classOrder {
 		t.Fatalf("created = %+v", objects.Created)
 	}
 	order := objects.Created[0]
@@ -734,5 +775,182 @@ func TestRentalExcludedFromCart(t *testing.T) {
 	}
 	if len(view.Positions) != 1 || view.Positions[0].Product != "bohne-250g" {
 		t.Fatalf("positions = %+v", view.Positions)
+	}
+}
+
+func TestShippingPricing(t *testing.T) {
+	method := ShippingMethod{
+		Key: "post", Title: "Post", BasePrice: 900, Currency: "CHF", Active: true,
+		Grid: []WeightStep{
+			{MaxWeight: 2, Price: 900},
+			{MaxWeight: 5, Price: 1400},
+			{MaxWeight: 10, Price: 1900},
+		},
+	}
+	cases := []struct {
+		weight float64
+		want   int64
+	}{
+		{0, 900},
+		{1.5, 900},
+		{2, 900},
+		{2.1, 1400},
+		{5, 1400},
+		{9.9, 1900},
+		{30, 1900},
+	}
+	for _, c := range cases {
+		if got := method.PriceFor(c.weight); got != c.want {
+			t.Fatalf("PriceFor(%v kg) = %d, want %d", c.weight, got, c.want)
+		}
+	}
+	pickup := ShippingMethod{Key: "abholung", Pickup: true, Grid: method.Grid, BasePrice: 900}
+	if got := pickup.PriceFor(3); got != 0 {
+		t.Fatalf("pickup must be free, got %d", got)
+	}
+	note, err := InvoiceProvider.Charge(Price{Amount: 4410, Currency: "CHF"})
+	if err != nil || note != "Rechnung über CHF 44.10" {
+		t.Fatalf("invoice note = %q err=%v", note, err)
+	}
+	if InvoiceProvider.Key() != "invoice" {
+		t.Fatalf("provider key = %q", InvoiceProvider.Key())
+	}
+}
+
+func TestCheckoutWithShipping(t *testing.T) {
+	bohne := testProduct()
+	bohne.Data["weight"] = 0.5
+	shipping := &site.Object{
+		ID: 31, Key: "post", Path: "/post", ClassKey: "shop_shipping",
+		Data: map[string]any{
+			"title": "Post", "price": 900, "currency": "CHF", "active": true,
+			"weight_grid": `[{"max_weight_kg":2,"price":900},{"max_weight_kg":5,"price":1400}]`,
+		},
+	}
+	pickup := &site.Object{
+		ID: 32, Key: "abholung", Path: "/abholung", ClassKey: "shop_shipping",
+		Data: map[string]any{"title": "Abholung", "pickup": true, "active": true},
+	}
+	objects := &objectsFake{products: map[string]*site.Object{
+		"/shop/bohne-250g": bohne, "/post": shipping, "/abholung": pickup,
+	}}
+	mails := &mailsFake{}
+	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "77")
+	order := func(ship string) site.NewObject {
+		request := site.FormRequest{
+			Objects: objects, Email: mails, RequestPath: "/shop/bestellung",
+			Values: url.Values{
+				"product": {"bohne-250g"}, "quantity": {"2"}, "name": {"Maria"},
+				"email": {"maria@example.test"}, "address": {"Musterstrasse 1, 8000 Zürich"},
+				"billing_address": {"Büro, Bahnhofstrasse 2, 8001 Zürich"},
+				"shipping":        {ship},
+			},
+		}
+		result, err := checkoutForm(context.Background(), request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Errors) > 0 {
+			t.Fatalf("shipping %q errors = %v", ship, result.Errors)
+		}
+		for i := len(objects.Created) - 1; i >= 0; i-- {
+			if objects.Created[i].ClassKey == classOrder {
+				return objects.Created[i]
+			}
+		}
+		t.Fatal("no order created")
+		return site.NewObject{}
+	}
+	// 2 x 0.5 kg = 1 kg -> grid step 900; total 4900 + 900 = 5800.
+	created := order("post")
+	if got := created.Data["shipping_method"]; got != "post" {
+		t.Fatalf("shipping_method = %v", got)
+	}
+	if got := created.Data["shipping_price"]; got != "900" {
+		t.Fatalf("shipping_price = %v, want 900", got)
+	}
+	if got := created.Data["price"]; got != "5800" {
+		t.Fatalf("total with shipping = %v, want 5800", got)
+	}
+	if got := created.Data["billing_address"]; got != "Büro, Bahnhofstrasse 2, 8001 Zürich" {
+		t.Fatalf("billing_address = %v", got)
+	}
+	if got := created.Data["payment"]; got != "invoice" {
+		t.Fatalf("payment = %v", got)
+	}
+	if got := created.Data["payment_note"]; got != "Rechnung über CHF 58.00" {
+		t.Fatalf("payment_note = %v", got)
+	}
+	// Pickup is free.
+	created = order("abholung")
+	if got := created.Data["shipping_price"]; got != "0" {
+		t.Fatalf("pickup shipping_price = %v, want 0", got)
+	}
+	if got := created.Data["price"]; got != "4900" {
+		t.Fatalf("pickup total = %v, want 4900", got)
+	}
+	// Unknown method is a field error, no order.
+	before := len(objects.Created)
+	request := site.FormRequest{
+		Objects: objects, RequestPath: "/shop/bestellung",
+		Values: url.Values{
+			"product": {"bohne-250g"}, "quantity": {"1"}, "name": {"Maria"},
+			"email": {"maria@example.test"}, "address": {"Zürich"}, "shipping": {"nope"},
+		},
+	}
+	result, err := checkoutForm(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Errors["shipping"] == "" {
+		t.Fatalf("missing shipping error: %v", result.Errors)
+	}
+	if len(objects.Created) != before {
+		t.Fatal("unknown shipping method created an order")
+	}
+}
+
+func TestRelatedProducts(t *testing.T) {
+	mkProduct := func(id int64, key string) *site.Object {
+		return &site.Object{
+			ID: id, Key: key, Path: "/shop/" + key, ClassKey: classProduct,
+			Data: map[string]any{"title": key, "price": "10.00"},
+		}
+	}
+	order := func(id int64, products ...string) *site.Object {
+		items := []any{}
+		for _, p := range products {
+			items = append(items, map[string]any{
+				"type": "position",
+				"data": map[string]any{"product": p, "quantity": "1", "unit_price": "1000", "price": "1000"},
+			})
+		}
+		return &site.Object{
+			ID: id, Key: "bestellung", Path: "/shop-bestellungen/bestellung", ClassKey: classOrder,
+			Data: map[string]any{"status": "confirmed", "cart_items": items},
+		}
+	}
+	a, b, cObj, d := mkProduct(1, "a"), mkProduct(2, "b"), mkProduct(3, "c"), mkProduct(4, "d")
+	objects := &objectsFake{products: map[string]*site.Object{
+		"/shop/a": a, "/shop/b": b, "/shop/c": cObj, "/shop/d": d,
+		"/o1": order(11, "a", "b", "c"),
+		"/o2": order(12, "a", "b"),
+		"/o3": order(13, "a", "d"),
+	}}
+	related := relatedProducts(context.Background(), objects, "a")
+	if len(related) != 3 {
+		t.Fatalf("related = %+v, want 3", related)
+	}
+	if related[0].Object.Key != "b" {
+		t.Fatalf("top related = %q, want b (count 2)", related[0].Object.Key)
+	}
+	if related[0].Price.Format != "CHF 10.00" {
+		t.Fatalf("related price format = %q", related[0].Price.Format)
+	}
+	// Editorial related wins over statistics.
+	a.Data["related"] = "d"
+	related = relatedProducts(context.Background(), objects, "a")
+	if len(related) != 1 || related[0].Object.Key != "d" {
+		t.Fatalf("editorial related = %+v, want [d]", related)
 	}
 }
