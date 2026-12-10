@@ -53,6 +53,8 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 		templateName = "products.html"
 	case strings.HasSuffix(path, "/orders") || strings.Contains(path, "/orders/"):
 		templateName = "orders.html"
+	case strings.HasSuffix(path, "/reservations"):
+		templateName = "reservations.html"
 	}
 
 	tmpl, err := template.ParseFS(shopadmin.Files,

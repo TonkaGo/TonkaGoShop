@@ -1,0 +1,49 @@
+{{ define "content" }}
+<section class="shop-section">
+  <h1>Mieten &amp; Reservieren</h1>
+  {{ if .Form.Flash }}<p class="shop-note"><strong>{{ .Form.Flash }}</strong></p>{{ end }}
+  <form method="get">
+    <p><label>Produkt-Schlüssel
+      <input name="product" required value="{{ .Controller.ProductSlug }}">
+    </label></p>
+    <p><label>Von <input type="date" name="from" value="{{ .Controller.From }}"></label>
+    <label>Bis <input type="date" name="to" value="{{ .Controller.To }}"></label>
+    <button type="submit">Verfügbarkeit prüfen</button></p>
+  </form>
+  {{ if .Controller.Product }}
+    {{ $product := .Controller.Product }}
+    <h2>{{ if $product.Data.title }}{{ $product.Data.title }}{{ else }}{{ $product.Key }}{{ end }}</h2>
+    {{ if .Controller.DayFormat }}<p>Tagestarif: {{ .Controller.DayFormat }}{{ if .Controller.WeekFormat }} · Wochenpreis: {{ .Controller.WeekFormat }}{{ end }}</p>{{ end }}
+    {{ if .Controller.InvalidWindow }}
+      <p class="shop-note">Bitte einen gültigen Zeitraum eingeben (Von ≤ Bis).</p>
+    {{ else if .Controller.From }}
+      {{ if .Controller.Free }}
+        <p><strong>Frei</strong> vom {{ .Controller.From }} bis {{ .Controller.To }} ({{ .Controller.Days }} Tage) — Preis: {{ .Controller.PriceFormat }}</p>
+      {{ else }}
+        <p class="shop-note">Belegt: {{ .Controller.Collision.From }} bis {{ .Controller.Collision.To }} kollidiert mit deiner Auswahl.</p>
+      {{ end }}
+    {{ end }}
+    {{ if .Controller.Reservations }}
+      <h3>Reservierungen</h3>
+      <ul>
+        {{ range .Controller.Reservations }}
+          <li>{{ .From }} – {{ .To }} ({{ .Days }} Tage) · {{ .PriceFormat }} · {{ .Status }}</li>
+        {{ end }}
+      </ul>
+    {{ end }}
+    <h3>Reservierungsanfrage</h3>
+    <form method="post">
+      <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
+      <input type="hidden" name="product" value="{{ .Controller.ProductSlug }}">
+      <p><label>Von <input type="date" name="from_date" required value="{{ .Controller.From }}"></label> {{ index .Form.Errors "from_date" }}</p>
+      <p><label>Bis <input type="date" name="to_date" required value="{{ .Controller.To }}"></label> {{ index .Form.Errors "to_date" }}</p>
+      <p><label>Name <input name="name" maxlength="100" required value="{{ .Form.Values.Get "name" }}"></label> {{ index .Form.Errors "name" }}</p>
+      <p><label>E-Mail <input type="email" name="email" maxlength="254" required value="{{ .Form.Values.Get "email" }}"></label> {{ index .Form.Errors "email" }}</p>
+      <p><label>Adresse <textarea name="address" maxlength="500" required>{{ .Form.Values.Get "address" }}</textarea></label> {{ index .Form.Errors "address" }}</p>
+      <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>Reservieren</button>
+    </form>
+  {{ else if .Controller.ProductSlug }}
+    <p>Produkt nicht gefunden.</p>
+  {{ end }}
+</section>
+{{ end }}

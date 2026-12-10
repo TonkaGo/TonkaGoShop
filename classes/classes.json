@@ -40,6 +40,18 @@
           "vermietung"
         ],
         "required": true
+      },
+      {
+        "name": "price_day",
+        "type": "number"
+      },
+      {
+        "name": "price_week",
+        "type": "number"
+      },
+      {
+        "name": "price_eur",
+        "type": "number"
       }
     ]
   },
@@ -146,6 +158,71 @@
         "options": [
           "position"
         ]
+      }
+    ]
+  },
+  {
+    "key": "shop_reservation",
+    "name": "ShopReservierung",
+    "group_name": "Shop",
+    "fields": [
+      {
+        "name": "product",
+        "type": "input",
+        "required": true
+      },
+      {
+        "name": "title",
+        "type": "input"
+      },
+      {
+        "name": "from_date",
+        "type": "date",
+        "required": true
+      },
+      {
+        "name": "to_date",
+        "type": "date",
+        "required": true
+      },
+      {
+        "name": "days",
+        "type": "number"
+      },
+      {
+        "name": "price",
+        "type": "number"
+      },
+      {
+        "name": "currency",
+        "type": "input"
+      },
+      {
+        "name": "status",
+        "type": "select",
+        "options": [
+          "requested",
+          "confirmed",
+          "paid",
+          "shipped",
+          "cancelled",
+          "expired"
+        ]
+      },
+      {
+        "name": "name",
+        "type": "input",
+        "required": true
+      },
+      {
+        "name": "email",
+        "type": "email",
+        "required": true
+      },
+      {
+        "name": "address",
+        "type": "textarea",
+        "required": true
       }
     ]
   }

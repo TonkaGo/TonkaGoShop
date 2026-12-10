@@ -337,9 +337,108 @@
     load();
   }
 
+  function initReservations() {
+    var list = el("#list"), q = el("#q"), status = el("#status"), summary = el("#summary");
+    var dlg = el("#order-dialog"), editing = null;
+    var rows = [];
+    function render() {
+      var term = (q.value || "").toLowerCase();
+      var shown = rows.filter(function (r) {
+        var d = r.data || {};
+        if (status.value && normStatus(d) !== status.value) return false;
+        if (!term) return true;
+        var hay = ((d.title || d.product || "") + " " + (d.name || "") + " " + (d.email || "") + " " + (r.key || "")).toLowerCase();
+        return hay.indexOf(term) >= 0;
+      });
+      var counts = {};
+      rows.forEach(function (r) { var s = normStatus(r.data || {}); counts[s] = (counts[s] || 0) + 1; });
+      var parts = Object.keys(ORDER_STATUSES).filter(function (k) { return counts[k]; })
+        .map(function (k) { return ORDER_STATUSES[k] + ": " + counts[k]; });
+      summary.textContent = rows.length ? rows.length + " Reservierung(en)" + (parts.length ? " \u2014 " + parts.join(", ") : "") : "";
+      if (!shown.length) { list.innerHTML = '<p class="muted">Keine Reservierungen gefunden.</p>'; return; }
+      var html = "<table><thead><tr><th>Reservierung</th><th>Kunde</th><th>Produkt</th><th>Zeitraum</th><th>Tage</th><th>Betrag</th><th>Status</th><th></th></tr></thead><tbody>";
+      shown.forEach(function (r) {
+        var d = r.data || {};
+        html += "<tr>" +
+          "<td><strong>" + esc(r.key) + "</strong><br><span class=\"muted\">" + esc(r.path || "") + "</span></td>" +
+          "<td>" + esc(d.name || "") + "<br><span class=\"muted\">" + esc(d.email || "") + "</span></td>" +
+          "<td>" + esc(d.title || d.product || "") + "</td>" +
+          "<td>" + esc(d.from_date || "") + " \u2013 " + esc(d.to_date || "") + "</td>" +
+          "<td>" + esc(d.days != null ? d.days : "") + "</td>" +
+          "<td>" + esc(money(d.price, d.currency)) + "</td>" +
+          "<td>" + statusBadge(d.status) + "</td>" +
+          '<td><button type="button" data-edit="' + r.id + '">Bearbeiten</button></td>' +
+          "</tr>";
+      });
+      html += "</tbody></table>";
+      list.innerHTML = html;
+      list.querySelectorAll("[data-edit]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-edit");
+          var row = rows.filter(function (r) { return String(r.id) === id; })[0];
+          openDialog(row);
+        });
+      });
+    }
+    function openDialog(row) {
+      editing = row;
+      var d = row.data || {};
+      el("#dlg-meta").textContent = row.key + " \u00b7 " + (row.path || "");
+      var defs = [
+        ["Kunde", d.name || ""],
+        ["E-Mail", d.email || ""],
+        ["Produkt", d.title || d.product || ""],
+        ["Von", d.from_date || ""],
+        ["Bis", d.to_date || ""],
+        ["Tage", d.days != null ? String(d.days) : ""],
+        ["Betrag", money(d.price, d.currency)]
+      ];
+      el("#dlg-body").innerHTML = "<dl>" + defs.map(function (p) {
+        return "<dt>" + p[0] + "</dt><dd>" + esc(p[1]) + "</dd>";
+      }).join("") + "</dl>";
+      el("#dlg-status").value = normStatus(d);
+      el("#dlg-note").value = "";
+      if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+    }
+    function closeDialog() { if (typeof dlg.close === "function") dlg.close(); else dlg.removeAttribute("open"); }
+    el("#dlg-cancel").addEventListener("click", closeDialog);
+    el("#dlg-save").addEventListener("click", function () {
+      if (!editing) return;
+      var newStatus = el("#dlg-status").value;
+      var note = el("#dlg-note").value || null;
+      var btn = el("#dlg-save");
+      btn.disabled = true;
+      saveObject(editing.id, { status: newStatus }, note).then(function () {
+        notice("Reservierung " + editing.key + " auf \u00ab" + (ORDER_STATUSES[newStatus] || newStatus) + "\u00bb gesetzt.", "success");
+        closeDialog();
+        load();
+      }).catch(function (e) {
+        notice("Speichern fehlgeschlagen: " + e.message, "error");
+      }).then(function () { btn.disabled = false; });
+    });
+    function load() {
+      clearNotice();
+      list.textContent = "Lade Reservierungen \u2026";
+      gridAll("shop_reservation").then(function (items) {
+        rows = items;
+        render();
+      }).catch(function (e) {
+        list.innerHTML = "";
+        notice("Reservierungen konnten nicht geladen werden: " + e.message, "error");
+      });
+    }
+    el("#reload").addEventListener("click", load);
+    q.addEventListener("input", render);
+    status.addEventListener("change", render);
+    load();
+  }
+
   loadCSRF().then(function () {
     if (el("#published")) initProducts();
-    if (el("#status")) initOrders();
+    if (el("#status")) {
+      if (location.pathname.indexOf("reservations") >= 0) initReservations();
+      else initOrders();
+    }
   }).catch(function (e) {
     notice("Session konnte nicht geladen werden: " + e.message, "error");
   });

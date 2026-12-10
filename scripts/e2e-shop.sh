@@ -70,12 +70,22 @@ PY
     -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d @/tmp/shop-order-class-update.json)
   [ "$CODE" = "200" ] || fail "extend shop_order class -> $CODE"
 fi
+# existing shop_product: merge rental price fields in place
+PROD_CLASS_ID=$(sql "SELECT id FROM object_classes WHERE key = 'shop_product' LIMIT 1")
+if [ -n "$PROD_CLASS_ID" ]; then
+  curl -s -b "$JAR" "$API/classes/$PROD_CLASS_ID" > /tmp/shop-prod-class.json
+  jq '.definition.fields += ([{"name":"price_day","type":"number"},{"name":"price_week","type":"number"}] as $add | [.definition.fields[].name] as $have | $add | map(select(.name as $n | $have | index($n) | not))) | {definition: .definition, confirm_data_loss: false}' /tmp/shop-prod-class.json > /tmp/shop-prod-class-update.json
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X PUT "$API/classes/$PROD_CLASS_ID" \
+    -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d @/tmp/shop-prod-class-update.json)
+  [ "$CODE" = "200" ] || fail "extend shop_product class -> $CODE"
+fi
 for def in \
   '{"key":"shop_category","name":"ShopCategory","definition":{"fields":[{"name":"title","type":"input","required":true},{"name":"description","type":"textarea"}]}}' \
-  '{"key":"shop_product","name":"ShopProdukt","definition":{"fields":[{"name":"title","type":"input","localized":true,"required":true},{"name":"description","type":"textarea"},{"name":"prices","type":"number","required":true},{"name":"stock","type":"number","required":true},{"name":"images","type":"assets"},{"name":"active","type":"checkbox"},{"name":"product_type","type":"select","options":["kauf","vermietung"],"required":true},{"name":"categories","type":"multiselect"}]}}' \
+  '{"key":"shop_product","name":"ShopProdukt","definition":{"fields":[{"name":"title","type":"input","localized":true,"required":true},{"name":"description","type":"textarea"},{"name":"prices","type":"number","required":true},{"name":"stock","type":"number","required":true},{"name":"price","type":"number"},{"name":"price_eur","type":"number"},{"name":"price_day","type":"number"},{"name":"price_week","type":"number"},{"name":"images","type":"assets"},{"name":"active","type":"checkbox"},{"name":"product_type","type":"select","options":["kauf","vermietung"],"required":true},{"name":"categories","type":"multiselect"}]}}' \
   '{"key":"shop_variant","name":"ShopVariant","definition":{"fields":[{"name":"sku","type":"input","required":true},{"name":"title","type":"input","required":true},{"name":"prices","type":"number"},{"name":"stock","type":"number"},{"name":"ean","type":"input"},{"name":"active","type":"checkbox"}]}}' \
   '{"key":"shop_discount","name":"ShopDiscount","definition":{"fields":[{"name":"kind","type":"select","options":["quantity","period","code"],"required":true},{"name":"percent","type":"number","required":true},{"name":"min_quantity","type":"number"},{"name":"valid_from","type":"date"},{"name":"valid_to","type":"date"},{"name":"code","type":"input"},{"name":"active","type":"checkbox","required":true}]}}' \
-  '{"key":"shop_order","name":"ShopBestellung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"quantity","type":"number","required":true},{"name":"price","type":"number"},{"name":"unit_price","type":"number"},{"name":"discounts","type":"input"},{"name":"code","type":"input"},{"name":"currency","type":"input"},{"name":"cart_items","type":"fieldcollection","options":["position"]},{"name":"status","type":"select","options":["open","requested","confirmed","paid","shipped","cancelled","refunded"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}'; do
+  '{"key":"shop_order","name":"ShopBestellung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"quantity","type":"number","required":true},{"name":"price","type":"number"},{"name":"unit_price","type":"number"},{"name":"discounts","type":"input"},{"name":"code","type":"input"},{"name":"currency","type":"input"},{"name":"cart_items","type":"fieldcollection","options":["position"]},{"name":"status","type":"select","options":["open","requested","confirmed","paid","shipped","cancelled","refunded"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}' \
+  '{"key":"shop_reservation","name":"ShopReservierung","definition":{"fields":[{"name":"product","type":"input","required":true},{"name":"title","type":"input"},{"name":"from_date","type":"date","required":true},{"name":"to_date","type":"date","required":true},{"name":"days","type":"number"},{"name":"price","type":"number"},{"name":"currency","type":"input"},{"name":"status","type":"select","options":["requested","confirmed","paid","shipped","cancelled","expired"]},{"name":"name","type":"input","required":true},{"name":"email","type":"email","required":true},{"name":"address","type":"textarea","required":true}]}}'; do
   curl -s -o /dev/null -b "$JAR" -X POST "$API/classes" -H "X-CSRF-Token: $CSRF" \
     -H 'Content-Type: application/json' -d "$def"
 done
@@ -94,7 +104,7 @@ ensure_object() {
     -H 'Content-Type: application/json' -d "$payload" | jq -r '.id // empty')
   if [ -n "$id" ] && [ "$id" != "null" ]; then
     # Publish needs the base version of the object (optimistic locking).
-    version=$(curl -s -b "$JAR" "$API/objects/$id" | jq -r '.version // 0')
+    version=$(curl -s -b "$JAR" "$API/objects/$id" | jq -r '.versions[0].number // .version // 0')
     curl -s -o /dev/null -b "$JAR" -X POST "$API/objects/$id/publish" \
       -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
       -d "{\"base_version\":$version}"
@@ -105,6 +115,7 @@ ensure_object '{"kind":"object","key":"e2e-bohne","class":"shop_product","data":
 # quantity discount: 10% from 2 pieces
 ensure_object '{"kind":"object","key":"e2e-rabatt","class":"shop_discount","data":{"kind":"quantity","percent":10,"min_quantity":2,"active":true},"published":true}'
 ensure_object '{"kind":"object","key":"e2e-code-rabatt","class":"shop_discount","data":{"kind":"code","percent":20,"code":"TONKA20","active":true},"published":true}'
+ensure_object '{"kind":"object","key":"e2e-bohrer","class":"shop_product","data":{"title":{"de":"E2E Bohrmaschine"},"description":"Bohrmaschine zum Ausleihen.","price":1200,"price_day":1200,"price_week":6000,"stock":3,"active":true,"product_type":"vermietung"},"published":false}' 
 # Move the product under /shop (the checkout resolves /shop/<key>).
 PRODUCT_ID=$(sql "SELECT id FROM objects WHERE key = 'e2e-bohne'")
 SHOP_FOLDER_ID=$(sql "SELECT id FROM objects WHERE path = '/shop' AND type = 'folder'")
@@ -115,6 +126,12 @@ if [ -z "$SHOP_FOLDER_ID" ]; then
 fi
 if [ -n "$PRODUCT_ID" ] && [ -n "$SHOP_FOLDER_ID" ] && [ "$SHOP_FOLDER_ID" != "null" ]; then
   curl -s -o /dev/null -b "$JAR" -X POST "$API/objects/$PRODUCT_ID/move" \
+    -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
+    -d "{\"parent_id\":$SHOP_FOLDER_ID}" || true
+fi
+RENTAL_ID=$(sql "SELECT id FROM objects WHERE key = 'e2e-bohrer'")
+if [ -n "$RENTAL_ID" ] && [ -n "$SHOP_FOLDER_ID" ] && [ "$SHOP_FOLDER_ID" != "null" ]; then
+  curl -s -o /dev/null -b "$JAR" -X POST "$API/objects/$RENTAL_ID/move" \
     -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
     -d "{\"parent_id\":$SHOP_FOLDER_ID}" || true
 fi
@@ -130,7 +147,7 @@ say "shop templates copied to the theme"
 # Pages live inside the default site tree (/enroot in this instance);
 # resolve the site root path so the documents are reachable by URL.
 SITE_ROOT=$(sql "SELECT COALESCE((SELECT path FROM documents WHERE id = root_document_id), '') FROM sites WHERE id = 1")
-for entry in "shop/warenkorb:site/pages/shop-cart.html:Warenkorb" "shop/bestaetigung:site/pages/shop-confirm.html:Bestätigung"; do
+for entry in "shop/warenkorb:site/pages/shop-cart.html:Warenkorb" "shop/bestaetigung:site/pages/shop-confirm.html:Bestätigung" "shop/vermietung:site/pages/shop-rental.html:Vermietung"; do
   path="${entry%%:*}"; rest="${entry#*:}"; tpl="${rest%%:*}"
   # The create API derives the path from the parent chain; parent the new
   # page under the catalog document so it lands at /shop/<key> in the site.
@@ -140,7 +157,7 @@ for entry in "shop/warenkorb:site/pages/shop-cart.html:Warenkorb" "shop/bestaeti
     -d "{\"site_id\":1,\"parent_id\":$PARENT_ID,\"key\":\"${path##*/}\",\"type\":\"page\",\"template\":\"$tpl\"}" || true)
   echo "create ${path##*/}: $RESP" | head -c 300; echo
 done
-for tpl in site/pages/shop-cart.html site/pages/shop-confirm.html; do
+for tpl in site/pages/shop-cart.html site/pages/shop-confirm.html site/pages/shop-rental.html; do
   ID=$(sql "SELECT id FROM documents WHERE template = '$tpl' AND path LIKE '/enroot/%' ORDER BY id DESC LIMIT 1")
   if [ -z "$ID" ]; then ID=$(sql "SELECT id FROM documents WHERE template = '$tpl' ORDER BY id DESC LIMIT 1"); fi
   [ -n "$ID" ] && curl -s -o /dev/null -b "$JAR" -X POST "$API/documents/$ID/publish" \
@@ -341,6 +358,39 @@ STATUS=$(sql "SELECT o.data->>'status' FROM objects o JOIN object_classes c ON c
 say "order confirmed via link (status $STATUS)"
 sql "DELETE FROM objects WHERE data->>'email' = '$CART_EMAIL'" >/dev/null
 
+
+# --- rental flow: availability, reservation, collision ---
+RENTAL_EMAIL="rental$STAMP@tonkago.test"
+FROM_D=$(date -d '+30 days' +%F)
+TO_D=$(date -d '+32 days' +%F)
+# Availability GET (free window): 3 days at day rate 1200 = 3600.
+AVAIL=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop/vermietung?product=e2e-bohrer&from=$FROM_D&to=$TO_D")
+echo "$AVAIL" | grep -q "Frei" || fail "availability window not free"
+echo "$AVAIL" | grep -q "CHF 36.00" || fail "availability price wrong (want CHF 36.00)"
+say "availability renders free window with CHF 36.00"
+# Reservation POST (published so later checks see it).
+curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/vermietung?product=e2e-bohrer" > /tmp/shop-rental.html
+RTOKEN=$(grep -o 'name="_csrf" value="[^"]*' /tmp/shop-rental.html | head -1 | cut -d'"' -f4)
+[ -n "$RTOKEN" ] || fail "no csrf token on the rental page"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST"   -X POST "$BASE/shop/vermietung?product=e2e-bohrer"   --data-urlencode "_csrf=$RTOKEN"   --data-urlencode "product=e2e-bohrer"   --data-urlencode "from_date=$FROM_D"   --data-urlencode "to_date=$TO_D"   --data-urlencode "name=Maria Muster"   --data-urlencode "email=$RENTAL_EMAIL"   --data-urlencode "address=Musterstrasse 1, 8000 Zürich")
+case "$CODE" in 200|303) ;; *) fail "reservation post -> $CODE" ;; esac
+sleep 1
+RPRICE=$(sql "SELECT o.data->>'price' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_reservation' AND o.data->>'email' = '$RENTAL_EMAIL'")
+RDAYS=$(sql "SELECT o.data->>'days' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_reservation' AND o.data->>'email' = '$RENTAL_EMAIL'")
+RPUB=$(sql "SELECT o.published FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_reservation' AND o.data->>'email' = '$RENTAL_EMAIL'")
+[ "$RPRICE" = "3600" ] || fail "reservation price = $RPRICE"
+[ "$RDAYS" = "3" ] || fail "reservation days = $RDAYS"
+[ "$RPUB" = "t" ] || fail "reservation not published (published=$RPUB)"
+say "reservation stored (3 days, $RPRICE, published)"
+# Collision: overlapping window must be rejected with 422.
+CODE=$(curl -s -o /tmp/collision.html -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST"   -X POST "$BASE/shop/vermietung?product=e2e-bohrer"   --data-urlencode "_csrf=$RTOKEN"   --data-urlencode "product=e2e-bohrer"   --data-urlencode "from_date=$FROM_D"   --data-urlencode "to_date=$TO_D"   --data-urlencode "name=Maria Muster"   --data-urlencode "email=$RENTAL_EMAIL"   --data-urlencode "address=Musterstrasse 1, 8000 Zürich")
+[ "$CODE" = "422" ] || fail "collision post -> $CODE (want 422)"
+grep -q "bereits belegt" /tmp/collision.html || fail "collision error text missing"
+say "collision rejected with 422"
+sql "DELETE FROM objects WHERE data->>'email' = '$RENTAL_EMAIL'" >/dev/null
 # --- cleanup the synthetic rows ---
 sql "DELETE FROM objects WHERE data->>'email' = '$EMAIL'" >/dev/null
 sql "DELETE FROM objects WHERE data->>'email' = '$CODE_EMAIL'" >/dev/null

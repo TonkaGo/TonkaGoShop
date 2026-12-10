@@ -251,7 +251,7 @@ func TestCheckoutValidation(t *testing.T) {
 }
 
 func TestTemplatesParse(t *testing.T) {
-	for _, name := range []string{"site/pages/shop-catalog.html", "site/pages/shop-product.html", "site/pages/shop-checkout.html", "site/pages/shop-cart.html", "site/pages/shop-confirm.html"} {
+	for _, name := range []string{"site/pages/shop-catalog.html", "site/pages/shop-product.html", "site/pages/shop-checkout.html", "site/pages/shop-cart.html", "site/pages/shop-confirm.html", "site/pages/shop-rental.html"} {
 		source, err := os.ReadFile("../templates/" + name)
 		if err != nil {
 			t.Fatal(err)
@@ -283,7 +283,7 @@ func TestTemplatesParse(t *testing.T) {
 
 func TestRegistrationsShape(t *testing.T) {
 	registrations := Registrations()
-	if len(registrations) != 5 {
+	if len(registrations) != 6 {
 		t.Fatalf("registrations = %d", len(registrations))
 	}
 	if registrations[2].Form == nil {
@@ -570,5 +570,169 @@ func TestConfirmFlow(t *testing.T) {
 	}
 	if len(objects.Updated) != 0 {
 		t.Fatalf("second confirm wrote: %+v", objects.Updated)
+	}
+}
+
+func testRentalProduct() *site.Object {
+	return &site.Object{
+		ID: 5, Key: "bohrer", Path: "/shop/bohrer", ClassKey: classProduct,
+		Data: map[string]any{
+			"title": "Bohrmaschine", "price_day": "12.00", "price_week": "60.00",
+			"product_type": "vermietung", "stock": 3,
+		},
+	}
+}
+
+func TestRentalPricing(t *testing.T) {
+	rates := rentalRates{Day: 1200, Week: 6000, HasDay: true, HasWeek: true, Currency: "CHF"}
+	cases := []struct {
+		days int
+		want int64
+	}{
+		{1, 1200},
+		{3, 3600},
+		{7, 6000},
+		{8, 7200},
+		{14, 12000},
+		{15, 13200},
+	}
+	for _, c := range cases {
+		if got := rentalPrice(rates, c.days).Amount; got != c.want {
+			t.Fatalf("rentalPrice(%d Tage) = %d, want %d", c.days, got, c.want)
+		}
+	}
+	// Only day rate.
+	onlyDay := rentalRates{Day: 1000, HasDay: true, Currency: "CHF"}
+	if got := rentalPrice(onlyDay, 9).Amount; got != 9000 {
+		t.Fatalf("day-only 9 Tage = %d, want 9000", got)
+	}
+	// Only week rate: started weeks bill full.
+	onlyWeek := rentalRates{Week: 7000, HasWeek: true, Currency: "CHF"}
+	if got := rentalPrice(onlyWeek, 3).Amount; got != 7000 {
+		t.Fatalf("week-only 3 Tage = %d, want 7000", got)
+	}
+	if got := rentalPrice(onlyWeek, 10).Amount; got != 14000 {
+		t.Fatalf("week-only 10 Tage = %d, want 14000", got)
+	}
+	if rentalDays("2026-01-10", "2026-01-12") != 3 {
+		t.Fatal("rentalDays inclusive wrong")
+	}
+	if rentalDays("2026-01-12", "2026-01-10") != -1 {
+		t.Fatal("rentalDays reversed must be -1")
+	}
+	if rentalDays("x", "2026-01-10") != -1 {
+		t.Fatal("rentalDays invalid must be -1")
+	}
+	if !overlaps("2026-01-10", "2026-01-12", "2026-01-12", "2026-01-15") {
+		t.Fatal("boundary day must overlap")
+	}
+	if overlaps("2026-01-10", "2026-01-12", "2026-01-13", "2026-01-15") {
+		t.Fatal("adjacent without shared day must not overlap")
+	}
+}
+
+func TestReservationFormCollision(t *testing.T) {
+	existing := &site.Object{
+		ID: 21, Key: "reservierung", Path: "/shop-reservierungen/reservierung", ClassKey: classReservation,
+		Data: map[string]any{
+			"product": "bohrer", "from_date": "2026-02-01", "to_date": "2026-02-03",
+			"price": "3600", "currency": "CHF", "status": "requested",
+			"name": "Paul", "email": "paul@example.test",
+		},
+	}
+	objects := &objectsFake{products: map[string]*site.Object{
+		"/shop/bohrer":                      testRentalProduct(),
+		"/shop-reservierungen/reservierung": existing,
+	}}
+	mails := &mailsFake{}
+	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "77")
+	reserve := func(from, to string) (site.FormResult, error) {
+		return reservationForm(context.Background(), site.FormRequest{
+			Objects: objects, Email: mails, RequestPath: "/shop/vermietung",
+			Values: url.Values{
+				"product": {"bohrer"}, "from_date": {from}, "to_date": {to},
+				"name": {"Maria"}, "email": {"maria@example.test"},
+				"address": {"Musterstrasse 1, 8000 Zürich"},
+			},
+		})
+	}
+	// Free window: 4 days at day rate (4 x 1200 = 4800), published.
+	result, err := reserve("2026-02-10", "2026-02-13")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Errors) > 0 {
+		t.Fatalf("free reservation errors = %v", result.Errors)
+	}
+	if len(objects.Created) != 1 || objects.Created[0].ClassKey != classReservation {
+		t.Fatalf("created = %+v", objects.Created)
+	}
+	if !objects.Created[0].Published {
+		t.Fatal("reservation must be published for availability checks")
+	}
+	if got := objects.Created[0].Data["price"]; got != "4800" {
+		t.Fatalf("reservation price = %v, want 4800", got)
+	}
+	if got := objects.Created[0].Data["days"]; got != "4" {
+		t.Fatalf("reservation days = %v, want 4", got)
+	}
+	if got := objects.Created[0].Data["status"]; got != "requested" {
+		t.Fatalf("reservation status = %v", got)
+	}
+	// Colliding window (shares 2026-02-03): field error, no new object.
+	before := len(objects.Created)
+	result, err = reserve("2026-02-03", "2026-02-05")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Errors["from_date"] == "" {
+		t.Fatalf("missing collision error: %v", result.Errors)
+	}
+	if len(objects.Created) != before {
+		t.Fatal("collision created an object despite error")
+	}
+	// Week pricing through the form: 8 days = week + 1 day = 7200.
+	result, err = reserve("2026-03-01", "2026-03-08")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Errors) > 0 {
+		t.Fatalf("week reservation errors = %v", result.Errors)
+	}
+	last := objects.Created[len(objects.Created)-1]
+	if got := last.Data["price"]; got != "7200" {
+		t.Fatalf("week reservation price = %v, want 7200", got)
+	}
+	// A purchase product cannot be reserved.
+	objects.products["/shop/bohne-250g"] = testProduct()
+	result, err = reservationForm(context.Background(), site.FormRequest{
+		Objects: objects, RequestPath: "/shop/vermietung",
+		Values: url.Values{
+			"product": {"bohne-250g"}, "from_date": {"2026-04-01"}, "to_date": {"2026-04-02"},
+			"name": {"Maria"}, "email": {"maria@example.test"}, "address": {"Zürich"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Errors["product"] == "" {
+		t.Fatalf("purchase product must not be reservable: %v", result.Errors)
+	}
+}
+
+func TestRentalExcludedFromCart(t *testing.T) {
+	objects := &objectsFake{products: map[string]*site.Object{
+		"/shop/bohrer":     testRentalProduct(),
+		"/shop/bohne-250g": testProduct(),
+	}}
+	view, missing := repriceCart(objects, []CartLine{
+		{Product: "bohrer", Quantity: 1},
+		{Product: "bohne-250g", Quantity: 1},
+	}, "")
+	if len(missing) != 1 || missing[0] != "bohrer" {
+		t.Fatalf("missing = %v, want [bohrer]", missing)
+	}
+	if len(view.Positions) != 1 || view.Positions[0].Product != "bohne-250g" {
+		t.Fatalf("positions = %+v", view.Positions)
 	}
 }

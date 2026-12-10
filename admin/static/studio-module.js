@@ -5,6 +5,7 @@ export function init(sdk) {
   const sections = [
     { key: "products", label: "Produkte", icon: "category", route: "/admin/plugins/shop/products" },
     { key: "orders", label: "Bestellungen", icon: "view_list", route: "/admin/plugins/shop/orders" },
+    { key: "reservations", label: "Reservierungen", icon: "event", route: "/admin/plugins/shop/reservations" },
   ];
 
   function ShopPage() {

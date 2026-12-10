@@ -36,6 +36,7 @@ func Registrations() []site.Registration {
 		{Template: "site/pages/shop-checkout.html", Controller: checkoutPage, Form: checkoutForm},
 		{Template: "site/pages/shop-cart.html", Controller: cartPage, Form: cartForm},
 		{Template: "site/pages/shop-confirm.html", Controller: confirmPage, Form: confirmForm},
+		{Template: "site/pages/shop-rental.html", Controller: rentalPage, Form: reservationForm},
 	}
 }
 

@@ -190,6 +190,11 @@ func repriceCart(objects site.ObjectReader, lines []CartLine, code string) (Cart
 			missing = append(missing, line.Product)
 			continue
 		}
+		if isRentalProduct(product.Data) {
+			// Rental products are reserved by date range, not sold through the cart.
+			missing = append(missing, line.Product)
+			continue
+		}
 		base, err := productPrice(product.Data, view.Currency)
 		if err != nil {
 			missing = append(missing, line.Product)
