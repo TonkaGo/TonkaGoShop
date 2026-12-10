@@ -17,7 +17,7 @@ bauen.
 |---|---|
 | Produkt-/Order-Datenmodell | Objektklassen + JSONB `objects.data`, kein eigenes Schema |
 | Kategorien-Baum | Objekt-Baum (Parent-Ordner), Objektbaum im Studio, Verschieben/Sortieren |
-| Varianten | `fieldcollection` (Werte-Sets) oder Kind-Objekte per `relations` |
+| Varianten | **Kind-Objekte mit `inherit_parent`** (Core, in Umsetzung): Produkt = Eltern-Objekt, Variante überschreibt einzelne Feldwerte |
 | Bilder | `assets`/`asset`-Felder + Thumbnail-Pipeline (`<picture>`-Vorschau im Studio) |
 | Kategorien-Zuordnung | `multiselect`-Feld oder `relation` auf Kategorie-Objekt |
 | Bestellstatus | `select`-Feld; Statusanzeige in der Grid-Übersicht mit Zeilauswahl |
@@ -57,10 +57,15 @@ Datenverwaltung baut.
 2. **Produkt → Kategorie** über ein `multiselect`-Feld `categories`
    (Studio rendert die Multiselect-Box schon generisch); kein eigener
    Kategorie-Zuordnungs-Mechanismus.
-3. **Varianten** als `fieldcollection`-Einträge `variant` (SKU,
-   Ausprägung, Preis-Override, Stock-Override, EAN). Die
-   Feldsammlungs-Verwaltung im Studio pflegt die Definition; der Shop
-   liest die Werte. Fallback: Produkt definiert Standard-Preis/Stock.
+3. **Varianten als Kind-Objekte mit Objektvererbung** (`inherit_parent`,
+   Core-Funktion in Umsetzung): Das Produkt ist das Eltern-Objekt und
+   definiert Standard-Titel/Preise/Stock/Beschreibung; eine Variante
+   erbt die Elternwerte und überschreibt genau die Felder, die sie
+   braucht (SKU, Ausprägung, Preis, Stock, EAN). Varianten sind echte
+   Objekte: Der Objektbaum verwaltet sie, Versionen/Veröffentlichung/
+   Rechte wirken pro Variante, der Shop liest effektive Werte über den
+   Core-Auflösungspfad — kein eigenes Varianten-UI, keine doppelte
+   Speicherung. Fallback bleibt: fehlende Override = Elternwert.
 4. **Preise/Währungen**: Feld `prices` (JSON-Map Währung → Ganzzahl
    Rappen). Standard-Währung als ENV `TONKAGO_SHOP_CURRENCY` (Default
    CHF); die Währungsliste kommt aus dem Klassenfeld-Optionsset, damit
@@ -76,7 +81,10 @@ Datenverwaltung baut.
 **Akzeptanz:** Katalog filtert nach Kategorie; Produktdetail zeigt
 Variantenauswahl; Preisbildung deterministisch (Unit-Tests über
 Rundung/Rabattreihenfolge); Studio zeigt alle Felder ohne eigene
-Widgets.
+Widgets. Varianten: Eine Variante erbt alle Elternwerte und trägt nur
+ihre Overrides (Preis, Stock, SKU); eine Änderung am Elternwert ändert
+die geerbte Anzeige der Variante sofort, ohne deren Snapshot zu
+ändern (kein Versionsrauschen).
 
 ## Phase 2 — Warenkorb & Bestellanfrage
 
@@ -118,9 +126,12 @@ Anfragen laufen nach Ablauf in `verfallen` (Cleanup im Bundle-Worker).
    (`GET ?product=&from=&to=`), Server rendert frei/belegt — kein
    eigenes Kalender-Framework.
 
-**Core-Aufträge:** Objektvererbung (geplant) für Vermiet-Produktfamilien
-mit geteilten Attributen — erst nutzen, wenn der Core sie liefert;
-bis dahin keine Shop-eigene Vererbung.
+**Core-Abhängigkeit:** Die Varianten-Objekte aus Phase 1 setzen die
+Objektvererbung voraus (Migration 0043 `inherit_parent`, Service-
+Auflösung, Studio-Anbindung) — Phase 1 der Produktvarianten startet,
+sobald die Vererbung end-to-end ausgerollt ist. Bis dahin baut Phase 1
+die Teile, die ohne Vererbung funktionieren: Kategorien, Preis-/Währungs-
+Felder, Rabattklasse und der Preisservice.
 
 ## Phase 4 — Accounts, Versand, Zahlung
 

@@ -1,29 +1,129 @@
 [
   {
     "key": "shop_product",
-    "name": "Shop-Produkt",
+    "name": "ShopProdukt",
     "group_name": "Shop",
-    "fields": {
-      "title": {"type": "input", "localized": true, "required": true},
-      "description": {"type": "textarea"},
-      "price": {"type": "number", "required": true},
-      "stock": {"type": "number", "required": true},
-      "images": {"type": "assets"},
-      "active": {"type": "checkbox"}
-    }
+    "fields": [
+      {
+        "name": "title",
+        "type": "input",
+        "localized": true,
+        "required": true
+      },
+      {
+        "name": "description",
+        "type": "textarea"
+      },
+      {
+        "name": "prices",
+        "type": "number",
+        "required": true
+      },
+      {
+        "name": "stock",
+        "type": "number",
+        "required": true
+      },
+      {
+        "name": "images",
+        "type": "assets"
+      },
+      {
+        "name": "active",
+        "type": "checkbox"
+      },
+      {
+        "name": "product_type",
+        "type": "select",
+        "options": [
+          "kauf",
+          "vermietung"
+        ],
+        "required": true
+      }
+    ]
+  },
+  {
+    "key": "shop_variant",
+    "name": "ShopProduktVariante",
+    "group_name": "Shop",
+    "fields": [
+      {
+        "name": "sku",
+        "type": "input",
+        "required": true
+      },
+      {
+        "name": "title",
+        "type": "input",
+        "localized": true,
+        "required": true
+      },
+      {
+        "name": "prices",
+        "type": "number"
+      },
+      {
+        "name": "stock",
+        "type": "number"
+      },
+      {
+        "name": "ean",
+        "type": "input"
+      },
+      {
+        "name": "active",
+        "type": "checkbox"
+      }
+    ]
   },
   {
     "key": "shop_order",
-    "name": "Shop-Bestellung",
+    "name": "ShopBestellung",
     "group_name": "Shop",
-    "fields": {
-      "product": {"type": "input", "required": true},
-      "quantity": {"type": "number", "required": true},
-      "price": {"type": "number"},
-      "status": {"type": "select", "options": ["open", "paid", "shipped", "cancelled", "refunded"]},
-      "name": {"type": "input", "required": true},
-      "email": {"type": "email", "required": true},
-      "address": {"type": "textarea", "required": true}
-    }
+    "fields": [
+      {
+        "name": "product",
+        "type": "input",
+        "required": true
+      },
+      {
+        "name": "quantity",
+        "type": "number",
+        "required": true
+      },
+      {
+        "name": "price",
+        "type": "number"
+      },
+      {
+        "name": "status",
+        "type": "select",
+        "options": [
+          "open",
+          "requested",
+          "confirmed",
+          "paid",
+          "shipped",
+          "cancelled",
+          "refunded"
+        ]
+      },
+      {
+        "name": "name",
+        "type": "input",
+        "required": true
+      },
+      {
+        "name": "email",
+        "type": "email",
+        "required": true
+      },
+      {
+        "name": "address",
+        "type": "textarea",
+        "required": true
+      }
+    ]
   }
 ]
