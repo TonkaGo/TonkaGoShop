@@ -37,19 +37,24 @@ func Registrations() []site.Registration {
 	}
 }
 
-// catalogPage lists the published products.
+// catalogPage lists the published products with resolved prices and
+// the category tree; ?category=<key> filters the product list.
 func catalogPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
-	page, err := request.Objects.List(ctx, site.ObjectFilter{
-		ClassKey: classProduct, Order: "title asc", PerPage: 50,
-	})
+	data, err := catalogData(request.Objects, strings.TrimSpace(request.Query.Get("category")))
 	if err != nil {
-		return nil, fmt.Errorf("list shop products: %w", err)
+		return nil, err
 	}
-	return map[string]any{"Products": page}, nil
+	return map[string]any{
+		"Products":   data["Products"],
+		"Categories": data["Categories"],
+		"Category":   data["Category"],
+		"Currency":   data["Currency"],
+	}, nil
 }
 
 // productPage loads one product by ?product=slug (object path
-// /shop/<slug>).
+// /shop/<slug>) and resolves its price view; variant child objects
+// appear once the object inheritance ships.
 func productPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
 	slug := strings.TrimSpace(request.Query.Get("product"))
 	if slug == "" {
@@ -59,7 +64,29 @@ func productPage(ctx context.Context, request site.PageRequest) (map[string]any,
 	if err != nil {
 		return nil, fmt.Errorf("load shop product: %w", err)
 	}
-	return map[string]any{"Product": object}, nil
+	if object == nil {
+		return map[string]any{}, nil
+	}
+	variants, err := request.Objects.List(ctx, site.ObjectFilter{
+		ClassKey: classVariant, PerPage: 50,
+	})
+	if err != nil {
+		variants = site.ObjectPage{}
+	}
+	productVariants := make([]site.Object, 0, len(variants.Items))
+	for _, variant := range variants.Items {
+		// A variant of this product sits directly under the product path
+		// (until the inheritance rollout makes the parent explicit).
+		if parentPath(variant.Path) == object.Path {
+			productVariants = append(productVariants, variant)
+		}
+	}
+	return map[string]any{
+		"Product":  object,
+		"Price":    priceView(object.Data),
+		"Variants": productVariants,
+		"Currency": currentCurrencyEnv(),
+	}, nil
 }
 
 // checkoutPage loads the ordered product for the checkout form.
@@ -81,7 +108,8 @@ type checkoutInput struct {
 	Name     string
 	Email    string
 	Address  string
-	Price    string
+	Price    string // minor units of the frozen price
+	Currency string // currency of the frozen price
 }
 
 // parseCheckout validates the submitted order; Errors carries
@@ -122,7 +150,15 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		errors["product"] = "Bitte ein verfügbares Produkt wählen."
 		return input, errors, nil
 	}
-	input.Price = fmt.Sprint(product.Data["price"])
+	price, priceErr := productPrice(product.Data, currentCurrencyEnv())
+	if priceErr != nil {
+		input.Price = fmt.Sprint(product.Data["price"])
+	} else {
+		// Freeze the effective price in minor units; the order carries
+		// the currency for later rendering.
+		input.Price = strconv.FormatInt(price.Amount, 10)
+		input.Currency = price.Currency
+	}
 	return input, errors, nil
 }
 
@@ -153,6 +189,7 @@ func checkoutForm(ctx context.Context, request site.FormRequest) (site.FormResul
 			"product":  input.Slug,
 			"quantity": fmt.Sprint(input.Quantity),
 			"price":    input.Price,
+			"currency": input.Currency,
 			"name":     input.Name,
 			"email":    input.Email,
 			"address":  input.Address,

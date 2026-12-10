@@ -4,8 +4,22 @@
   {{ if .Controller.Product }}
     {{ $product := .Controller.Product }}
     <h2>{{ if $product.Data.title }}{{ $product.Data.title }}{{ else }}{{ $product.Key }}{{ end }}</h2>
-    {{ if $product.Data.price }}<p><strong>CHF {{ $product.Data.price }}</strong></p>{{ end }}
+    {{ if .Controller.Price.Format }}
+      <p><strong>{{ .Controller.Price.Format }}</strong>
+      {{ if .Controller.Price.Applied }} <em>(statt {{ .Controller.Price.Original.Format }})</em>{{ end }}</p>
+    {{ end }}
     {{ if $product.Data.description }}<p>{{ $product.Data.description }}</p>{{ end }}
+    {{ if .Controller.Variants }}
+      <h3>Varianten</h3>
+      <ul class="shop-variants">
+        {{ range .Controller.Variants }}
+          <li>
+            <strong>{{ if .Data.title }}{{ .Data.title }}{{ else }}{{ .Key }}{{ end }}</strong>
+            {{ if .Data.sku }} <small>({{ .Data.sku }})</small>{{ end }}
+          </li>
+        {{ end }}
+      </ul>
+    {{ end }}
     <p><a href="/shop/bestellung?product={{ $product.Key }}">Jetzt bestellen</a></p>
   {{ else }}
     <p>Produkt nicht gefunden. <a href="/shop">Zurück zum Katalog</a>.</p>

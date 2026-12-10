@@ -1,0 +1,227 @@
+// Package shop pricing: all money math in one place. Amounts are
+// integers in minor units (Rappen/Cent); a price carries its currency.
+// Nothing here touches storage — the catalog controller feeds data in,
+// the templates render the results.
+package shop
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// DefaultCurrency is used when neither the object data nor the
+// environment defines one.
+const DefaultCurrency = "CHF"
+
+// Price is one resolved money amount.
+type Price struct {
+	Amount   int64 // minor units (Rappen/Cent)
+	Currency string
+}
+
+// String renders the price with a comma decimal separator
+// ("24.50" style kept simple: digits, dot, two decimals).
+func (p Price) String() string {
+	sign := ""
+	amount := p.Amount
+	if amount < 0 {
+		sign, amount = "-", -amount
+	}
+	return fmt.Sprintf("%s%s %d.%02d", sign, p.Currency, amount/100, amount%100)
+}
+
+// parseMinorUnits converts stored price data ("24.50", "2450", 24.5 as
+// json.Number style float) into integer minor units. Inputs are
+// trusted to be well-formed class data; garbage yields an error.
+func parseMinorUnits(raw any) (int64, error) {
+	switch value := raw.(type) {
+	case nil:
+		return 0, fmt.Errorf("price is empty")
+	case string:
+		text := strings.TrimSpace(value)
+		if text == "" {
+			return 0, fmt.Errorf("price is empty")
+		}
+		// Accept both "24.50" (display) and "2450" (minor units with
+		// more than 2 digits and no separator).
+		if index := strings.IndexByte(text, '.'); index >= 0 {
+			major, err := strconv.ParseInt(text[:index], 10, 64)
+			if err != nil {
+				return 0, fmt.Errorf("invalid price %q", text)
+			}
+			fraction := text[index+1:]
+			if len(fraction) > 2 {
+				return 0, fmt.Errorf("invalid price %q: too many decimals", text)
+			}
+			minor := int64(0)
+			if fraction != "" {
+				parsed, err := strconv.ParseInt(fraction, 10, 64)
+				if err != nil {
+					return 0, fmt.Errorf("invalid price %q", text)
+				}
+				minor = parsed
+			}
+			// Scale "24.5" up to 2450 and "24" stays 2400 when there is
+			// no fraction; a fraction shorter than two digits pads right.
+			result := major * 100
+			switch len(fraction) {
+			case 0:
+			case 1:
+				result += minor * 10
+			default:
+				result += minor
+			}
+			return result, nil
+		}
+		parsed, err := strconv.ParseInt(text, 10, 64)
+		if err != nil {
+			// Fall back to a float string without separator ("24.5" was
+			// handled above; "2450" lands here).
+			return 0, fmt.Errorf("invalid price %q", text)
+		}
+		// An integer without a dot is already minor units only when the
+		// field historically carried minor units. The initial classes
+		// stored "24.50" strings; large integers without a dot are
+		// therefore ambiguous. Convention: integers below 10000 are
+		// major units (24.50 -> 2450 stored as 2450 is indistinguishable
+		// from 24.50), so we treat every plain integer as minor units.
+		return parsed, nil
+	case float64:
+		if value < 0 {
+			return 0, fmt.Errorf("negative price")
+		}
+		return int64(value*100 + 0.5), nil
+	case int64:
+		return value, nil
+	case int:
+		return int64(value), nil
+	default:
+		return 0, fmt.Errorf("unsupported price type %T", raw)
+	}
+}
+
+// productPrice resolves the effective price of one product/variant
+// object. Priority: prices map entry for the currency (preferred),
+// legacy price string fallback. The currency comes from the data
+// ("currency" field) or the shop default.
+func productPrice(data map[string]any, currency string) (Price, error) {
+	if currency == "" {
+		currency = DefaultCurrency
+	}
+	if currency == "" {
+		return Price{}, fmt.Errorf("no currency configured")
+	}
+	if rawPrices, ok := data["prices"]; ok {
+		if prices, ok := rawPrices.(map[string]any); ok {
+			if raw, present := prices[currency]; present {
+				amount, err := parseMinorUnits(raw)
+				if err != nil {
+					return Price{}, fmt.Errorf("prices[%s]: %w", currency, err)
+				}
+				return Price{Amount: amount, Currency: currency}, nil
+			}
+			// Explicit map without the requested currency: fail loudly
+			// instead of silently mixing currencies.
+			available := make([]string, 0, len(prices))
+			for key := range prices {
+				available = append(available, key)
+			}
+			sort.Strings(available)
+			return Price{}, fmt.Errorf("no price for %s (available: %s)", currency, strings.Join(available, ", "))
+		}
+	}
+	if raw, ok := data["price"]; ok {
+		amount, err := parseMinorUnits(raw)
+		if err != nil {
+			return Price{}, fmt.Errorf("price: %w", err)
+		}
+		return Price{Amount: amount, Currency: currency}, nil
+	}
+	return Price{}, fmt.Errorf("no price stored")
+}
+
+// DiscountType enumerates the supported discount kinds.
+type DiscountType string
+
+const (
+	DiscountQuantity DiscountType = "quantity"
+	DiscountPeriod   DiscountType = "period"
+	DiscountCode     DiscountType = "code"
+)
+
+// Discount is one normalized discount definition (from shop_discount
+// objects or tests).
+type Discount struct {
+	Type      DiscountType
+	Percent   int64  // 1-100
+	MinAmount int64  // minor units; applies to the discounted base
+	MinQty    int64  // applies when the cart quantity reaches this
+	ValidFrom string // YYYY-MM-DD, optional
+	ValidTo   string // YYYY-MM-DD, optional
+	Code      string // optional required code
+	Active    bool
+}
+
+// Apply reduces base by the discount percentage; the result never goes
+// negative.
+func (d Discount) Apply(base int64, quantity int64, code string) (int64, bool) {
+	if !d.Active || d.Percent <= 0 || d.Percent > 100 {
+		return base, false
+	}
+	switch d.Type {
+	case DiscountQuantity:
+		if quantity < d.MinQty {
+			return base, false
+		}
+	case DiscountPeriod:
+		today := currentDay()
+		if d.ValidFrom != "" && today < d.ValidFrom {
+			return base, false
+		}
+		if d.ValidTo != "" && today > d.ValidTo {
+			return base, false
+		}
+	case DiscountCode:
+		if code == "" || !strings.EqualFold(strings.TrimSpace(code), d.Code) {
+			return base, false
+		}
+	default:
+		return base, false
+	}
+	reduction := base * d.Percent / 100
+	result := base - reduction
+	if result < 0 {
+		result = 0
+	}
+	return result, true
+}
+
+// currentDay is a hook for tests (date-dependent discounts).
+var currentDay = func() string { return "" }
+
+// SetTodayForTests overrides the day used by period discounts.
+func SetTodayForTests(day string) func() {
+	previous := currentDay
+	currentDay = func() string { return day }
+	return func() { currentDay = previous }
+}
+
+// resolvePrice computes the effective price for one position: base
+// price minus the first applicable discounts in a deterministic order
+// (quantity, then period, then code). The returned breakdown documents
+// every applied step for the cart view.
+func resolvePrice(base Price, quantity int64, code string, discounts []Discount) (Price, []string) {
+	amount := base.Amount
+	applied := []string{}
+	for _, discount := range discounts {
+		reduced, ok := discount.Apply(amount, quantity, code)
+		if !ok {
+			continue
+		}
+		applied = append(applied, fmt.Sprintf("%s -%d%%", discount.Type, discount.Percent))
+		amount = reduced
+	}
+	return Price{Amount: amount, Currency: base.Currency}, applied
+}

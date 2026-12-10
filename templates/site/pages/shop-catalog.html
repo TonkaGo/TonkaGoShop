@@ -1,13 +1,23 @@
 {{ define "content" }}
 <section class="shop-section">
   <h1>Shop</h1>
-  {{ if .Controller.Products.Items }}
+  {{ if .Controller.Categories }}
+    <nav class="shop-categories">
+      <a href="/shop" {{ if not .Controller.Category }}class="active"{{ end }}>Alle</a>
+      {{ range .Controller.Categories }}
+        {{ template "category-link" (dict "Category" . "Active" $.Controller.Category) }}
+      {{ end }}
+    </nav>
+  {{ end }}
+  {{ if .Controller.Products }}
     <ul class="shop-catalog">
-      {{ range .Controller.Products.Items }}
+      {{ range .Controller.Products }}
         <li>
-          <strong>{{ if .Data.title }}{{ .Data.title }}{{ else }}{{ .Key }}{{ end }}</strong>
-          {{ if .Data.price }} — CHF {{ .Data.price }}{{ end }}
-          <a href="/shop/produkt?product={{ .Key }}">Details &amp; Bestellen</a>
+          <strong>{{ if .Object.Data.title }}{{ .Object.Data.title }}{{ else }}{{ .Object.Key }}{{ end }}</strong>
+          {{ if .Price.Format }} — {{ .Price.Format }}
+            {{ if .Price.Applied }} <em>(statt {{ .Price.Original.Format }})</em>{{ end }}
+          {{ end }}
+          <a href="/shop/produkt?product={{ .Object.Key }}">Details &amp; Bestellen</a>
         </li>
       {{ end }}
     </ul>
@@ -15,4 +25,11 @@
     <p>Noch keine Produkte im Katalog.</p>
   {{ end }}
 </section>
+{{ end }}
+
+{{ define "category-link" }}
+  {{ $category := .Category }}
+  {{ $active := .Active }}
+  <a href="/shop?category={{ $category.Key }}" {{ if eq $active $category.Key }}class="active"{{ end }}>{{ $category.Title }}</a>
+  {{ range $category.Children }}{{ template "category-link" (dict "Category" . "Active" $active) }}{{ end }}
 {{ end }}

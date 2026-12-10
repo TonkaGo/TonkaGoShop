@@ -93,15 +93,25 @@ func testProduct() *site.Object {
 	}
 }
 
+func testProductNewFields() *site.Object {
+	return &site.Object{
+		ID: 3, Key: "bohne-250g", Path: "/shop/bohne-250g", ClassKey: classProduct,
+		Data: map[string]any{"title": "Tonka-Bohne 250g", "prices": map[string]any{"CHF": "24.50"}},
+	}
+}
+
 func TestCatalogAndProductPages(t *testing.T) {
 	objects := &objectsFake{products: map[string]*site.Object{"/shop/bohne-250g": testProduct()}}
 	data, err := catalogPage(context.Background(), site.PageRequest{Objects: objects})
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, ok := data["Products"].(site.ObjectPage)
-	if !ok || len(page.Items) != 1 {
+	views, ok := data["Products"].([]ProductView)
+	if !ok || len(views) != 1 || views[0].Price.Price.Amount != 2450 {
 		t.Fatalf("products = %#v", data["Products"])
+	}
+	if data["Currency"] != "CHF" {
+		t.Fatalf("currency = %v", data["Currency"])
 	}
 	data, err = productPage(context.Background(), site.PageRequest{
 		Objects: objects, Query: url.Values{"product": {"bohne-250g"}},
@@ -111,6 +121,10 @@ func TestCatalogAndProductPages(t *testing.T) {
 	}
 	if _, ok := data["Product"].(*site.Object); !ok {
 		t.Fatalf("product = %#v", data["Product"])
+	}
+	price, ok := data["Price"].(PriceView)
+	if !ok || price.Price.Amount != 2450 || price.Price.Currency != "CHF" {
+		t.Fatalf("price = %#v", data["Price"])
 	}
 	// Without a slug the template renders the not-found branch.
 	data, err = productPage(context.Background(), site.PageRequest{Objects: objects})
@@ -148,7 +162,7 @@ func TestCheckoutCreatesOrderWithFolderAndKey(t *testing.T) {
 	if len(objects.Folders) != 1 || objects.Folders[0] != ordersFolder {
 		t.Fatalf("folders = %v", objects.Folders)
 	}
-	if order.Data["quantity"] != "2" || order.Data["price"] != "24.50" || order.Data["status"] != "open" {
+	if order.Data["quantity"] != "2" || order.Data["price"] != "2450" || order.Data["currency"] != "CHF" || order.Data["status"] != "open" {
 		t.Fatalf("data = %v", order.Data)
 	}
 	if result.Flash == "" || !strings.Contains(result.Redirect, "ordered=1") {

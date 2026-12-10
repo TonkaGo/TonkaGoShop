@@ -5,7 +5,7 @@
   {{ if .Controller.Product }}
     {{ $product := .Controller.Product }}
     <p>Produkt: <strong>{{ if $product.Data.title }}{{ $product.Data.title }}{{ else }}{{ $product.Key }}{{ end }}</strong>
-      {{ if $product.Data.price }} — CHF {{ $product.Data.price }}{{ end }}</p>
+      {{ if .Controller.Price.Format }} — {{ .Controller.Price.Format }}{{ end }}</p>
   {{ end }}
   <form method="post">
     <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
