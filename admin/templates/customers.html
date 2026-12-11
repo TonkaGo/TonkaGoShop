@@ -1,0 +1,28 @@
+{{define "content"}}
+<section class="panel">
+  <h2>Kunden</h2>
+  <p class="hint">Im Checkout angelegte Kunden aus der Klasse
+  <code>shop_customer</code> (Ordner <code>/shop-kunden</code>). Die
+  Daten stammen aus dem eingefrorenen Bestellformular; hier können Sie
+  Korrekturen speichern. Kundenobjekte sind bewusst unveröffentlicht.</p>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Suche (Name, E-Mail) &hellip;" aria-label="Suche">
+    <button id="reload" type="button">Aktualisieren</button>
+  </div>
+  <div id="summary" class="muted">&nbsp;</div>
+  <div id="list" class="muted">Lade Kunden &hellip;</div>
+</section>
+{{template "settings-dialog" .}}
+{{end}}
+
+{{define "settings-dialog"}}
+<dialog id="settings-dialog">
+  <h3 id="dlg-title">Bearbeiten</h3>
+  <p id="dlg-meta" class="muted"></p>
+  <div id="dlg-body"></div>
+  <div class="dialog-actions">
+    <button id="dlg-cancel" type="button">Abbrechen</button>
+    <button id="dlg-save" type="button" class="primary">Speichern</button>
+  </div>
+</dialog>
+{{end}}

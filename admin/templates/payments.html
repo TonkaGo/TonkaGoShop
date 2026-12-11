@@ -1,0 +1,15 @@
+{{define "content"}}
+<section class="panel">
+  <h2>Zahlungen</h2>
+  <p class="hint">Die Zahlungsanbindung ist im Bundle hinter der
+  Schnittstelle <code>PaymentProvider</code> gekapselt. Derzeit ist nur
+  <strong>Rechnung</strong> eingebaut; weitere Anbieter (z. B.
+  Zahlungs-Gateways) registrieren sich im Projekt-Code über dieselbe
+  Schnittstelle. Die Checkout-Kasse übergibt den gewählten Anbieter
+  an die Bestellung (<code>payment</code>).</p>
+  <div class="toolbar">
+    <button id="reload" type="button">Aktualisieren</button>
+  </div>
+  <div id="list" class="muted">Lade Zahlungsarten &hellip;</div>
+</section>
+{{end}}

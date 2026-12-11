@@ -1,0 +1,31 @@
+{{define "content"}}
+<section class="panel">
+  <h2>Rabatte</h2>
+  <p class="hint">Rabattregeln aus der Klasse <code>shop_discount</code>:
+  Mengenrabatte, Zeitrabatte und Rabattcodes. Der Warenkorb und die
+  Kasse wenden nur aktive Regeln mit gültigem Zeitraum an; Rabattcodes
+  werden beim Einlösen gegen den Ledger <code>shopredemption</code>
+  geprüft. Die Klasse trägt die Felder <code>kind</code>,
+  <code>percent</code>, <code>min_quantity</code>, <code>valid_from</code>,
+  <code>valid_to</code>, <code>code</code> und <code>active</code>.</p>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Suche (Code, Schlüssel) &hellip;" aria-label="Suche">
+    <button id="reload" type="button">Aktualisieren</button>
+    <button id="create" type="button" class="primary">Rabatt anlegen</button>
+  </div>
+  <div id="list" class="muted">Lade Rabatte &hellip;</div>
+</section>
+{{template "settings-dialog" .}}
+{{end}}
+
+{{define "settings-dialog"}}
+<dialog id="settings-dialog">
+  <h3 id="dlg-title">Bearbeiten</h3>
+  <p id="dlg-meta" class="muted"></p>
+  <div id="dlg-body"></div>
+  <div class="dialog-actions">
+    <button id="dlg-cancel" type="button">Abbrechen</button>
+    <button id="dlg-save" type="button" class="primary">Speichern</button>
+  </div>
+</dialog>
+{{end}}

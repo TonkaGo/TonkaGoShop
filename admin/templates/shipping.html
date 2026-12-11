@@ -1,0 +1,29 @@
+{{define "content"}}
+<section class="panel">
+  <h2>Versandarten</h2>
+  <p class="hint">Aktive Versandarten aus der Klasse <code>shop_shipping</code>.
+  Der Checkout rechnet die Versandkosten serverseitig nach: Grundpreis plus
+  optionaler Gewichte-Staffel (JSON-Feld <code>weight_grid</code>), Abholung
+  ohne Preis. Nur Objekte mit aktiviertem Schalter <code>active</code>
+  erscheinen im Checkout.</p>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Suche (Titel, Schlüssel) &hellip;" aria-label="Suche">
+    <button id="reload" type="button">Aktualisieren</button>
+    <button id="create" type="button" class="primary">Versandart anlegen</button>
+  </div>
+  <div id="list" class="muted">Lade Versandarten &hellip;</div>
+</section>
+{{template "settings-dialog" .}}
+{{end}}
+
+{{define "settings-dialog"}}
+<dialog id="settings-dialog">
+  <h3 id="dlg-title">Bearbeiten</h3>
+  <p id="dlg-meta" class="muted"></p>
+  <div id="dlg-body"></div>
+  <div class="dialog-actions">
+    <button id="dlg-cancel" type="button">Abbrechen</button>
+    <button id="dlg-save" type="button" class="primary">Speichern</button>
+  </div>
+</dialog>
+{{end}}

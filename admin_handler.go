@@ -68,6 +68,16 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 		templateName = "orders.html"
 	case strings.HasSuffix(path, "/reservations"):
 		templateName = "reservations.html"
+	case strings.HasSuffix(path, "/shipping"):
+		templateName = "shipping.html"
+	case strings.HasSuffix(path, "/discounts"):
+		templateName = "discounts.html"
+	case strings.HasSuffix(path, "/customers"):
+		templateName = "customers.html"
+	case strings.HasSuffix(path, "/payments"):
+		templateName = "payments.html"
+	case strings.HasSuffix(path, "/redemptions"):
+		templateName = "redemptions.html"
 	}
 
 	tmpl, err := template.ParseFS(shopadmin.Files,
