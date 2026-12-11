@@ -26,9 +26,9 @@ TonkaGoShop/
 └── README.md
 ```
 
-Core integration will be added only when TonkaGo's public bundle registration
-API is available. Until then this repository is intentionally independent of
-TonkaGoCore.
+The bundle registers through the public TonkaGo bundle API
+(`tonkago.WithBundle`); it depends on the core only via that API and
+never on core internals.
 
 ## TonkaGo host integration
 
@@ -82,6 +82,18 @@ local redirect, signed flash cookie).
 
 Register the site part from the project binary together with the
 bundle (see `cmd/tonkago` in the skeleton for the working example).
+
+## Bricks
+
+The shop bricks (`shop-product-list`, `shop-cart`, `shop-add-to-cart`)
+ship **inside the bundle binary** under `bricks/` (`brick.json` +
+`render.html` per folder, see `bricks.go`, `bundle.BrickProvider`).
+They load before the project bricks directory: a project folder
+`bricks/<key>` in `TONKAGO_BRICKS_DIR` with the same key overrides
+the bundle brick (restyle or replace without forking the bundle).
+Delete the folder and the bundle brick applies again. The starter
+bricks (image, headline, …) stay plain disk extensions from the
+TonkaGoBricks repository.
 
 ## Ausbau
 
