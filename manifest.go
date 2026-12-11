@@ -60,7 +60,9 @@ var BundleManifest = tonkago.BundleManifest{
 		{Method: "GET", Path: "/admin/plugins/shop/redemptions"},
 	},
 	ClassKeys: []string{"Product", "CartItem", "Cart", "Order"},
-	BrickKeys: []string{"product-list", "cart", "checkout", "add-to-cart"},
+	// The three shop bricks ship inside this bundle (bricks/); a
+	// project bricks folder with the same key overrides them.
+	BrickKeys: []string{"shop-product-list", "shop-cart", "shop-add-to-cart"},
 }
 
 // Bundle implements the public TonkaGo bundle contract.

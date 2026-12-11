@@ -1,0 +1,10 @@
+{
+  "key": "shop-add-to-cart",
+  "label": "Shop add to cart",
+  "description": "Add-to-cart form for one shop product (posts to the shop cart page).",
+  "fields": [
+    { "name": "product", "type": "input", "label": "Product key" },
+    { "name": "button_label", "type": "input", "label": "Button label" },
+    { "name": "cart_path", "type": "input", "label": "Cart path (relative, e.g. ../warenkorb)" }
+  ]
+}

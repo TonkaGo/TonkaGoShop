@@ -1,0 +1,5 @@
+{{ $cartPath := "../warenkorb" }}
+{{ if and .cart_path (not (contains .cart_path "://")) (not (contains .cart_path "//")) }}{{ $cartPath = .cart_path }}{{ end }}
+{{ $label := "View cart" }}
+{{ if .label }}{{ $label = .label }}{{ end }}
+<p class="tonkago-shop-cart"><a href="{{ $cartPath }}">{{ $label }}</a></p>

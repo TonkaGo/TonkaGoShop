@@ -146,7 +146,9 @@ per `TONKAGO_SHOP_BCC`.
 
 ## Bricks
 
-Shop-Bricks (TonkaGoBricks-Repo, Schlüssel `shop-*`) nutzen die
+Shop-Bricks (im Bundle unter `bricks/`, Schlüssel `shop-*`; ein
+Projekt-Ordner `bricks/<key>` in `TONKAGO_BRICKS_DIR` überschreibt
+sie) nutzen die
 bestehenden Core-Brick-Mechanismen:
 
 - `shop-product-list`: `.Doc.Object.List "shop_product"` (veröffentlicht),

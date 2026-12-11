@@ -17,7 +17,7 @@ func TestBundleManifest(t *testing.T) {
 	if len(BundleManifest.ClassKeys) != 4 {
 		t.Fatalf("class keys = %d, want 4", len(BundleManifest.ClassKeys))
 	}
-	if len(BundleManifest.BrickKeys) != 4 {
+	if len(BundleManifest.BrickKeys) != 3 {
 		t.Fatalf("brick keys = %d, want 4", len(BundleManifest.BrickKeys))
 	}
 }

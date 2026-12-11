@@ -1,0 +1,11 @@
+{
+  "key": "shop-product-list",
+  "label": "Shop product list",
+  "description": "Published shop products with detail links (prices on the product pages).",
+  "fields": [
+    { "name": "heading", "type": "input", "label": "Heading" },
+    { "name": "intro", "type": "wysiwyg", "label": "Intro text" },
+    { "name": "category", "type": "input", "label": "Category key (optional filter)" },
+    { "name": "limit", "type": "number", "label": "Max products (optional)" }
+  ]
+}

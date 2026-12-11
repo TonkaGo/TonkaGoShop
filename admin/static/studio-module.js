@@ -6,6 +6,11 @@ export function init(sdk) {
     { key: "products", label: "Produkte", icon: "category", route: "/admin/plugins/shop/products" },
     { key: "orders", label: "Bestellungen", icon: "view_list", route: "/admin/plugins/shop/orders" },
     { key: "reservations", label: "Reservierungen", icon: "event", route: "/admin/plugins/shop/reservations" },
+    { key: "shipping", label: "Versandarten", icon: "local_shipping", route: "/admin/plugins/shop/shipping" },
+    { key: "discounts", label: "Rabatte", icon: "percent", route: "/admin/plugins/shop/discounts" },
+    { key: "customers", label: "Kunden", icon: "people", route: "/admin/plugins/shop/customers" },
+    { key: "payments", label: "Zahlungen", icon: "payment", route: "/admin/plugins/shop/payments" },
+    { key: "redemptions", label: "Einlösungen", icon: "confirmation_number", route: "/admin/plugins/shop/redemptions" },
   ];
 
   function ShopPage() {

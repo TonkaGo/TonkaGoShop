@@ -1,0 +1,18 @@
+{{ $limit := 100 }}
+{{ if .limit }}{{ $limit = .limit }}{{ end }}
+{{ $opts := dict "per_page" $limit "order" "title asc" }}
+{{ if .category }}{{ $opts = dict "per_page" $limit "order" "title asc" "categories" .category }}{{ end }}
+{{ $products := .Doc.Object.List "shop_product" $opts }}
+<div class="tonkago-shop-product-list">
+  {{ if .heading }}<h2>{{ .Doc.Editable.Input "heading" (dict "placeholder" "Products") }}</h2>{{ end }}
+  {{ if .intro }}<div>{{ .Doc.Editable.Wysiwyg "intro" }}</div>{{ end }}
+  {{ if $products.Items }}
+    <ul>
+      {{ range $products.Items }}
+        <li><a href="../produkt?product={{ .Key }}">{{ .Localized "title" }}</a></li>
+      {{ end }}
+    </ul>
+  {{ else }}
+    <p class="tonkago-empty">{{ .Doc.Translation.Translate "No products available yet." }}</p>
+  {{ end }}
+</div>

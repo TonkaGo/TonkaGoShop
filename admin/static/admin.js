@@ -496,12 +496,502 @@
     load();
   }
 
-  loadCSRF().then(function () {
+  // --- shared settings dialog (shipping, discounts, customers) ---
+  var dlgEditing = null; // {fields, save, load}
+  function settingsDialog() { return el("#settings-dialog"); }
+  function openSettingsDialog(opts) {
+    dlgEditing = { fields: opts.fields, save: opts.save, load: dlgEditing ? dlgEditing.load : null };
+    var dlg = settingsDialog();
+    el("#dlg-title").textContent = opts.title;
+    el("#dlg-meta").textContent = opts.meta || "";
+    var body = el("#dlg-body");
+    body.innerHTML = "";
+    opts.fields.forEach(function (f) {
+      var label = document.createElement("label");
+      var text = document.createElement("span");
+      text.textContent = f.label;
+      label.appendChild(text);
+      var input;
+      if (f.type === "select") {
+        input = document.createElement("select");
+        f.options.forEach(function (opt) {
+          var option = document.createElement("option");
+          option.value = opt[0];
+          option.textContent = opt[1];
+          input.appendChild(option);
+        });
+        input.value = f.value == null ? "" : String(f.value);
+      } else if (f.type === "textarea") {
+        input = document.createElement("textarea");
+        input.rows = f.rows || 3;
+        input.value = f.value == null ? "" : String(f.value);
+      } else if (f.type === "checkbox") {
+        input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = !!f.value;
+      } else {
+        input = document.createElement("input");
+        input.type = f.type || "text";
+        input.value = f.value == null ? "" : String(f.value);
+      }
+      input.name = f.name;
+      if (f.placeholder) input.placeholder = f.placeholder;
+      label.appendChild(input);
+      if (f.hint) {
+        var hint = document.createElement("span");
+        hint.className = "muted";
+        hint.textContent = f.hint;
+        label.appendChild(hint);
+      }
+      body.appendChild(label);
+    });
+    if (typeof dlg.showModal === "function") dlg.showModal();
+    else dlg.setAttribute("open", "");
+  }
+  function closeSettingsDialog() {
+    var dlg = settingsDialog();
+    if (typeof dlg.close === "function") dlg.close();
+    else dlg.removeAttribute("open");
+  }
+  function dialogFieldValues() {
+    var values = {};
+    var body = el("#dlg-body");
+    dlgEditing.fields.forEach(function (f) {
+      var input = body.querySelector("[name='" + f.name + "']");
+      if (!input) return;
+      if (f.type === "checkbox") values[f.name] = input.checked;
+      else if (f.parse) values[f.name] = f.parse(input.value);
+      else values[f.name] = input.value;
+    });
+    return values;
+  }
+  function bindSettingsDialog() {
+    el("#dlg-cancel").addEventListener("click", closeSettingsDialog);
+    el("#dlg-save").addEventListener("click", function () {
+      if (!dlgEditing || !dlgEditing.save) return;
+      var btn = el("#dlg-save");
+      btn.disabled = true;
+      dlgEditing.save(dialogFieldValues()).then(function () {
+        closeSettingsDialog();
+        if (typeof dlgEditing.load === "function") dlgEditing.load();
+      }).catch(function (e) {
+        notice("Speichern fehlgeschlagen: " + e.message, "error");
+      }).then(function () { btn.disabled = false; });
+    });
+  }
+  // Root object create: the core places parentless objects at the tree
+  // root, so no folder lookup is needed.
+  function createRootObject(classKey, key, data) {
+    return api("/objects", {
+      method: "POST",
+      json: { kind: "object", key: key, class: classKey, data: localizeShipping(data) }
+    });
+  }
+  // shop_shipping.title is a localized field: the core expects a
+  // language map, so a plain string is wrapped into the default language.
+  function localizeShipping(data) {
+    if (data && typeof data.title === "string") {
+      data = Object.assign({}, data);
+      data.title = { de: data.title };
+    }
+    return data;
+  }
+  function deleteObject(id) {
+    return api("/objects/" + id, { method: "DELETE" });
+  }
+  function slugKey(text) {
+    var map = { "\u00e4": "ae", "\u00f6": "oe", "\u00fc": "ue", "\u00df": "ss", "\u00c4": "ae", "\u00d6": "oe", "\u00dc": "ue" };
+    var slug = String(text || "").toLowerCase().trim();
+    slug = slug.replace(/[a-z\u00e4\u00f6\u00fc\u00df\u00c4\u00d6\u00dc]/g, function (c) { return map[c] || c; });
+    slug = slug.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return slug || "eintrag";
+  }  // --- Versandarten (shop_shipping) ---
+  function initShipping() {
+    var list = el("#list"), q = el("#q");
+    var rows = [];
+    function render() {
+      var term = (q.value || "").toLowerCase();
+      var shown = rows.filter(function (r) {
+        if (!term) return true;
+        return (displayTitle(r.data, r.key) + " " + r.key).toLowerCase().indexOf(term) >= 0;
+      });
+      if (!shown.length) {
+        list.innerHTML = '<p class="muted">Keine Versandarten gefunden.</p>';
+        return;
+      }
+      var html = "<table><thead><tr><th>Versandart</th><th>Preis</th><th>Staffel</th>" +
+        "<th>Abholung</th><th>Aktiv</th><th></th></tr></thead><tbody>";
+      shown.forEach(function (r) {
+        var d = r.data || {};
+        var grid = "";
+        try {
+          var parsed = JSON.parse(d.weight_grid || "");
+          if (Array.isArray(parsed) && parsed.length) {
+            grid = parsed.map(function (s) {
+              return "bis " + (s.max_weight != null ? s.max_weight : "?") + " kg: " +
+                money(s.price, d.currency);
+            }).join(", ");
+          }
+        } catch (e) { grid = "(ung\u00fcltiges JSON)"; }
+        html += "<tr>" +
+          "<td><strong>" + esc(displayTitle(d, r.key)) + "</strong><br>" +
+            '<span class="muted">' + esc(r.key) + "</span></td>" +
+          "<td>" + esc(money(d.price, d.currency)) + "</td>" +
+          "<td>" + esc(grid) + "</td>" +
+          "<td>" + (d.pickup ? "ja" : "nein") + "</td>" +
+          "<td>" + (d.active ? badge("aktiv", "pub") : badge("inaktiv", "draft")) + "</td>" +
+          '<td><button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
+            '<button type="button" data-del="' + r.id + '">L\u00f6schen</button></td>' +
+          "</tr>";
+      });
+      html += "</tbody></table>";
+      list.innerHTML = html;
+      list.querySelectorAll("[data-edit]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var row = rows.filter(function (r) { return String(r.id) === btn.getAttribute("data-edit"); })[0];
+          openEdit(row);
+        });
+      });
+      list.querySelectorAll("[data-del]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-del");
+          var row = rows.filter(function (r) { return String(r.id) === id; })[0];
+          if (!window.confirm("Versandart \u00ab" + displayTitle(row.data, row.key) + "\u00bb l\u00f6schen?")) return;
+          btn.disabled = true;
+          deleteObject(id).then(function () {
+            notice("Versandart gel\u00f6scht.", "success");
+            load();
+          }).catch(function (e) {
+            notice("L\u00f6schen fehlgeschlagen: " + e.message, "error");
+            btn.disabled = false;
+          });
+        });
+      });
+    }
+    function openEdit(row) {
+      var d = row.data || {};
+      openSettingsDialog({
+        title: "Versandart bearbeiten",
+        meta: row.key,
+        fields: [
+          { name: "title", label: "Titel", value: displayTitle(d, ""), hint: "Wird im Checkout angezeigt." },
+          { name: "price", label: "Grundpreis (Rappen)", type: "number", value: d.price, parse: function (v) { return v === "" ? 0 : Number(v); } },
+          { name: "currency", label: "W\u00e4hrung", value: d.currency || "CHF" },
+          { name: "pickup", label: "Abholung (ohne Versand)", type: "checkbox", value: d.pickup },
+          { name: "weight_grid", label: "Gewichte-Staffel (JSON)", type: "textarea", rows: 3, value: d.weight_grid || "", placeholder: '[{"max_weight":1,"price":590}]' },
+          { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: d.active }
+        ],
+        save: function (values) {
+          return saveObject(row.id, localizeShipping(values), "shipping").then(function () {
+            notice("Versandart gespeichert.", "success");
+          });
+        }
+      });
+    }
+    function openCreate() {
+      openSettingsDialog({
+        title: "Versandart anlegen",
+        meta: "Wird unver\u00f6ffentlicht angelegt; der Checkout nutzt nur aktive Versandarten.",
+        fields: [
+          { name: "key", label: "Schl\u00fcssel", value: "", hint: "Kleinbuchstaben, Ziffern und Bindestriche \u2014 z. B. versand-standard." },
+          { name: "title", label: "Titel", value: "" },
+          { name: "price", label: "Grundpreis (Rappen)", type: "number", value: 0, parse: function (v) { return v === "" ? 0 : Number(v); } },
+          { name: "currency", label: "W\u00e4hrung", value: "CHF" },
+          { name: "pickup", label: "Abholung (ohne Versand)", type: "checkbox", value: false },
+          { name: "weight_grid", label: "Gewichte-Staffel (JSON)", type: "textarea", rows: 3, value: "", placeholder: '[{"max_weight":1,"price":590}]' },
+          { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: true }
+        ],
+        save: function (values) {
+          var key = slugKey(values.key);
+          delete values.key;
+          return createRootObject("shop_shipping", key, values).then(function () {
+            notice("Versandart \u00ab" + key + "\u00bb angelegt.", "success");
+          });
+        }
+      });
+    }
+    function load() {
+      clearNotice();
+      list.textContent = "Lade Versandarten \u2026";
+      gridAll("shop_shipping").then(function (items) {
+        rows = items;
+        render();
+      }).catch(function (e) {
+        list.innerHTML = "";
+        notice("Versandarten konnten nicht geladen werden: " + e.message, "error");
+      });
+    }
+    el("#reload").addEventListener("click", load);
+    el("#create").addEventListener("click", openCreate);
+    q.addEventListener("input", render);
+    bindSettingsDialog();
+    dlgEditing = dlgEditing || {};
+    dlgEditing.load = load;
+    load();
+  }  // --- Rabatte (shop_discount) ---
+  var DISCOUNT_KINDS = [["quantity", "Mengenrabatt"], ["period", "Zeitraum"], ["code", "Rabattcode"]];
+  function initDiscounts() {
+    var list = el("#list"), q = el("#q");
+    var rows = [];
+    function render() {
+      var term = (q.value || "").toLowerCase();
+      var shown = rows.filter(function (r) {
+        if (!term) return true;
+        var d = r.data || {};
+        return ((d.code || "") + " " + r.key).toLowerCase().indexOf(term) >= 0;
+      });
+      if (!shown.length) {
+        list.innerHTML = '<p class="muted">Keine Rabatte gefunden.</p>';
+        return;
+      }
+      var html = "<table><thead><tr><th>Rabatt</th><th>Art</th><th>Prozent</th>" +
+        "<th>Mindestmenge</th><th>Zeitraum</th><th>Code</th><th>Aktiv</th><th></th></tr></thead><tbody>";
+      shown.forEach(function (r) {
+        var d = r.data || {};
+        var kindLabel = d.kind || "";
+        DISCOUNT_KINDS.forEach(function (k) { if (k[0] === d.kind) kindLabel = k[1]; });
+        var period = (d.valid_from || "") + (d.valid_to ? " \u2013 " + d.valid_to : "");
+        html += "<tr>" +
+          "<td><strong>" + esc(r.key) + "</strong></td>" +
+          "<td>" + esc(kindLabel) + "</td>" +
+          "<td>" + esc(d.percent != null ? d.percent + " %" : "") + "</td>" +
+          "<td>" + esc(d.min_quantity != null ? d.min_quantity : "") + "</td>" +
+          "<td>" + esc(period) + "</td>" +
+          "<td>" + esc(d.code || "") + "</td>" +
+          "<td>" + (d.active ? badge("aktiv", "pub") : badge("inaktiv", "draft")) + "</td>" +
+          '<td><button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
+            '<button type="button" data-del="' + r.id + '">L\u00f6schen</button></td>' +
+          "</tr>";
+      });
+      html += "</tbody></table>";
+      list.innerHTML = html;
+      list.querySelectorAll("[data-edit]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var row = rows.filter(function (r) { return String(r.id) === btn.getAttribute("data-edit"); })[0];
+          openEdit(row);
+        });
+      });
+      list.querySelectorAll("[data-del]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-del");
+          var row = rows.filter(function (r) { return String(r.id) === id; })[0];
+          if (!window.confirm("Rabatt \u00ab" + row.key + "\u00bb l\u00f6schen?")) return;
+          btn.disabled = true;
+          deleteObject(id).then(function () {
+            notice("Rabatt gel\u00f6scht.", "success");
+            load();
+          }).catch(function (e) {
+            notice("L\u00f6schen fehlgeschlagen: " + e.message, "error");
+            btn.disabled = false;
+          });
+        });
+      });
+    }
+    function openEdit(row) {
+      var d = row.data || {};
+      openSettingsDialog({
+        title: "Rabatt bearbeiten",
+        meta: row.key,
+        fields: [
+          { name: "kind", label: "Art", type: "select", options: DISCOUNT_KINDS, value: d.kind || "quantity" },
+          { name: "percent", label: "Prozent (1-100)", type: "number", value: d.percent, parse: function (v) { return v === "" ? 0 : Number(v); } },
+          { name: "min_quantity", label: "Mindestmenge", type: "number", value: d.min_quantity, parse: function (v) { return v === "" ? 1 : Number(v); } },
+          { name: "valid_from", label: "G\u00fcltig ab", type: "date", value: d.valid_from },
+          { name: "valid_to", label: "G\u00fcltig bis", type: "date", value: d.valid_to },
+          { name: "code", label: "Rabattcode", value: d.code },
+          { name: "active", label: "Aktiv", type: "checkbox", value: d.active }
+        ],
+        save: function (values) {
+          return saveObject(row.id, values, "discount").then(function () {
+            notice("Rabatt gespeichert.", "success");
+          });
+        }
+      });
+    }
+    function openCreate() {
+      openSettingsDialog({
+        title: "Rabatt anlegen",
+        meta: "Wird unver\u00f6ffentlicht angelegt; aktiv wird der Rabatt \u00fcber den Schalter.",
+        fields: [
+          { name: "key", label: "Schl\u00fcssel", value: "", hint: "z. B. rabatt-weihnachten." },
+          { name: "kind", label: "Art", type: "select", options: DISCOUNT_KINDS, value: "quantity" },
+          { name: "percent", label: "Prozent (1-100)", type: "number", value: 10, parse: function (v) { return v === "" ? 0 : Number(v); } },
+          { name: "min_quantity", label: "Mindestmenge", type: "number", value: 1, parse: function (v) { return v === "" ? 1 : Number(v); } },
+          { name: "valid_from", label: "G\u00fcltig ab", type: "date", value: "" },
+          { name: "valid_to", label: "G\u00fcltig bis", type: "date", value: "" },
+          { name: "code", label: "Rabattcode", value: "" },
+          { name: "active", label: "Aktiv", type: "checkbox", value: true }
+        ],
+        save: function (values) {
+          var key = slugKey(values.key);
+          delete values.key;
+          return createRootObject("shop_discount", key, values).then(function () {
+            notice("Rabatt \u00ab" + key + "\u00bb angelegt.", "success");
+          });
+        }
+      });
+    }
+    function load() {
+      clearNotice();
+      list.textContent = "Lade Rabatte \u2026";
+      gridAll("shop_discount").then(function (items) {
+        rows = items;
+        render();
+      }).catch(function (e) {
+        list.innerHTML = "";
+        notice("Rabatte konnten nicht geladen werden: " + e.message, "error");
+      });
+    }
+    el("#reload").addEventListener("click", load);
+    el("#create").addEventListener("click", openCreate);
+    q.addEventListener("input", render);
+    bindSettingsDialog();
+    dlgEditing = dlgEditing || {};
+    dlgEditing.load = load;
+    load();
+  }  // --- Kunden (shop_customer) ---
+  function initCustomers() {
+    var list = el("#list"), q = el("#q"), summary = el("#summary");
+    var rows = [];
+    function render() {
+      var term = (q.value || "").toLowerCase();
+      var shown = rows.filter(function (r) {
+        if (!term) return true;
+        var d = r.data || {};
+        return ((d.name || "") + " " + (d.email || "") + " " + r.key).toLowerCase().indexOf(term) >= 0;
+      });
+      summary.textContent = rows.length ? rows.length + " Kunde(n)" : "";
+      if (!shown.length) {
+        list.innerHTML = '<p class="muted">Keine Kunden gefunden.</p>';
+        return;
+      }
+      var html = "<table><thead><tr><th>Kunde</th><th>E-Mail</th><th>Adresse</th><th>Rechnungsadresse</th><th></th></tr></thead><tbody>";
+      shown.forEach(function (r) {
+        var d = r.data || {};
+        html += "<tr>" +
+          "<td><strong>" + esc(d.name || "") + "</strong><br><span class=\"muted\">" + esc(r.key) + "</span></td>" +
+          "<td>" + esc(d.email || "") + "</td>" +
+          "<td>" + esc(String(d.address || "").replace(/\n/g, " \u00b7 ")) + "</td>" +
+          "<td>" + esc(String(d.billing_address || "").replace(/\n/g, " \u00b7 ")) + "</td>" +
+          '<td><button type="button" data-edit="' + r.id + '">Bearbeiten</button></td>' +
+          "</tr>";
+      });
+      html += "</tbody></table>";
+      list.innerHTML = html;
+      list.querySelectorAll("[data-edit]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var row = rows.filter(function (r) { return String(r.id) === btn.getAttribute("data-edit"); })[0];
+          openEdit(row);
+        });
+      });
+    }
+    function openEdit(row) {
+      var d = row.data || {};
+      openSettingsDialog({
+        title: "Kunde bearbeiten",
+        meta: row.key,
+        fields: [
+          { name: "name", label: "Name", value: d.name || "" },
+          { name: "email", label: "E-Mail", type: "email", value: d.email || "" },
+          { name: "address", label: "Lieferadresse", type: "textarea", rows: 3, value: d.address || "" },
+          { name: "billing_address", label: "Rechnungsadresse", type: "textarea", rows: 3, value: d.billing_address || "" }
+        ],
+        save: function (values) {
+          return saveObject(row.id, values, "customer").then(function () {
+            notice("Kunde gespeichert.", "success");
+          });
+        }
+      });
+    }
+    function load() {
+      clearNotice();
+      list.textContent = "Lade Kunden \u2026";
+      gridAll("shop_customer").then(function (items) {
+        rows = items;
+        render();
+      }).catch(function (e) {
+        list.innerHTML = "";
+        notice("Kunden konnten nicht geladen werden: " + e.message, "error");
+      });
+    }
+    el("#reload").addEventListener("click", load);
+    q.addEventListener("input", render);
+    bindSettingsDialog();
+    dlgEditing = dlgEditing || {};
+    dlgEditing.load = load;
+    load();
+  }
+
+  // --- Einlösungen (shopredemption, schreibgeschützt) ---
+  function initRedemptions() {
+    var list = el("#list"), q = el("#q"), summary = el("#summary");
+    var rows = [];
+    function render() {
+      var term = (q.value || "").toLowerCase();
+      var shown = rows.filter(function (r) {
+        if (!term) return true;
+        var d = r.data || {};
+        return ((d.code || "") + " " + (d.email || "") + " " + (d.order || "") + " " + r.key).toLowerCase().indexOf(term) >= 0;
+      });
+      summary.textContent = rows.length ? rows.length + " Einl\u00f6sung(s)" : "";
+      if (!shown.length) {
+        list.innerHTML = '<p class="muted">Keine Einl\u00f6sungen gefunden.</p>';
+        return;
+      }
+      var html = "<table><thead><tr><th>Code</th><th>Bestellung</th><th>E-Mail</th><th>Betrag</th><th>Zeitpunkt</th></tr></thead><tbody>";
+      shown.forEach(function (r) {
+        var d = r.data || {};
+        html += "<tr>" +
+          "<td><strong>" + esc(d.code || "") + "</strong></td>" +
+          "<td>" + esc(d.order || "") + "</td>" +
+          "<td>" + esc(d.email || "") + "</td>" +
+          "<td>" + esc(d.amount || "") + "</td>" +
+          "<td>" + esc(fmtDate(r.created_at || r.updated_at)) + "</td>" +
+          "</tr>";
+      });
+      html += "</tbody></table>";
+      list.innerHTML = html;
+    }
+    function load() {
+      clearNotice();
+      list.textContent = "Lade Einl\u00f6sungen \u2026";
+      gridAll("shopredemption").then(function (items) {
+        rows = items;
+        render();
+      }).catch(function (e) {
+        list.innerHTML = "";
+        notice("Einl\u00f6sungen konnten nicht geladen werden: " + e.message, "error");
+      });
+    }
+    el("#reload").addEventListener("click", load);
+    q.addEventListener("input", render);
+    load();
+  // --- Zahlungen (Statusseite, rein lesend) ---
+  var PAYMENT_PROVIDERS = [
+    { key: "invoice", label: "Rechnung", note: "Eingebaut. Die Bestellung wird mit dem Status »angefragt« angelegt; der Betrag ist nachträglich zu begleichen." }
+  ];
+  function initPayments() {
+    var list = el("#list");
+    var html = "<table><thead><tr><th>Anbieter</th><th>Schlüssel</th><th>Status</th><th>Hinweis</th></tr></thead><tbody>";
+    PAYMENT_PROVIDERS.forEach(function (p) {
+      html += "<tr><td><strong>" + esc(p.label) + "</strong></td><td><code>" + esc(p.key) + "</code></td>" +
+        "<td>" + badge("verfügbar", "pub") + "</td><td>" + esc(p.note) + "</td></tr>";
+    });
+    html += "</tbody></table>";
+    list.innerHTML = html;
+  }  }  loadCSRF().then(function () {
     if (el("#published")) initProducts();
     if (el("#status")) {
       if (location.pathname.indexOf("reservations") >= 0) initReservations();
       else initOrders();
     }
+    if (el("#settings-dialog")) {
+      if (location.pathname.indexOf("/shipping") >= 0) initShipping();
+      else if (location.pathname.indexOf("/discounts") >= 0) initDiscounts();
+      else if (location.pathname.indexOf("/customers") >= 0) initCustomers();
+    }
+    if (el("[data-redemptions]")) initRedemptions();
+    if (location.pathname.indexOf("/payments") >= 0) initPayments();
   }).catch(function (e) {
     notice("Session konnte nicht geladen werden: " + e.message, "error");
   });

@@ -1,0 +1,19 @@
+{{ $cartPath := "../warenkorb" }}
+{{/* Only relative same-origin targets: editors must not be able to
+     POST visitor data to a foreign host (editor-controlled field). */}}
+{{ if and .cart_path (not (contains .cart_path "://")) (not (contains .cart_path "//")) }}{{ $cartPath = .cart_path }}{{ end }}
+{{ $label := "Add to cart" }}
+{{ if .button_label }}{{ $label = .button_label }}{{ end }}
+<div class="tonkago-shop-add-to-cart">
+  <form method="post" action="{{ $cartPath }}">
+    <input type="hidden" name="action" value="add">
+    <input type="hidden" name="product" value="{{ .product }}">
+    {{ if .editmode }}
+      {{ .Doc.Editable.Input "product" (dict "placeholder" "Product key, e.g. bohne-250g") }}
+    {{ end }}
+    <label>{{ .Doc.Translation.Translate "Quantity" }}
+      <input type="number" name="quantity" min="1" max="99" value="1">
+    </label>
+    <button type="submit">{{ $label }}</button>
+  </form>
+</div>

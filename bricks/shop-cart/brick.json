@@ -1,0 +1,9 @@
+{
+  "key": "shop-cart",
+  "label": "Shop cart",
+  "description": "Link to the shop cart page.",
+  "fields": [
+    { "name": "label", "type": "input", "label": "Link label" },
+    { "name": "cart_path", "type": "input", "label": "Cart path (relative, e.g. ../warenkorb)" }
+  ]
+}
