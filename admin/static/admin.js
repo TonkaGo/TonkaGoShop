@@ -192,17 +192,40 @@
     });
   }
 
-  // openObjectBtn renders the "open in studio" icon button for a row:
-  // it jumps straight to the object editor (/admin/objects/<id>) in a
-  // new tab, so the full core editor (all fields, versions, extras)
-  // is one click away from every shop admin list. target=_blank is
-  // required because the shop admin itself runs inside the studio
-  // module iframe — a same-frame navigation would replace the shop.
+  // openObjectBtn renders the "open in studio" icon button for a row.
+  // The shop admin runs in a sandboxed iframe WITHOUT allow-popups,
+  // so target=_blank links are silently blocked by the browser.
+  // Instead the click posts the bridge "open" action to the studio
+  // host (pluginBridge), which opens a real studio tab — the
+  // documented D3 path. The href stays as a progressive fallback
+  // (direct page visits / new-tab contexts without the host).
   function openObjectBtn(id, label) {
     return '<a class="open-object" href="/admin/objects/' + encodeURIComponent(id) +
-      '" target="_blank" rel="noopener" title="' + esc(label || "Objekt im Studio öffnen") +
+      '" data-open-object="' + encodeURIComponent(id) +
+      '" title="' + esc(label || "Objekt im Studio öffnen") +
       '" aria-label="' + esc(label || "Objekt im Studio öffnen") + '">↗</a>';
   }
+  function bridgeOpenObject(id) {
+    var payload = { kind: "object", id: Number(id) };
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(
+        { "tonkago-bridge": true, version: 1, action: "open", nonce: "open-obj-" + id + "-" + Date.now(), payload: payload },
+        window.location.origin
+      );
+      return true;
+    }
+    return false;
+  }
+  // Delegated handler: every [data-open-object] in the shop admin
+  // tries the bridge first and only navigates if no host answered
+  // within the same-frame fallback (direct visit outside studio).
+  document.addEventListener("click", function (event) {
+    var link = event.target && event.target.closest ? event.target.closest("[data-open-object]") : null;
+    if (!link) return;
+    if (bridgeOpenObject(link.getAttribute("data-open-object"))) {
+      event.preventDefault();
+    }
+  });
 
   // Target restriction shared by discounts and payment methods: whom
   // does this rule apply to? "all" everyone, "customer" one customer
