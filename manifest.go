@@ -42,7 +42,7 @@ var BundleManifest = tonkago.BundleManifest{
 	StudioModule: "/studio-module.js",
 	Permissions:  []string{"shop.manage"},
 	Navigation: []tonkago.BundleNavigationItem{
-		{Key: "shop", Label: "Shop", Icon: "category", Route: "/admin/plugins/shop", Sidebar: true},
+		{Key: "shop", Label: "Shop", Icon: "shopping_cart", Route: "/admin/plugins/shop", Sidebar: true},
 		{Key: "shop-products", Label: "Products", Parent: "shop", Route: "/admin/plugins/shop/products"},
 		{Key: "shop-orders", Label: "Orders", Parent: "shop", Route: "/admin/plugins/shop/orders"},
 		{Key: "shop-reservations", Label: "Reservations", Parent: "shop", Route: "/admin/plugins/shop/reservations"},
