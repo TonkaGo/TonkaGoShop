@@ -222,7 +222,14 @@ func rentalPage(ctx context.Context, request site.PageRequest) (map[string]any, 
 	if err != nil {
 		return nil, fmt.Errorf("load shop product: %w", err)
 	}
-	if object == nil {
+	if object == nil || object.ClassKey != classProduct {
+		return data, nil
+	}
+	// Visibility (Stufe 4): restricted rental products behave like
+	// restricted sale products (anonymous shopper, optional
+	// ?country= destination).
+	visibleCountry := strings.ToUpper(strings.TrimSpace(request.Query.Get("country")))
+	if !productVisibleFor(object.Data, visibleCountry, "", "") {
 		return data, nil
 	}
 	data["Product"] = object

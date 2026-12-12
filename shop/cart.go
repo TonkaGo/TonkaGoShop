@@ -209,13 +209,14 @@ func repriceCartFor(objects site.ObjectReader, lines []CartLine, code, email str
 }
 
 func repriceCartIdentity(objects site.ObjectReader, lines []CartLine, code, email, group string) (CartView, []string) {
-	return repriceCartCurrency(objects, lines, code, email, group, defaultShopCurrency())
+	return repriceCartCurrencyCountry(objects, lines, code, email, group, defaultShopCurrency(), "")
 }
 
-// repriceCartCurrency is repriceCartIdentity priced in an explicit
-// currency (shopper-selected): product prices resolve via
-// price_<ccy> fields first, then stored-rate conversion.
-func repriceCartCurrency(objects site.ObjectReader, lines []CartLine, code, email, group, currency string) (CartView, []string) {
+// repriceCartCurrencyCountry is repriceCartCurrency additionally
+// restricted by the destination country (Stufe 4): country-
+// restricted products drop out of the cart when the checkout
+// destination is known (submitted country / delivery address).
+func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, code, email, group, currency, country string) (CartView, []string) {
 	if currency == "" {
 		currency = defaultShopCurrency()
 	}
@@ -241,7 +242,7 @@ func repriceCartCurrency(objects site.ObjectReader, lines []CartLine, code, emai
 		// Visibility (Stufe 4): products hidden for this shopper
 		// (country/target) cannot enter the cart — same rule the
 		// catalog applies, re-checked server-side at repricing.
-		if !productVisibleFor(product.Data, "", email, group) {
+		if !productVisibleFor(product.Data, country, email, group) {
 			missing = append(missing, line.Product)
 			continue
 		}
@@ -280,6 +281,12 @@ func repriceCartCurrency(objects site.ObjectReader, lines []CartLine, code, emai
 		view.Discounts = strings.Join(keys, ", ")
 	}
 	return view, missing
+}
+
+// repriceCartCurrency is repriceCartCurrencyCountry without an
+// explicit destination country (legacy callers: cart preview).
+func repriceCartCurrency(objects site.ObjectReader, lines []CartLine, code, email, group, currency string) (CartView, []string) {
+	return repriceCartCurrencyCountry(objects, lines, code, email, group, currency, "")
 }
 
 // cartDataField renders the frozen positions for the shop_order

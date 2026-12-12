@@ -571,12 +571,35 @@
     if (target === "group") return group ? ("Gruppe: " + group) : "Nur eine Kundengruppe";
     return "Alle Kunden";
   }
+  // Destination-country restriction (Stufe 4): optional ISO codes,
+  // empty = everywhere. Shared by Versand (already had it) and
+  // Zahlungsarten; products carry the same fields (countries +
+  // visible_target) and are edited in the Studio object editor.
+  function countryField(d) {
+    var v = Array.isArray(d.countries) ? d.countries.join(", ")
+      : (typeof d.countries === "string" ? d.countries : "");
+    return { name: "countries", label: "Zielländer (kommagetrennt, leer = alle)", value: v, hint: "ISO-Codes, z. B. CH, DE, AT — im Studio als Länder-Selector pflegbar.", parse: function (x) { return x.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } };
+  }
+
   function targetFields(d) {
     return [
       { name: "target", label: "Gilt für", type: "select", options: TARGET_KINDS, value: d.target || "all", hint: "Kunde/Gruppe wird im Checkout über die eingegebene E-Mail aufgelöst." },
       { name: "customer_email", label: "Kunden-E-Mail (nur bei »Nur ein Kunde«)", value: d.customer_email || "" },
       { name: "group", label: "Kundengruppe (nur bei »Nur eine Kundengruppe«)", value: d.group || "", hint: "Wird am Kundenobjekt (shop_customer) im Feld Gruppe gepflegt." }
     ];
+  }
+
+  // One-line visibility summary for the products list (Stufe 4):
+  // countries + customer/group target; "alle" when unrestricted.
+  function visibilityText(d) {
+    var parts = [];
+    var countries = Array.isArray(d.countries) ? d.countries.join(", ")
+      : (typeof d.countries === "string" && d.countries ? d.countries : "");
+    if (countries) parts.push("nur " + countries);
+    var target = d.visible_target || "all";
+    if (target === "customer") parts.push("nur Kunde " + (d.customer_email || ""));
+    else if (target === "group") parts.push("nur Gruppe " + (d.group || ""));
+    return parts.length ? parts.join("; ") : "alle";
   }
 
   function initProducts() {
@@ -596,7 +619,7 @@
         return;
       }
       var html = "<table><thead><tr><th>Produkt</th><th>Typ</th><th>Preis</th>" +
-        "<th>Bestand</th><th>Kategorien</th><th>Status</th><th></th></tr></thead><tbody>";
+        "<th>Bestand</th><th>Sichtbarkeit</th><th>Kategorien</th><th>Status</th><th></th></tr></thead><tbody>";
       shown.forEach(function (r) {
         var d = r.data || {};
         var price = money(d.price, (d.currency || "CHF"));
@@ -609,6 +632,7 @@
           "<td>" + esc(d.product_type || "kauf") + "</td>" +
           "<td>" + esc(price) + eur + "</td>" +
           "<td>" + stockCell(d) + "</td>" +
+          "<td>" + esc(visibilityText(d)) + "</td>" +
           "<td>" + esc(listText(d.categories)) + "</td>" +
           "<td>" + (r.published ? badge("ver\u00f6ffentlicht", "pub") : badge("Entwurf", "draft")) + "</td>" +
           '<td>' + openObjectBtn(r.id, "Produkt im Studio öffnen") + ' <button type="button" data-pub="' + r.id + '">' +
@@ -1596,7 +1620,7 @@
           { name: "label", label: "Anzeige-Label", value: d.label || "", hint: "Leer = Standard-Label des Anbieters." },
           { name: "note", label: "Hinweis (intern)", type: "textarea", rows: 2, value: d.note || "" },
           { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: d.active }
-        ].concat(targetFields(d)),
+        ].concat(targetFields(d)).concat([countryField(d)]),
         save: function (values) {
           return saveObject(row.id, values, "payment").then(function () {
             notice("Zahlungsart gespeichert.", "success");
@@ -1614,7 +1638,7 @@
           { name: "label", label: "Anzeige-Label", value: "" },
           { name: "note", label: "Hinweis (intern)", type: "textarea", rows: 2, value: "" },
           { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: true }
-        ].concat(targetFields({})),
+        ].concat(targetFields({})).concat([countryField({})]),
         save: function (values) {
           var key = slugKey(values.key);
           delete values.key;

@@ -29,6 +29,9 @@ type PaymentMethod struct {
 	// CustomerEmail / Group mirror the discount target fields.
 	CustomerEmail string
 	Group         string
+	// Countries restricts the method to destination countries
+	// (ISO alpha-2, Stufe 4); empty = everywhere (legacy).
+	Countries []string
 	// built-in provider supplying Charge (never nil after loading).
 	provider PaymentProvider
 }
@@ -152,6 +155,7 @@ func loadPaymentMethods(objects site.ObjectReader) []PaymentMethod {
 			Target:        DiscountTarget(stringField(data, "target", string(DiscountTargetAll))),
 			CustomerEmail: stringField(data, "customer_email", ""),
 			Group:         stringField(data, "group", ""),
+			Countries:     countryListField(data, "countries"),
 			provider:      provider,
 		})
 	}
@@ -167,17 +171,47 @@ func loadPaymentMethods(objects site.ObjectReader) []PaymentMethod {
 // semantics are shared with discounts (Discount.targetMatches).
 func (m PaymentMethod) availableFor(email, group string) bool {
 	d := Discount{Target: m.Target, CustomerEmail: m.CustomerEmail, Group: m.Group}
-	return d.targetMatches(email, group)
+	// The anonymous preview has no destination yet: country-
+	// restricted methods stay hidden there (availableForCountry("")
+	// matches only unrestricted methods). Checkout uses
+	// paymentMethodsForCountry with the submitted country, where
+	// the country check runs again against the real destination.
+	return d.targetMatches(email, group) && m.availableForCountry("")
+}
+
+// availableForCountry reports whether the method may be used for a
+// destination country (ISO alpha-2, Stufe 4). An empty restriction
+// list allows every country; an empty country (unknown, e.g. the
+// anonymous preview) matches only unrestricted methods.
+func (m PaymentMethod) availableForCountry(country string) bool {
+	if len(m.Countries) == 0 {
+		return true
+	}
+	return countryInList(m.Countries, country)
 }
 
 // paymentMethodsFor filters the configured methods to those a shopper
 // may use (empty identity = anonymous: only "all" targets).
 func paymentMethodsFor(objects site.ObjectReader, email string) []PaymentMethod {
+	return paymentMethodsForCountry(objects, email, "")
+}
+
+// paymentMethodsForCountry is paymentMethodsFor additionally
+// restricted by the destination country (checkout). At submit time
+// the country comes from the structured delivery address / the
+// "country" select, so a CH-only method (e.g. Rechnung nur CH)
+// does not exist for a DE checkout.
+func paymentMethodsForCountry(objects site.ObjectReader, email, country string) []PaymentMethod {
 	group := customerForEmail(objects, email)
 	methods := loadPaymentMethods(objects)
 	available := make([]PaymentMethod, 0, len(methods))
 	for _, method := range methods {
-		if method.availableFor(email, group) {
+		// Target (customer/group) via the shared discount rule,
+		// country via the explicit destination — availableFor's
+		// preview-time country check must not veto a real
+		// destination here.
+		d := Discount{Target: method.Target, CustomerEmail: method.CustomerEmail, Group: method.Group}
+		if d.targetMatches(email, group) && method.availableForCountry(country) {
 			available = append(available, method)
 		}
 	}

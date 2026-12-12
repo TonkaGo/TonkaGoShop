@@ -182,6 +182,7 @@ Body, Footer-Aktionsleiste — einheitlich in allen Tabs.
 | Währungen | `currency.go` | `shop_currency`-Kurse, `convertAmount`, `productPriceIn` (Feld → Umrechnung → Fehler), `shopCurrencies` |
 | Zahlungen | `payments.go` | Anbieter-Registry (`invoice`/`prepay`/`installment`), `loadPaymentMethods` (Ziel alle/Kunde/Gruppe, Fallback Rechnung) |
 | Katalog | `catalog.go` | Produkt-/Kategorie-Views, Rabatt-Laden, `customerForEmail` |
+| Sichtbarkeit | `visibility.go` | `productVisibleFor` (Länder + Ziel), `countryInList` |
 
 ## Konfiguration (Env)
 
@@ -219,11 +220,21 @@ Shop nutzt nur Stufe 1, ein internationaler B2B-Shop alle.
    Charge als 0-%-Satz). Checkout zeigt Netto + Steueranteil,
    Bestellung friert beide ein. Schalter pro Kunde/Gruppe, nicht
    global hart.
-4. **Sichtbarkeit/Filter**: Produkte nur für Länder/Gruppen/Kunden
-   sichtbar (Katalog/Detail filtern); Versandart & Zahlungsart
-   zusätzlich nach Zielland filtern (Versand: `countries` gebaut;
-   Zahlung: Land-Ziel ergänzen). Beispiel: Produkt nur Abholung
-   für Gruppe X, Rechnung nur CH.
+4. **Sichtbarkeit/Filter** *(gebaut)*: Produkte tragen
+   `countries` (Zielländer, leer = überall) und `visible_target`
+   (`all`/`customer`/`group` + `customer_email`/`group`, gleiches
+   Zielmodell wie Rabatte/Zahlungen) an `shop_product`.
+   `productVisibleFor` (`shop/visibility.go`) filtert Katalog,
+   Produktdetail (`?country=`), Related (redaktionell + aus
+   Bestellungen), Mietseite und das Checkout-Repricing
+   (Zielland aus `country`-Select/Lieferadresse) — ein
+   verstecktes Produkt ist auch per Slug nicht bestellbar.
+   Zahlungsarten tragen zusätzlich `countries`
+   (`availableForCountry`): z. B. Rechnung nur CH — die
+   anonyme Vorschau zeigt nur unbeschränkte Methoden, der
+   Checkout prüft gegen das Zielland. Admin: Länder-Feld im
+   Zahlungsarten-Dialog, Sichtbarkeits-Spalte in der
+   Produktliste (Bearbeitung der Produktfelder im Studio).
 5. **Versand-Kategorien**: Produkt-Feld `shipping_category`
    (Brief/Post/Paket/Spedition/Abholung); Versandarten tragen
    dieselbe Kategorie; Checkout zeigt nur passende Kombinationen

@@ -74,6 +74,14 @@ func productPage(ctx context.Context, request site.PageRequest) (map[string]any,
 	if object == nil {
 		return map[string]any{}, nil
 	}
+	// Visibility (Stufe 4): a country/customer/group-restricted
+	// product does not exist for the anonymous shopper — the same
+	// rule the catalog applies. ?country= (ISO alpha-2) narrows it
+	// further when the shopper already picked a destination.
+	visibleCountry := strings.ToUpper(strings.TrimSpace(request.Query.Get("country")))
+	if !productVisibleFor(object.Data, visibleCountry, "", "") {
+		return map[string]any{}, nil
+	}
 	// Variants are same-class children created through the object
 	// inheritance automation; their data resolves the product's values.
 	variants, err := request.Objects.List(ctx, site.ObjectFilter{
@@ -164,7 +172,12 @@ func relatedProducts(ctx context.Context, objects site.ObjectReader, slug string
 			break
 		}
 		object, err := objects.ByPath(ctx, productsFolder+"/"+other)
-		if err != nil || object == nil {
+		if err != nil || object == nil || object.ClassKey != classProduct {
+			continue
+		}
+		// Visibility (Stufe 4): restricted products stay out of the
+		// recommendations for the anonymous shopper as well.
+		if !productVisibleFor(object.Data, "", "", "") {
 			continue
 		}
 		views = append(views, ProductView{
@@ -202,7 +215,13 @@ func editorialRelated(objects site.ObjectReader, product *site.Object) []Product
 	views := []ProductView{}
 	for _, slug := range slugs {
 		object, err := objects.ByPath(context.Background(), productsFolder+"/"+strings.Trim(slug, "/"))
-		if err != nil || object == nil {
+		if err != nil || object == nil || object.ClassKey != classProduct {
+			continue
+		}
+		// Visibility (Stufe 4): editorial picks obey the same rule
+		// as the catalog (anonymous shopper; country known only
+		// when the shopper picked one — kept anonymous here).
+		if !productVisibleFor(object.Data, "", "", "") {
 			continue
 		}
 		views = append(views, ProductView{
@@ -639,13 +658,13 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		return input, errors, nil
 	}
 	group := customerForEmail(objects, input.Email)
-	cart, _ := repriceCartCurrency(objects, lines, input.Code, input.Email, group, input.Currency)
+	cart, _ := repriceCartCurrencyCountry(objects, lines, input.Code, input.Email, group, input.Currency, input.Country)
 	if cart.Empty {
 		// A stale/poisoned cart token with only unknown lines: fall
 		// back to the submitted single product; anything still unpriced
 		// is refused instead of freezing raw stored display strings.
 		lines = []CartLine{{Product: input.Slug, Quantity: input.Quantity}}
-		cart, _ = repriceCartCurrency(objects, lines, input.Code, input.Email, group, input.Currency)
+		cart, _ = repriceCartCurrencyCountry(objects, lines, input.Code, input.Email, group, input.Currency, input.Country)
 	}
 	input.Cart = cart
 	input.Lines = lines
@@ -724,7 +743,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	// submitted key that is not available (unknown provider or
 	// restricted to another customer/group) is a field error; no
 	// submission picks the first available method.
-	available := paymentMethodsFor(objects, input.Email)
+	available := paymentMethodsForCountry(objects, input.Email, input.Country)
 	paymentMethod, ok := findPaymentMethod(available, input.Payment)
 	if !ok {
 		errors["payment"] = "Bitte eine verfügbare Zahlungsart wählen."
