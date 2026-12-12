@@ -97,6 +97,18 @@ Warenkorb-Vorschau zeigt nur `all`-Methoden. Backend-Tests:
 `TestLoadPaymentMethodsFallbackAndTargets`,
 `TestDiscountTargetCustomerAndGroup`.
 
+**Select Options (zentrale Auswahllisten):** Die Anbieter stehen
+nicht mehr hart im Feld, sondern in der zentralen Liste
+`shop_providers` (Studio: Struktur → Auswahllisten; Werte
+`invoice`/`prepay`/`installment` mit Beschriftungen). Das Feld
+`shop_payment.provider` referenziert sie per `options_provider` —
+Beschriftungen pflegt man an einer Stelle, die Validierung löst
+die Werte beim Speichern auf (unbekannte Liste = jeder Wert wird
+abgewiesen). Neue Feldwerte erscheinen automatisch im
+Shop-Admin-Select, sobald ein gleichnamiger Provider im Bundle
+registriert ist.
+
+
 ### Länder, Versandpreise pro Land (Core-Feldtypen `country`/`countries`)
 
 Der Core hat die Feldtypen **`country`** (ein ISO-3166-1-alpha-2-
