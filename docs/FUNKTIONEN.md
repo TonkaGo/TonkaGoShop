@@ -33,7 +33,7 @@ DOM-Element/Pfad).
 |---|---|---|---|
 | Übersicht | `overview.html` | Start/direct links | fertig |
 | Produkte | `products.html` | Grid, Status, Verweise | fertig |
-| Bestellungen | `orders.html` | Grid, Statuswechsel, Tracking + Bestellmail | fertig |
+| Bestellungen | `orders.html` | Aufklappbare Warenkorb-Gruppen (Kopf: Kunde/Status/Gesamt; offen: Positionen-Tabelle aus `cart_items`), Statuswechsel, Tracking + Bestellmail | fertig |
 | Reservierungen | `reservations.html` | Mietfenster, Kontaktdaten (PII-Split) | fertig |
 | **Versand** | `shipping.html` | CRUD `shop_shipping` (Titel lokalisiert, Preis, Staffel-JSON, Zielländer, Preise pro Land, Abholung, aktiv) | **neu** |
 | **Rabatte** | `discounts.html` | CRUD `shop_discount` (Art, Prozent, Menge, Zeitraum, Code, Ziel, aktiv) | **neu** |
@@ -183,6 +183,7 @@ Body, Footer-Aktionsleiste — einheitlich in allen Tabs.
 | Zahlungen | `payments.go` | Anbieter-Registry (`invoice`/`prepay`/`installment`), `loadPaymentMethods` (Ziel alle/Kunde/Gruppe, Fallback Rechnung) |
 | Katalog | `catalog.go` | Produkt-/Kategorie-Views, Rabatt-Laden, `customerForEmail` |
 | Sichtbarkeit | `visibility.go` | `productVisibleFor` (Länder + Ziel), `countryInList` |
+| Bestell-Positionen (Admin) | `admin.js` `orderPositions`/`positionsTableHtml` | Normalisiert den `cart_items`-Snapshot (Fallback Einzelprodukt), rendert Positionen + Versand + Gesamt |
 
 ## Konfiguration (Env)
 

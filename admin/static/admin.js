@@ -689,18 +689,98 @@
     return s === "open" ? "requested" : s;
   }
 
+  // --- Order positions (frozen cart_items snapshot) ---
+  // One normalized position per cart_items entry; falls back to the
+  // legacy single-product fields when no snapshot exists (old
+  // orders before the cart). All renderers (list + dialog) share
+  // this so a multi-product order always shows every position.
+  function orderPositions(d) {
+    var items = d && d.cart_items;
+    if (Array.isArray(items) && items.length) {
+      var out = [];
+      items.forEach(function (e) {
+        var cd = (e && e.data) || {};
+        out.push({
+          title: cd.title || cd.product || "",
+          product: cd.product || "",
+          quantity: cd.quantity != null ? Number(cd.quantity) : 1,
+          unit: cd.unit_price,
+          price: cd.price,
+          discounts: cd.discounts || ""
+        });
+      });
+      if (out.length) return out;
+    }
+    var product = (d && (d.product || d.product_title || d.product_key)) || "";
+    if (!product) return [];
+    return [{
+      title: product, product: d.product_key || d.product || "", quantity: d.quantity != null ? Number(d.quantity) : 1,
+      unit: d.unit_price, price: d.price_total != null ? d.price_total : d.price, discounts: d.discounts || ""
+    }];
+  }
+  function orderTotal(d) {
+    var positions = orderPositions(d);
+    var sum = 0, ok = positions.length > 0;
+    positions.forEach(function (pos) {
+      var v = pos.price != null && pos.price !== "" ? Number(pos.price) : NaN;
+      if (isNaN(v)) { ok = false; } else { sum += v; }
+    });
+    if (ok) {
+      var ship = d.shipping_price != null && d.shipping_price !== "" ? Number(d.shipping_price) : 0;
+      return { amount: sum + (isNaN(ship) ? 0 : ship), fromPositions: true };
+    }
+    var total = d.price_total != null ? d.price_total : (d.price != null ? d.price : d.unit_price);
+    return { amount: total, fromPositions: false };
+  }
+  function positionsSearchText(r) {
+    var d = r.data || {};
+    return orderPositions(d).map(function (pos) {
+      return (pos.title || "") + " " + (pos.product || "");
+    }).join(" ");
+  }
+  function positionsTableHtml(d) {
+    var positions = orderPositions(d);
+    if (!positions.length) return '<p class="muted">Keine Positionen.</p>';
+    var html = '<table class="order-positions-table"><thead><tr>' +
+      "<th>Produkt</th><th>Menge</th><th>Stückpreis</th><th>Betrag</th></tr></thead><tbody>";
+    positions.forEach(function (pos) {
+      var label = pos.title || pos.product;
+      if (pos.product && pos.title && pos.product !== pos.title) {
+        label += ' <span class="muted">(' + esc(pos.product) + ")</span>";
+      }
+      html += "<tr><td><strong>" + esc(label) + "</strong>" +
+        (pos.discounts ? '<br><em class="muted">' + esc(pos.discounts) + "</em>" : "") + "</td>" +
+        "<td>" + esc(pos.quantity != null ? pos.quantity : "") + "</td>" +
+        "<td>" + esc(money(pos.unit, d.currency)) + "</td>" +
+        "<td>" + esc(money(pos.price, d.currency)) + "</td></tr>";
+    });
+    html += "</tbody>";
+    var ship = d.shipping_price != null && d.shipping_price !== "" ? Number(d.shipping_price) : 0;
+    if (!isNaN(ship) && ship > 0) {
+      html += '<tfoot><tr><td colspan="3">Versand' +
+        (d.shipping_method ? ' <span class="muted">(' + esc(d.shipping_method) + ")</span>" : "") +
+        "</td><td>" + esc(money(ship, d.currency)) + "</td></tr>";
+    }
+    var total = orderTotal(d);
+    html += '<tfoot><tr><th colspan="3">Gesamt</th><th>' +
+      esc(money(total.amount, d.currency)) + "</th></tr></tfoot></table>";
+    return html;
+  }
+
   function initOrders() {
     var list = el("#list"), q = el("#q"), status = el("#status"), summary = el("#summary");
     var dlg = el("#order-dialog"), editing = null;
     var rows = [];
 
+    var expanded = {};
     function render() {
       var term = (q.value || "").toLowerCase();
       var shown = rows.filter(function (r) {
         var d = r.data || {};
         if (status.value && normStatus(d) !== status.value) return false;
         if (!term) return true;
-        var hay = ((d.product || d.product_title || d.product_key || "") + " " + (d.name || d.customer_name || "") +
+        var hay = ((d.product || d.product_title || d.product_key || "") + " " + positionsSearchText(r) + " " +
+          (d.name || d.customer_name || "") +
           " " + (d.email || d.customer_email || "") + " " + (r.key || "")).toLowerCase();
         return hay.indexOf(term) >= 0;
       });
@@ -718,23 +798,52 @@
         list.innerHTML = '<p class="muted">Keine Bestellungen gefunden.</p>';
         return;
       }
-      var html = "<table><thead><tr><th>Bestellung</th><th>Kunde</th><th>Produkt</th>" +
-        "<th>Menge</th><th>Betrag</th><th>Status</th><th>Eingegangen</th><th></th></tr></thead><tbody>";
+      // Grouped cart overview: one collapsible group per order.
+      // The header carries customer/status/total/date; expanding
+      // reveals every frozen cart position (cart_items snapshot),
+      // so a multi-product order reads as one order, not one row
+      // per product.
+      var html = '<div class="order-groups">';
       shown.forEach(function (r) {
         var d = r.data || {};
-        html += "<tr>" +
-          "<td><strong>" + esc(r.key) + "</strong><br><span class=\"muted\">" + esc(r.path || "") + "</span></td>" +
-          "<td>" + esc(d.name || d.customer_name || "") + "<br><span class=\"muted\">" + esc(d.email || d.customer_email || "") + "</span></td>" +
-          "<td>" + esc(d.product || d.product_title || d.product_key || "") + "</td>" +
-          "<td>" + esc(d.quantity != null ? d.quantity : "") + "</td>" +
-          "<td>" + esc(money(d.price_total != null ? d.price_total : (d.price != null ? d.price : d.unit_price), d.currency)) + "</td>" +
-          "<td>" + statusBadge(d.status) + "</td>" +
-          "<td>" + esc(fmtDate(r.created_at || r.updated_at)) + "</td>" +
-          '<td>' + openObjectBtn(r.id, "Bestellung im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button></td>' +
-          "</tr>";
+        var positions = orderPositions(d);
+        var total = orderTotal(d);
+        var isOpen = !!expanded[r.id];
+        var posLabel = positions.length
+          ? (positions.length === 1
+              ? esc(positions[0].title || positions[0].product)
+              : positions.length + " Positionen")
+          : esc(d.product || d.product_title || d.product_key || "");
+        html += '<section class="order-group' + (isOpen ? " open" : "") + '">' +
+          '<div class="order-group-head">' +
+            '<button type="button" class="order-group-toggle" data-toggle="' + esc(r.id) + '" aria-expanded="' + isOpen + '">' +
+              '<span class="order-group-caret">' + (isOpen ? "\u25BE" : "\u25B8") + "</span>" +
+              '<span class="order-group-title"><strong>' + esc(r.key) + "</strong>" +
+                ' <span class="muted">' + esc(r.path || "") + "</span></span>" +
+            "</button>" +
+            '<span class="order-group-customer">' + esc(d.name || d.customer_name || "") +
+              '<br><span class="muted">' + esc(d.email || d.customer_email || "") + "</span></span>" +
+            '<span class="order-group-main"><strong>' + esc(posLabel) + "</strong>" +
+              '<br><span class="muted">' + esc(fmtDate(r.created_at || r.updated_at)) + "</span></span>" +
+            '<span class="order-group-total">' + statusBadge(d.status) +
+              '<br><strong>' + esc(money(total.amount, d.currency)) + "</strong></span>" +
+            '<span class="order-group-actions">' + openObjectBtn(r.id, "Bestellung im Studio \u00f6ffnen") +
+              ' <button type="button" data-edit="' + esc(r.id) + '">Bearbeiten</button></span>' +
+          "</div>" +
+          (isOpen
+            ? '<div class="order-group-body">' + positionsTableHtml(d) + "</div>"
+            : "") +
+          "</section>";
       });
-      html += "</tbody></table>";
+      html += "</div>";
       list.innerHTML = html;
+      list.querySelectorAll("[data-toggle]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-toggle");
+          expanded[id] = !expanded[id];
+          render();
+        });
+      });
       list.querySelectorAll("[data-edit]").forEach(function (btn) {
         btn.addEventListener("click", function () {
           var id = btn.getAttribute("data-edit");
@@ -749,35 +858,32 @@
       var d = row.data || {};
       el("#dlg-meta").textContent = row.key + " \u00b7 " + (row.path || "");
       var body = el("#dlg-body");
+      var positions = orderPositions(d);
+      var total = orderTotal(d);
       var defs = [
         ["Kunde", d.name || d.customer_name || ""],
         ["E-Mail", d.email || d.customer_email || ""],
-        ["Produkt", d.product || d.product_title || d.product_key || ""],
-        ["Menge", d.quantity != null ? String(d.quantity) : ""],
-        ["Betrag", money(d.price_total != null ? d.price_total : (d.price != null ? d.price : d.unit_price), d.currency)],
-        ["Produkt-Schl&uuml;ssel", d.product_key || d.product || ""]
+        ["Betrag", money(total.amount, d.currency)]
       ];
-      if (d.unit_price != null && d.unit_price !== "") defs.push(["St\u00fcckpreis", money(d.unit_price, d.currency)]);
       if (d.discounts) defs.push(["Rabatte", String(d.discounts)]);
       if (d.code) defs.push(["Rabattcode", d.code]);
       if (d.shipping_method) defs.push(["Versandart", String(d.shipping_method)]);
-      if (d.shipping_price != null && d.shipping_price !== "") defs.push(["Versandkosten", money(d.shipping_price, d.currency)]);
       if (d.payment_note) defs.push(["Zahlung", String(d.payment_note)]);
       else if (d.payment) defs.push(["Zahlung", String(d.payment)]);
       if (d.billing_address) defs.push(["Rechnungsadresse", String(d.billing_address)]);
       if (d.tracking_code) defs.push(["Tracking-Code", String(d.tracking_code)]);
-      var cartItems = d.cart_items;
-      if (Array.isArray(cartItems) && cartItems.length) {
-        var posText = cartItems.map(function (e) {
-          var cd = (e && e.data) || {};
-          return (cd.title || cd.product || "") + " \u00d7" + (cd.quantity != null ? cd.quantity : "") +
-            " = " + money(cd.price, d.currency);
-        }).join(", ");
-        if (posText) defs.push(["Positionen", posText]);
+      if (!positions.length) {
+        defs.push(["Produkt", d.product || d.product_title || d.product_key || ""]);
+        if (d.quantity != null) defs.push(["Menge", String(d.quantity)]);
+        if (d.unit_price != null && d.unit_price !== "") defs.push(["St\u00fcckpreis", money(d.unit_price, d.currency)]);
       }
-      body.innerHTML = "<dl>" + defs.map(function (p) {
+      var html = "<dl>" + defs.map(function (p) {
         return "<dt>" + p[0] + "</dt><dd>" + esc(p[1]) + "</dd>";
       }).join("") + "</dl>";
+      if (positions.length) {
+        html += '<h3 class="order-dlg-positions-title">Positionen (' + positions.length + ")</h3>" + positionsTableHtml(d);
+      }
+      body.innerHTML = html;
       el("#dlg-status").value = normStatus(d);
       el("#dlg-note").value = "";
       el("#dlg-tracking-code").value = d.tracking_code || "";
