@@ -1,0 +1,204 @@
+package shop
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/tonkago/tonkago/site"
+)
+
+// classPayment is the configurable payment-methods class: one object
+// per offerable payment method. The embedded providers below supply
+// the behaviour (note text); the objects decide which methods are
+// offered, to whom (all / one customer / one customer group) and via
+// which label. Without any shop_payment objects the shop falls back
+// to the built-in invoice-only behaviour, so existing installs keep
+// working.
+const classPayment = "shop_payment"
+
+// PaymentMethod is one normalized, offerable payment method: a
+// built-in provider key plus the shop-controlled presentation and
+// availability (target) from its shop_payment object.
+type PaymentMethod struct {
+	Key    string // provider key (invoice, prepay, installment, ...)
+	Label  string // display label (object label field or provider default)
+	Note   string // operator note shown in admin ("" = provider default)
+	Target DiscountTarget
+	// CustomerEmail / Group mirror the discount target fields.
+	CustomerEmail string
+	Group         string
+	// built-in provider supplying Charge (never nil after loading).
+	provider PaymentProvider
+}
+
+// Charge delegates to the built-in provider.
+func (m PaymentMethod) Charge(amount Price) (string, error) {
+	return m.provider.Charge(amount)
+}
+
+// --- built-in providers (behaviour only; availability is data) ---
+
+// paymentProviders is the built-in provider registry keyed by
+// provider key. External gateways (a future bundle) register here.
+var paymentProviders = map[string]PaymentProvider{
+	"invoice":     invoiceProvider{},
+	"prepay":      prepayProvider{},
+	"installment": installmentProvider{},
+}
+
+type invoiceProvider struct{}
+
+func (invoiceProvider) Key() string   { return "invoice" }
+func (invoiceProvider) Label() string { return "Rechnung" }
+func (invoiceProvider) Charge(amount Price) (string, error) {
+	return fmt.Sprintf("Rechnung über %s", amount.String()), nil
+}
+
+// InvoiceProvider is kept for compatibility: the default provider
+// (Rechnung) used when no shop_payment objects exist.
+var InvoiceProvider PaymentProvider = paymentProviders["invoice"]
+
+// providerByKey returns the built-in provider for a key.
+func providerByKey(key string) (PaymentProvider, bool) {
+	provider, ok := paymentProviders[key]
+	return provider, ok
+}
+
+type prepayProvider struct{}
+
+func (prepayProvider) Key() string   { return "prepay" }
+func (prepayProvider) Label() string { return "Vorauskasse" }
+func (prepayProvider) Charge(amount Price) (string, error) {
+	return fmt.Sprintf("Vorauskasse über %s — bitte erst nach unserer Zahlungsaufforderung überweisen.", amount.String()), nil
+}
+
+type installmentProvider struct{}
+
+func (installmentProvider) Key() string   { return "installment" }
+func (installmentProvider) Label() string { return "Ratenzahlung" }
+
+// Charge splits the total into monthly installments. The split itself
+// is operator bookkeeping (no gateway): the note records the computed
+// monthly amount so the order mail carries it.
+func (installmentProvider) Charge(amount Price) (string, error) {
+	months := installmentMonths
+	if months < 1 {
+		months = 1
+	}
+	per := installmentMonthly(amount.Amount, months)
+	return fmt.Sprintf("Ratenzahlung über %s in %d Monatsraten à %s", amount.String(), months,
+		Price{Amount: per, Currency: amount.Currency}.String()), nil
+}
+
+// installmentMonthly splits total minor units into months parts;
+// the remainder goes to the last installment.
+func installmentMonthly(total int64, months int) int64 {
+	if months < 1 {
+		months = 1
+	}
+	return total / int64(months)
+}
+
+// installmentMonths is the default number of monthly installments
+// (operator-tunable in code/tests; the shop_payment note can document
+// a different agreement per customer).
+var installmentMonths = 3
+
+// defaultPaymentMethods is the no-objects fallback: invoice for
+// everyone (previous behaviour).
+func defaultPaymentMethods() []PaymentMethod {
+	return []PaymentMethod{{
+		Key:      InvoiceProvider.Key(),
+		Label:    InvoiceProvider.Label(),
+		Target:   DiscountTargetAll,
+		provider: InvoiceProvider,
+	}}
+}
+
+// loadPaymentMethods reads the shop_payment objects and normalizes
+// them into offerable methods. Unknown provider keys are skipped
+// (a typo must not break checkout); duplicate keys keep the first.
+// When no usable objects exist, the invoice fallback applies.
+func loadPaymentMethods(objects site.ObjectReader) []PaymentMethod {
+	page, err := objects.List(context.Background(), site.ObjectFilter{
+		ClassKey: classPayment, PerPage: 100,
+	})
+	if err != nil {
+		return defaultPaymentMethods()
+	}
+	methods := []PaymentMethod{}
+	seen := map[string]bool{}
+	for _, object := range page.Items {
+		data := object.Data
+		if !boolField(data, "active", true) {
+			continue
+		}
+		key := strings.TrimSpace(stringField(data, "provider", ""))
+		provider, ok := providerByKey(key)
+		if !ok || seen[key] {
+			continue
+		}
+		seen[key] = true
+		label := strings.TrimSpace(stringField(data, "label", ""))
+		if label == "" {
+			label = provider.Label()
+		}
+		methods = append(methods, PaymentMethod{
+			Key:           key,
+			Label:         label,
+			Note:          stringField(data, "note", ""),
+			Target:        DiscountTarget(stringField(data, "target", string(DiscountTargetAll))),
+			CustomerEmail: stringField(data, "customer_email", ""),
+			Group:         stringField(data, "group", ""),
+			provider:      provider,
+		})
+	}
+	if len(methods) == 0 {
+		return defaultPaymentMethods()
+	}
+	sort.SliceStable(methods, func(i, j int) bool { return methods[i].Key < methods[j].Key })
+	return methods
+}
+
+// availableFor reports whether the method may be offered to a shopper
+// identified by e-mail and (resolved) customer group. The target
+// semantics are shared with discounts (Discount.targetMatches).
+func (m PaymentMethod) availableFor(email, group string) bool {
+	d := Discount{Target: m.Target, CustomerEmail: m.CustomerEmail, Group: m.Group}
+	return d.targetMatches(email, group)
+}
+
+// paymentMethodsFor filters the configured methods to those a shopper
+// may use (empty identity = anonymous: only "all" targets).
+func paymentMethodsFor(objects site.ObjectReader, email string) []PaymentMethod {
+	group := customerForEmail(objects, email)
+	methods := loadPaymentMethods(objects)
+	available := make([]PaymentMethod, 0, len(methods))
+	for _, method := range methods {
+		if method.availableFor(email, group) {
+			available = append(available, method)
+		}
+	}
+	return available
+}
+
+// findPaymentMethod resolves the submitted payment key against the
+// methods available to this shopper. An empty submission picks the
+// first available method; a submitted key that is not available is
+// reported via ok=false so the caller can raise a field error.
+func findPaymentMethod(methods []PaymentMethod, key string) (PaymentMethod, bool) {
+	if key == "" {
+		if len(methods) == 0 {
+			return PaymentMethod{}, false
+		}
+		return methods[0], true
+	}
+	for _, method := range methods {
+		if method.Key == key {
+			return method, true
+		}
+	}
+	return PaymentMethod{}, false
+}

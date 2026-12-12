@@ -157,6 +157,21 @@ const (
 	DiscountCode     DiscountType = "code"
 )
 
+// DiscountTarget enumerates whom a discount applies to.
+type DiscountTarget string
+
+const (
+	// DiscountTargetAll applies to every shopper (default; existing
+	// discounts without a target field behave this way).
+	DiscountTargetAll DiscountTarget = "all"
+	// DiscountTargetCustomer applies only to the shop_customer whose
+	// e-mail matches CustomerEmail (case-insensitive).
+	DiscountTargetCustomer DiscountTarget = "customer"
+	// DiscountTargetGroup applies only to shop_customers whose group
+	// field matches Group.
+	DiscountTargetGroup DiscountTarget = "group"
+)
+
 // Discount is one normalized discount definition (from shop_discount
 // objects or tests).
 type Discount struct {
@@ -173,6 +188,11 @@ type Discount struct {
 	MaxRedemptions int64
 	// ID carries the discount object key for ledger bookkeeping.
 	ID string
+	// Target restricts the discount to one customer or customer
+	// group (see the DiscountTarget* values; empty means all).
+	Target        DiscountTarget
+	CustomerEmail string // target customer e-mail (Target customer)
+	Group         string // target customer group (Target group)
 }
 
 // classRedemption is the redemption ledger class key.
@@ -242,9 +262,43 @@ func recordRedemption(ctx context.Context, objects site.FormObjects, input *chec
 	}
 }
 
+// targetMatches reports whether this discount may apply to a shopper
+// identified by e-mail and (resolved) customer group. The shop has no
+// login account: the checkout e-mail is the identity, and the group
+// comes from the stored shop_customer record for that e-mail (see
+// customerForEmail). An empty e-mail (cart preview before checkout)
+// only matches unrestricted discounts.
+func (d Discount) targetMatches(email, group string) bool {
+	switch d.Target {
+	case "", DiscountTargetAll:
+		return true
+	case DiscountTargetCustomer:
+		return email != "" && d.CustomerEmail != "" &&
+			strings.EqualFold(strings.TrimSpace(email), strings.TrimSpace(d.CustomerEmail))
+	case DiscountTargetGroup:
+		return group != "" && d.Group != "" &&
+			strings.EqualFold(strings.TrimSpace(group), strings.TrimSpace(d.Group))
+	default:
+		return false
+	}
+}
+
+// ApplyFor is Apply with the shopper identity: targeted discounts are
+// skipped unless email/group match.
+func (d Discount) ApplyFor(base int64, quantity int64, code, email, group string) (int64, bool) {
+	if !d.targetMatches(email, group) {
+		return base, false
+	}
+	return d.applyKind(base, quantity, code)
+}
+
 // Apply reduces base by the discount percentage; the result never goes
 // negative.
 func (d Discount) Apply(base int64, quantity int64, code string) (int64, bool) {
+	return d.applyKind(base, quantity, code)
+}
+
+func (d Discount) applyKind(base int64, quantity int64, code string) (int64, bool) {
 	if !d.Active || d.Percent <= 0 || d.Percent > 100 {
 		return base, false
 	}
@@ -289,12 +343,20 @@ func SetTodayForTests(day string) func() {
 // resolvePrice computes the effective price for one position: base
 // price minus the first applicable discounts in a deterministic order
 // (quantity, then period, then code). The returned breakdown documents
-// every applied step for the cart view.
+// every applied step for the cart view. It is the anonymous shopper
+// variant: targeted discounts never apply (see resolvePriceFor).
 func resolvePrice(base Price, quantity int64, code string, discounts []Discount) (Price, []string) {
+	return resolvePriceFor(base, quantity, code, "", "", discounts)
+}
+
+// resolvePriceFor is resolvePrice with the shopper identity (checkout
+// e-mail + resolved customer group); targeted discounts apply only to
+// their customer/group.
+func resolvePriceFor(base Price, quantity int64, code, email, group string, discounts []Discount) (Price, []string) {
 	amount := base.Amount
 	applied := []string{}
 	for _, discount := range discounts {
-		reduced, ok := discount.Apply(amount, quantity, code)
+		reduced, ok := discount.ApplyFor(amount, quantity, code, email, group)
 		if !ok {
 			continue
 		}

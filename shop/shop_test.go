@@ -445,6 +445,92 @@ func TestCheckoutAppliesCodeDiscount(t *testing.T) {
 	}
 }
 
+func TestCheckoutTargetedDiscountAndPayment(t *testing.T) {
+	// Group discount (stammkunden) + payment availability:
+	// prepay for everyone, invoice only for the known customer,
+	// installment only for the stammkunden group.
+	objects := &objectsFake{products: map[string]*site.Object{
+		"/shop/bohne-250g": testProduct(),
+		"/rabatt-stamm": {ID: 11, Key: "rabatt-stamm", Path: "/rabatt-stamm", ClassKey: "shop_discount",
+			Data: map[string]any{"kind": "quantity", "percent": 10, "min_quantity": 1, "target": "group", "group": "stammkunden", "active": true}},
+		"/zahl-voraus": {ID: 12, Key: "zahl-voraus", Path: "/zahl-voraus", ClassKey: "shop_payment",
+			Data: map[string]any{"provider": "prepay", "target": "all", "active": true}},
+		"/zahl-rechnung": {ID: 13, Key: "zahl-rechnung", Path: "/zahl-rechnung", ClassKey: "shop_payment",
+			Data: map[string]any{"provider": "invoice", "target": "customer", "customer_email": "stamm@kunde.ch", "active": true}},
+		"/zahl-rate": {ID: 14, Key: "zahl-rate", Path: "/zahl-rate", ClassKey: "shop_payment",
+			Data: map[string]any{"provider": "installment", "target": "group", "group": "stammkunden", "active": true}},
+		"/kunde-stamm": {ID: 15, Key: "kunde-stamm", Path: "/kunde-stamm", ClassKey: "shop_customer",
+			Data: map[string]any{"name": "Stamm Kunde", "email": "stamm@kunde.ch", "address": "Weg 1", "group": "stammkunden"}},
+	}}
+	order := func(email, payment string) (site.NewObject, map[string]string) {
+		request := site.FormRequest{
+			Objects: objects, RequestPath: "/shop/bestellung",
+			Values: url.Values{
+				"product": {"bohne-250g"}, "quantity": {"1"}, "name": {"Maria"},
+				"email": {email}, "address": {"Musterstrasse 1, 8000 Zürich"},
+				"payment": {payment},
+			},
+		}
+		result, err := checkoutForm(context.Background(), request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := len(objects.Created) - 1; i >= 0; i-- {
+			if objects.Created[i].ClassKey == classOrder {
+				return objects.Created[i], result.Errors
+			}
+		}
+		return site.NewObject{}, result.Errors
+	}
+	// Known group customer: group discount applies (2450 -10% = 2205),
+	// invoice is available and installment too.
+	created, errs := order("stamm@kunde.ch", "invoice")
+	if len(errs) > 0 {
+		t.Fatalf("stammkunde invoice errors: %v", errs)
+	}
+	if got := created.Data["price"]; got != "2205" {
+		t.Fatalf("group discount price = %v, want 2205", got)
+	}
+	if got := created.Data["payment"]; got != "invoice" {
+		t.Fatalf("payment = %v, want invoice", got)
+	}
+	if got := created.Data["payment_note"]; got == nil || !strings.Contains(got.(string), "Rechnung") {
+		t.Fatalf("payment_note = %v", got)
+	}
+	// Same customer may pick the group installment method.
+	created, errs = order("stamm@kunde.ch", "installment")
+	if len(errs) > 0 {
+		t.Fatalf("stammkunde installment errors: %v", errs)
+	}
+	if got := created.Data["payment"]; got != "installment" {
+		t.Fatalf("payment = %v, want installment", got)
+	}
+	// Unknown shopper: no group discount, invoice restricted away;
+	// submitting it is a field error and creates no order.
+	before := len(objects.Created)
+	_, errs = order("fremd@example.test", "invoice")
+	if errs["payment"] == "" {
+		t.Fatalf("missing payment error for restricted invoice: %v", errs)
+	}
+	if len(objects.Created) != before {
+		t.Fatal("order created despite payment error")
+	}
+	// Unknown shopper with prepay (for all): full price, no discount.
+	created, errs = order("fremd@example.test", "prepay")
+	if len(errs) > 0 {
+		t.Fatalf("fremd prepay errors: %v", errs)
+	}
+	if got := created.Data["price"]; got != "2450" {
+		t.Fatalf("unrestricted price = %v, want 2450", got)
+	}
+	if got := created.Data["payment"]; got != "prepay" {
+		t.Fatalf("payment = %v, want prepay", got)
+	}
+	if got := created.Data["payment_note"]; got == nil || !strings.Contains(got.(string), "Vorauskasse") {
+		t.Fatalf("payment_note = %v", got)
+	}
+}
+
 func TestCartTokenAndRepricing(t *testing.T) {
 	t.Setenv("TONKAGO_SHOP_CART_SECRET", "test-cart-secret-for-unit-tests-only-0123456789")
 	bohne := testProduct()

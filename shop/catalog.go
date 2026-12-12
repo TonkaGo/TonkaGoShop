@@ -188,7 +188,9 @@ func objectHasCategory(object site.Object, key string) bool {
 }
 
 // loadDiscounts reads the active shop_discount objects (active flag,
-// normalized percent range).
+// normalized percent range). The optional target field restricts a
+// discount to one customer e-mail or customer group; a missing/invalid
+// target means "all" so existing discounts keep working unchanged.
 func loadDiscounts(objects site.ObjectReader) []Discount {
 	page, err := objects.List(context.Background(), site.ObjectFilter{
 		ClassKey: "shop_discount", PerPage: 100,
@@ -208,6 +210,9 @@ func loadDiscounts(objects site.ObjectReader) []Discount {
 		discount.Percent = int64Field(data, "percent", 0)
 		discount.MinQty = int64Field(data, "min_quantity", 1)
 		discount.MaxRedemptions = int64Field(data, "max_redemptions", 0)
+		discount.Target = DiscountTarget(stringField(data, "target", string(DiscountTargetAll)))
+		discount.CustomerEmail = stringField(data, "customer_email", "")
+		discount.Group = stringField(data, "group", "")
 		discount.ID = object.Key
 		discount.Active = boolField(data, "active", true)
 		if discount.Percent > 0 && discount.Percent <= 100 {
@@ -215,6 +220,33 @@ func loadDiscounts(objects site.ObjectReader) []Discount {
 		}
 	}
 	return discounts
+}
+
+// customerForEmail resolves the stored shop_customer record for a
+// checkout e-mail (published records only: the public reader cannot
+// see unpublished ones, and checkout pricing must not leak them).
+// Returns the group field ("" when unknown); an empty e-mail or an
+// error yields "" so targeted discounts simply do not apply.
+func customerForEmail(objects site.ObjectReader, email string) string {
+	email = strings.TrimSpace(email)
+	if email == "" {
+		return ""
+	}
+	page, err := objects.List(context.Background(), site.ObjectFilter{
+		ClassKey: classCustomer, PerPage: 200,
+		Fields: []site.ObjectCondition{{Field: "email", Value: email}},
+	})
+	if err != nil || len(page.Items) == 0 {
+		return ""
+	}
+	// The condition match is exact on the stored value; a stored
+	// mixed-case address must still resolve for a lower-case input.
+	for _, object := range page.Items {
+		if strings.EqualFold(stringField(object.Data, "email", ""), email) {
+			return stringField(object.Data, "group", "")
+		}
+	}
+	return stringField(page.Items[0].Data, "group", "")
 }
 
 func stringField(data map[string]any, key, fallback string) string {

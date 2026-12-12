@@ -50,10 +50,10 @@ func (m ShippingMethod) PriceFor(weightKg float64) int64 {
 	return m.Grid[len(m.Grid)-1].Price
 }
 
-// PaymentProvider abstracts how an order is paid. The first
-// implementation is invoice (Rechnung): payable after confirmation,
-// no external call. External providers implement the same
-// interface later without touching checkout or orders.
+// PaymentProvider abstracts how an order is paid. Built-in
+// implementations live in payments.go (invoice, prepay, installment);
+// which of them a shop offers — and to whom — is shop data
+// (shop_payment objects), not code.
 type PaymentProvider interface {
 	Key() string
 	Label() string
@@ -61,17 +61,6 @@ type PaymentProvider interface {
 	// now and records the due amount on the order.
 	Charge(amount Price) (note string, err error)
 }
-
-type invoiceProvider struct{}
-
-func (invoiceProvider) Key() string   { return "invoice" }
-func (invoiceProvider) Label() string { return "Rechnung" }
-func (invoiceProvider) Charge(amount Price) (string, error) {
-	return fmt.Sprintf("Rechnung über %s", amount.String()), nil
-}
-
-// InvoiceProvider is the default provider (Rechnung).
-var InvoiceProvider PaymentProvider = invoiceProvider{}
 
 // loadShippingMethods reads active shop_shipping objects. The
 // weight grid lives in a JSON textarea field "weight_grid".

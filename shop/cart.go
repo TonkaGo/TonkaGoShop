@@ -193,8 +193,22 @@ func parseCartLines(values interface{ Get(string) string }) []CartLine {
 
 // repriceCart resolves every line against the published catalog.
 // Prices and discounts are always recomputed server-side; unknown
-// or unpriced products drop out (reported in missing).
+// or unpriced products drop out (reported in missing). This is the
+// anonymous variant (cart preview): targeted discounts (one customer
+// / one group) do not apply without a checkout identity; use
+// repriceCartFor at checkout.
 func repriceCart(objects site.ObjectReader, lines []CartLine, code string) (CartView, []string) {
+	return repriceCartFor(objects, lines, code, "")
+}
+
+// repriceCartFor is repriceCart with the shopper identity (checkout
+// e-mail; the customer group is resolved from the stored
+// shop_customer record by e-mail).
+func repriceCartFor(objects site.ObjectReader, lines []CartLine, code, email string) (CartView, []string) {
+	return repriceCartIdentity(objects, lines, code, email, customerForEmail(objects, email))
+}
+
+func repriceCartIdentity(objects site.ObjectReader, lines []CartLine, code, email, group string) (CartView, []string) {
 	view := CartView{Currency: currentCurrencyEnv(), Empty: true}
 	if len(lines) == 0 {
 		return view, nil
@@ -218,7 +232,7 @@ func repriceCart(objects site.ObjectReader, lines []CartLine, code string) (Cart
 			missing = append(missing, line.Product)
 			continue
 		}
-		resolved, applied := resolvePrice(base, int64(line.Quantity), code, discounts)
+		resolved, applied := resolvePriceFor(base, int64(line.Quantity), code, email, group, discounts)
 		position := CartPosition{
 			Product:     line.Product,
 			Title:       displayTitle(*product),

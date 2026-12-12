@@ -34,6 +34,8 @@ button{padding:8px 14px;border:1px solid #bbb;background:#f8f8f8;border-radius:8
 button:hover{background:#eee}
 button.primary{background:#222;color:#fff;border-color:#222}
 button:disabled{opacity:.5;cursor:default}
+.open-object{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid #bbb;border-radius:8px;background:#f8f8f8;color:#333;text-decoration:none;font-size:14px;line-height:1;vertical-align:middle}
+.open-object:hover{background:#eee}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:8px;border-bottom:1px solid #e5e5e5;vertical-align:top}
 th{font-size:12px;text-transform:uppercase;color:#777}
@@ -46,10 +48,21 @@ th{font-size:12px;text-transform:uppercase;color:#777}
 .badge.st-shipped{background:#efe4fb;color:#4a1d7a}
 .badge.st-cancelled{background:#f1f1f1;color:#666}
 .stock-low{color:#b3261e;font-weight:600}
-dialog{border:1px solid #ccc;border-radius:12px;padding:24px;min-width:min(480px,90vw)}
-dialog label{display:block;margin:12px 0}
-dialog label input,dialog label select{width:100%;padding:8px;margin-top:4px;border:1px solid #ccc;border-radius:8px}
-.dialog-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+/* --- Studio-style modal (mirrors studio _modals.scss: header with
+   close button, scrollable body, footer action bar) --- */
+.studio-modal-backdrop{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(0,0,0,.45)}
+.studio-modal{display:flex;flex-direction:column;width:min(40rem,100%);max-height:min(90vh,60rem);min-height:0;overflow:hidden;color:#222;background:#fff;border-radius:8px;box-shadow:0 16px 48px rgba(0,0,0,.25);font-family:system-ui,sans-serif}
+.studio-modal-header,.studio-modal-footer{display:flex;align-items:center;gap:8px;padding:12px 16px}
+.studio-modal-header{border-bottom:1px solid #e5e5e5}
+.studio-modal-header h2,.studio-modal-header h3{flex:1;min-width:0;margin:0;font-size:1.1rem}
+.studio-modal-close{display:inline-flex;align-items:center;justify-content:center;padding:4px 8px}
+.studio-modal-body{min-height:0;overflow:auto;padding:16px}
+.studio-modal-body label{display:block;margin:0 0 12px}
+.studio-modal-body label>span{display:block;font-size:.8rem;color:#666;margin-bottom:4px}
+.studio-modal-body label input,.studio-modal-body label select,.studio-modal-body label textarea{width:100%;padding:8px;margin-top:4px;border:1px solid #ccc;border-radius:8px;font:inherit}
+.studio-modal-footer{flex-wrap:wrap;justify-content:flex-end;border-top:1px solid #e5e5e5}
+.studio-modal-footer .primary{background:#222;color:#fff;border-color:#222}
+.studio-modal-hidden{display:none!important}
 dl{margin:0}
 dl dt{font-weight:600}
 dl dd{margin:0 0 8px}

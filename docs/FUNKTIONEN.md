@@ -10,8 +10,8 @@ Verwandte Doku: `docs/contracts.md` (Schnittstellen), `docs/roadmap.md`
 - **Datenhaltung:** ausschließlich über Core-Objektklassen (JSONB
   `objects.data`) — kein eigenes Schema, keine direkten DB-Zugriffe.
   Klassen: `shop_product`, `shop_category`, `shop_customer`,
-  `shop_discount`, `shop_order`, `shopredemption`, `shop_reservation`,
-  `shop_reservation_contact`, `shop_shipping`.
+  `shop_discount`, `shop_order`, `shop_payment`, `shopredemption`,
+  `shop_reservation`, `shop_reservation_contact`, `shop_shipping`.
 - **Öffentliche Seiten:** Page-/Form-Controller über die `site`-
   Pipeline des Core (CSRF, Rate-Limit, Flash, E-Mail-Dokumente).
 - **Admin:** Server-gerenderte Seiten (`admin/templates/`) + ein
@@ -36,9 +36,9 @@ DOM-Element/Pfad).
 | Bestellungen | `orders.html` | Grid, Statuswechsel, Tracking + Bestellmail | fertig |
 | Reservierungen | `reservations.html` | Mietfenster, Kontaktdaten (PII-Split) | fertig |
 | **Versand** | `shipping.html` | CRUD `shop_shipping` (Titel lokalisiert, Preis, Staffel-JSON, Abholung, aktiv) | **neu** |
-| **Rabatte** | `discounts.html` | CRUD `shop_discount` (Art, Prozent, Menge, Zeitraum, Code, aktiv) | **neu** |
-| **Kunden** | `customers.html` | Bearbeiten von `shop_customer` (Name, E-Mail, Adressen) | **neu** |
-| **Zahlungen** | `payments.html` | Statusseite der Zahlungsanbieter (lesend) | **neu** |
+| **Rabatte** | `discounts.html` | CRUD `shop_discount` (Art, Prozent, Menge, Zeitraum, Code, Ziel, aktiv) | **neu** |
+| **Kunden** | `customers.html` | Bearbeiten von `shop_customer` (Name, E-Mail, Adressen, Kundengruppe) | **neu** |
+| **Zahlungen** | `payments.html` | CRUD `shop_payment` (Anbieter, Label, Ziel, aktiv) | **neu** |
 | **Einlösungen** | `redemptions.html` | Ledger `shopredemption` (lesend) | **neu** |
 
 Hinweise für die neuen Seiten:
@@ -52,9 +52,49 @@ Hinweise für die neuen Seiten:
 - Anlegen nutzt `createRootObject()` (Core legt Eltern-lose Objekte
   an die Baumwurzel; kein Ordner nötig).
 - Der gemeinsame Einstellungs-Dialog (`settings-dialog` in
-  `shipping.html`/`discounts.html`/`customers.html`) speichert den
-  Reload-Callback in `dlgEditing.load`; `bindSettingsDialog()` ruft
-  ihn nach dem Speichern auf.
+  `shipping.html`/`discounts.html`/`customers.html`/`payments.html`)
+  speichert den Reload-Callback in `dlgEditing.load`;
+  `bindSettingsDialog()` ruft ihn nach dem Speichern auf.
+- **Studio-Modal:** Alle Dialoge (Einstellungen + Bestellung/
+  Reservierung) sind als Studio-Modal nachgebaut (Backdrop, Header
+  mit Schließen-Button, scrollbar Body, Footer-Leiste; ESC/Backdrop-
+  Klick schließt). Markup+CSS in den Templates/`shop.css`
+  (`.studio-modal*`), Logik in `openSettingsDialog()`/
+  `closeSettingsDialog()` bzw. `closeDialog()` in `admin.js`.
+- **Objekt öffnen:** Jede Zeile aller Listen hat ein `↗`-Icon
+  (`openObjectBtn()`), das das Objekt direkt im Studio-Editor
+  (`/admin/objects/<id>`, neuer Tab) öffnet — Link statt Button,
+  weil die Shop-Seiten im Studio-Iframe laufen.
+
+### Zielgerichtete Rabatte & Zahlungsarten
+
+Rabatte (`shop_discount`) und Zahlungsarten (`shop_payment`) teilen
+sich dasselbe Ziel-Modell (`target`/`customer_email`/`group`):
+
+- `target=all` (Default): für jeden Käufer.
+- `target=customer`: nur für den Kunden mit dieser E-Mail
+  (z. B. Rechnung nur für einen bekannten Stammkunden).
+- `target=group`: nur für Kunden, deren `shop_customer.group` passt.
+
+Identifikation im Checkout: Der Shop hat kein Login — die im
+Checkout-Formular eingegebene **E-Mail** ist die Identität, die
+Gruppe kommt aus dem gespeicherten `shop_customer`-Objekt zu dieser
+E-Mail (`customerForEmail`). Im Warenkorb (anonym) greifen nur
+`all`-Regeln; die vollständige Prüfung läuft beim Bestellen.
+Unbekannte Ziele (`vip`) oder ein `target` ohne passendes
+`customer_email`/`group` greifen nie.
+
+Zahlungsarten: Eingebaute Anbieter `invoice` (Rechnung), `prepay`
+(Vorauskasse, Notiz mit Überweisungshinweis) und `installment`
+(Ratenzahlung, Notiz mit Monatsrate aus `installmentMonths`, Default
+3). `loadPaymentMethods()` liest aktive `shop_payment`-Objekte;
+**ohne Objekte gilt der Fallback Rechnung für alle** (Altverhalten).
+Der Checkout zeigt ein Auswahlmenü (`payment`); eine nicht
+verfügbare Wahl ist ein Feldfehler (`payment`). Die Katalog-/
+Warenkorb-Vorschau zeigt nur `all`-Methoden. Backend-Tests:
+`TestCheckoutTargetedDiscountAndPayment`,
+`TestLoadPaymentMethodsFallbackAndTargets`,
+`TestDiscountTargetCustomerAndGroup`.
 - `admin.js` ist ohne Bundler; Syntaxprüfung z. B. mit
   `bun build admin.js --target=browser --outfile=/tmp/x.js`.
 
@@ -64,10 +104,11 @@ Hinweise für die neuen Seiten:
 |---|---|---|
 | Seiten/Controller | `shop.go` | Katalog, Produkt, Checkout, Warenkorb, Bestätigung; `Registrations()` |
 | Warenkorb | `cart.go` | Signierter Cart-Token (`TONKAGO_SHOP_CART_SECRET`), Repricing, Bestätigungs-Token (30 Tage TTL) |
-| Preise/Rabatte | `pricing.go` | `Price` (Minor Units), Rabattarten `quantity`/`period`/`code`, Einlösungs-Ledger mit Cap |
+| Preise/Rabatte | `pricing.go` | `Price` (Minor Units), Rabattarten `quantity`/`period`/`code`, Ziel (alle/Kunde/Gruppe), Einlösungs-Ledger mit Cap |
 | Miete | `rental.go` | Mietpreise, Verfügbarkeit/Kollision, Reservierungsformular + Mail |
-| Versand/Zahlung | `shipping.go` | `ShippingMethod` + Gewichte-Staffel, `PaymentProvider` (zurzeit nur `invoice`), Kunden-Upsert |
-| Katalog | `catalog.go` | Produkt-/Kategorie-Views, Rabatt-Laden |
+| Versand | `shipping.go` | `ShippingMethod` + Gewichte-Staffel, Kunden-Upsert |
+| Zahlungen | `payments.go` | Anbieter-Registry (`invoice`/`prepay`/`installment`), `loadPaymentMethods` (Ziel alle/Kunde/Gruppe, Fallback Rechnung) |
+| Katalog | `catalog.go` | Produkt-/Kategorie-Views, Rabatt-Laden, `customerForEmail` |
 
 ## Konfiguration (Env)
 
@@ -79,11 +120,12 @@ Hinweise für die neuen Seiten:
 
 ## Offene Wünsche / Nächste Schritte
 
-1. **Zahlungsanbieter erweiterbar machen:** `PaymentProvider` ist
-   bereits ein Interface, aber nur `invoiceProvider` existiert und
-   `parseCheckout` hartkodiert ihn. Gewünscht: Provider-Registry
-   (Env- oder Manifest-basiert), Auswahl im Checkout, echte
-   Anbindung (z. B. Paylink/Stripe/Mollie) als separates Bundle.
+1. **Echte Zahlungs-Gateways:** Anbieter-Registry ist da
+   (`invoice`/`prepay`/`installment`); ein Gateway (Paylink/Stripe/
+   Mollie) registriert sich als weiterer `PaymentProvider` in
+   `payments.go` — `Charge` ist dann der echte Call, Checkout und
+   Bestelldaten bleiben unverändert. Ratenzahlung aktuell nur als
+   Notiz/Betragssplitt ohne Vertrag/Plan-Objekt.
 2. **Bestellaktionen:** Statusübergänge als Buttons mit Workflow-
    Historie; Storno/Rückerstattung mit Auslöser-Notiz; Gutschein-
    Codes erzeugen.
@@ -102,8 +144,15 @@ Hinweise für die neuen Seiten:
 
 ## Verifikation (Stand dieser Sitzung)
 
-- `go test ./...` im Bundle: grün.
+- `go test ./...` im Bundle und im Skeleton: grün (inkl.
+  `TestCheckoutTargetedDiscountAndPayment`,
+  `TestLoadPaymentMethodsFallbackAndTargets`,
+  `TestDiscountTargetCustomerAndGroup`).
 - `bun build` Syntaxprüfung von `admin.js`: grün.
-- Live-Prüfung gegen die Instanz auf 8080: alle fünf neuen Seiten
-  liefern 200; Objekt-API-Roundtrip (Anlegen → lokalisiertes Feld →
-  Validierungsfehler bei Plain-String → Löschen 204) bestätigt.
+- Live-Prüfung gegen die Instanz auf 8080: alle Seiten liefern 200
+  und das Studio-Modal-Markup (kein `<dialog>` mehr); Objekt-API-
+  Roundtrip mit zielgerichteten Rabatten/Zahlungsarten und
+  Kunden-Gruppe (Anlegen → Validierung (`target: option`) → Löschen
+  204) bestätigt; Klassen `shop_discount`/`shop_customer` um die
+  Ziel-/Gruppen-Felder erweitert, neue Klasse `shop_payment`
+  angelegt.

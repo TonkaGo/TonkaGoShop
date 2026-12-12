@@ -16,13 +16,20 @@
 {{end}}
 
 {{define "settings-dialog"}}
-<dialog id="settings-dialog">
-  <h3 id="dlg-title">Bearbeiten</h3>
-  <p id="dlg-meta" class="muted"></p>
-  <div id="dlg-body"></div>
-  <div class="dialog-actions">
-    <button id="dlg-cancel" type="button">Abbrechen</button>
-    <button id="dlg-save" type="button" class="primary">Speichern</button>
+<div id="settings-dialog" class="studio-modal-backdrop studio-modal-hidden" hidden>
+  <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <header class="studio-modal-header">
+      <h2 id="dlg-title">Bearbeiten</h2>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen">&#215;</button>
+    </header>
+    <div class="studio-modal-body">
+      <p id="dlg-meta" class="muted"></p>
+      <div id="dlg-body"></div>
+    </div>
+    <footer class="studio-modal-footer">
+      <button id="dlg-cancel" type="button">Abbrechen</button>
+      <button id="dlg-save" type="button" class="primary">Speichern</button>
+    </footer>
   </div>
-</dialog>
+</div>
 {{end}}

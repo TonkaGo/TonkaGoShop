@@ -135,6 +135,60 @@ func TestDiscountCode(t *testing.T) {
 	}
 }
 
+func TestDiscountTargetCustomerAndGroup(t *testing.T) {
+	// Unrestricted (all) discounts apply to everyone, including
+	// anonymous shoppers.
+	all := Discount{Type: DiscountQuantity, Percent: 10, MinQty: 1, Active: true}
+	if _, applied := all.ApplyFor(1000, 1, "", "", ""); !applied {
+		t.Fatal("all-target should apply anonymously")
+	}
+	// Customer-targeted: only the named e-mail (case-insensitive).
+	forCustomer := Discount{Type: DiscountQuantity, Percent: 10, MinQty: 1, Active: true,
+		Target: DiscountTargetCustomer, CustomerEmail: "stamm@kunde.ch"}
+	if _, applied := forCustomer.ApplyFor(1000, 1, "", "", ""); applied {
+		t.Fatal("customer discount applied anonymously")
+	}
+	if _, applied := forCustomer.ApplyFor(1000, 1, "", "fremd@kunde.ch", ""); applied {
+		t.Fatal("customer discount applied to another customer")
+	}
+	amount, applied := forCustomer.ApplyFor(1000, 1, "", "Stamm@Kunde.CH", "")
+	if !applied || amount != 900 {
+		t.Fatalf("owning customer: %d, %v", amount, applied)
+	}
+	// Group-targeted: only shoppers whose stored customer group matches.
+	forGroup := Discount{Type: DiscountQuantity, Percent: 10, MinQty: 1, Active: true,
+		Target: DiscountTargetGroup, Group: "stammkunden"}
+	if _, applied := forGroup.ApplyFor(1000, 1, "", "a@b.ch", ""); applied {
+		t.Fatal("group discount applied without group")
+	}
+	if _, applied := forGroup.ApplyFor(1000, 1, "", "a@b.ch", "neukunden"); applied {
+		t.Fatal("group discount applied to wrong group")
+	}
+	amount, applied = forGroup.ApplyFor(1000, 1, "", "a@b.ch", "Stammkunden")
+	if !applied || amount != 900 {
+		t.Fatalf("group member: %d, %v", amount, applied)
+	}
+	// An unknown target never applies (defensive).
+	unknown := Discount{Type: DiscountQuantity, Percent: 10, MinQty: 1, Active: true,
+		Target: DiscountTarget("vip")}
+	if _, applied := unknown.ApplyFor(1000, 1, "", "a@b.ch", "vip"); applied {
+		t.Fatal("unknown target applied")
+	}
+	// resolvePriceFor separates targeted from general discounts.
+	base := Price{Amount: 1000, Currency: "CHF"}
+	price, appliedSteps := resolvePriceFor(base, 1, "", "a@b.ch", "stammkunden",
+		[]Discount{all, forCustomer, forGroup})
+	// all (10%) + group (10% of 900) = 810; customer discount skipped.
+	if price.Amount != 810 || len(appliedSteps) != 2 {
+		t.Fatalf("resolvePriceFor: %+v %v", price, appliedSteps)
+	}
+	// Anonymous resolvePrice never applies targeted discounts.
+	price, appliedSteps = resolvePrice(base, 1, "", []Discount{all, forGroup})
+	if price.Amount != 900 || len(appliedSteps) != 1 {
+		t.Fatalf("resolvePrice anonymous: %+v %v", price, appliedSteps)
+	}
+}
+
 func TestResolvePriceOrderAndBreakdown(t *testing.T) {
 	base := Price{Amount: 5000, Currency: "CHF"}
 	discounts := []Discount{

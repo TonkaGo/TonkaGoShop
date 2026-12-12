@@ -218,10 +218,22 @@ func checkoutPage(ctx context.Context, request site.PageRequest) (map[string]any
 	for i := range methods {
 		methods[i].BasePrice = methods[i].PriceFor(weight)
 	}
+	// Payment methods available to this shopper. The checkout page
+	// is anonymous (no e-mail yet), so only unrestricted ("all")
+	// methods are listed here; customer/group-restricted methods
+	// (e.g. invoice for known customers) become selectable at
+	// checkout, where the submitted e-mail resolves the customer.
+	paymentMethods := []PaymentMethod{}
+	for _, method := range loadPaymentMethods(request.Objects) {
+		if method.availableFor("", "") {
+			paymentMethods = append(paymentMethods, method)
+		}
+	}
 	data := map[string]any{
 		"Cart":            cart,
 		"Currency":        cart.Currency,
 		"ShippingMethods": methods,
+		"PaymentMethods":  paymentMethods,
 		"PaymentLabel":    InvoiceProvider.Label(),
 		"PaymentKey":      InvoiceProvider.Key(),
 	}
@@ -475,7 +487,10 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		BillingAddress: strings.TrimSpace(values.Get("billing_address")),
 		Code:           strings.TrimSpace(values.Get("code")),
 		ShippingMethod: strings.TrimSpace(values.Get("shipping")),
-		Payment:        InvoiceProvider.Key(),
+		// Payment is resolved below against the methods available to
+		// this shopper; the submitted key ("" = first available)
+		// comes from the checkout form's payment select.
+		Payment: strings.TrimSpace(values.Get("payment")),
 	}
 	quantity, err := strconv.Atoi(strings.TrimSpace(values.Get("quantity")))
 	if err != nil || quantity < 1 || quantity > 99 {
@@ -526,13 +541,16 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		lines = []CartLine{{Product: input.Slug, Quantity: input.Quantity}}
 	}
 	input.Lines = lines
-	cart, _ := repriceCart(objects, lines, input.Code)
+	// Targeted discounts (one customer / one group) resolve against
+	// the submitted checkout e-mail; the group comes from the stored
+	// shop_customer record for that e-mail.
+	cart, _ := repriceCartFor(objects, lines, input.Code, input.Email)
 	if cart.Empty {
 		// A stale/poisoned cart token with only unknown lines: fall
 		// back to the submitted single product; anything still unpriced
 		// is refused instead of freezing raw stored display strings.
 		lines = []CartLine{{Product: input.Slug, Quantity: input.Quantity}}
-		cart, _ = repriceCart(objects, lines, input.Code)
+		cart, _ = repriceCartFor(objects, lines, input.Code, input.Email)
 	}
 	input.Cart = cart
 	input.Lines = lines
@@ -589,7 +607,19 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	}
 	input.TotalAmount = input.GoodsAmount + input.ShippingAmount
 	input.Price = strconv.FormatInt(input.TotalAmount, 10)
-	if note, err := InvoiceProvider.Charge(Price{Amount: input.TotalAmount, Currency: input.Currency}); err == nil {
+	// Payment: resolve against the methods this shopper may use
+	// (identity = submitted e-mail + stored customer group). A
+	// submitted key that is not available (unknown provider or
+	// restricted to another customer/group) is a field error; no
+	// submission picks the first available method.
+	available := paymentMethodsFor(objects, input.Email)
+	paymentMethod, ok := findPaymentMethod(available, input.Payment)
+	if !ok {
+		errors["payment"] = "Bitte eine verfügbare Zahlungsart wählen."
+		return input, errors, nil
+	}
+	input.Payment = paymentMethod.Key
+	if note, err := paymentMethod.Charge(Price{Amount: input.TotalAmount, Currency: input.Currency}); err == nil {
 		input.PaymentNote = note
 	}
 	return input, errors, nil

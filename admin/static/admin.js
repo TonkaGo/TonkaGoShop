@@ -125,6 +125,35 @@
     });
   }
 
+  // openObjectBtn renders the "open in studio" icon button for a row:
+  // it jumps straight to the object editor (/admin/objects/<id>) in a
+  // new tab, so the full core editor (all fields, versions, extras)
+  // is one click away from every shop admin list. target=_blank is
+  // required because the shop admin itself runs inside the studio
+  // module iframe — a same-frame navigation would replace the shop.
+  function openObjectBtn(id, label) {
+    return '<a class="open-object" href="/admin/objects/' + encodeURIComponent(id) +
+      '" target="_blank" rel="noopener" title="' + esc(label || "Objekt im Studio öffnen") +
+      '" aria-label="' + esc(label || "Objekt im Studio öffnen") + '">↗</a>';
+  }
+
+  // Target restriction shared by discounts and payment methods: whom
+  // does this rule apply to? "all" everyone, "customer" one customer
+  // e-mail, "group" one shop_customer group.
+  var TARGET_KINDS = [["all", "Alle Kunden"], ["customer", "Nur ein Kunde"], ["group", "Nur eine Kundengruppe"]];
+  function targetLabel(target, email, group) {
+    if (target === "customer") return email ? ("Kunde: " + email) : "Nur ein Kunde";
+    if (target === "group") return group ? ("Gruppe: " + group) : "Nur eine Kundengruppe";
+    return "Alle Kunden";
+  }
+  function targetFields(d) {
+    return [
+      { name: "target", label: "Gilt für", type: "select", options: TARGET_KINDS, value: d.target || "all", hint: "Kunde/Gruppe wird im Checkout über die eingegebene E-Mail aufgelöst." },
+      { name: "customer_email", label: "Kunden-E-Mail (nur bei »Nur ein Kunde«)", value: d.customer_email || "" },
+      { name: "group", label: "Kundengruppe (nur bei »Nur eine Kundengruppe«)", value: d.group || "", hint: "Wird am Kundenobjekt (shop_customer) im Feld Gruppe gepflegt." }
+    ];
+  }
+
   function initProducts() {
     var list = el("#list"), q = el("#q"), pub = el("#published");
     var rows = [];
@@ -157,7 +186,7 @@
           "<td>" + stockCell(d) + "</td>" +
           "<td>" + esc(listText(d.categories)) + "</td>" +
           "<td>" + (r.published ? badge("ver\u00f6ffentlicht", "pub") : badge("Entwurf", "draft")) + "</td>" +
-          '<td><button type="button" data-pub="' + r.id + '">' +
+          '<td>' + openObjectBtn(r.id, "Produkt im Studio öffnen") + ' <button type="button" data-pub="' + r.id + '">' +
             (r.published ? "Zur&uuml;ckziehen" : "Ver&ouml;ffentlichen") + "</button></td>" +
           "</tr>";
       });
@@ -252,7 +281,7 @@
           "<td>" + esc(money(d.price_total != null ? d.price_total : (d.price != null ? d.price : d.unit_price), d.currency)) + "</td>" +
           "<td>" + statusBadge(d.status) + "</td>" +
           "<td>" + esc(fmtDate(r.created_at || r.updated_at)) + "</td>" +
-          '<td><button type="button" data-edit="' + r.id + '">Bearbeiten</button></td>' +
+          '<td>' + openObjectBtn(r.id, "Bestellung im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button></td>' +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -304,14 +333,24 @@
       el("#dlg-note").value = "";
       el("#dlg-tracking-code").value = d.tracking_code || "";
       el("#dlg-tracking-url").value = d.tracking_url || "";
-      if (typeof dlg.showModal === "function") dlg.showModal();
-      else dlg.setAttribute("open", "");
+      dlg.removeAttribute("hidden");
+      dlg.classList.remove("studio-modal-hidden");
+      var firstField = el("#dlg-status");
+      if (firstField) firstField.focus();
     }
     function closeDialog() {
-      if (typeof dlg.close === "function") dlg.close();
-      else dlg.removeAttribute("open");
+      dlg.setAttribute("hidden", "");
+      dlg.classList.add("studio-modal-hidden");
     }
     el("#dlg-cancel").addEventListener("click", closeDialog);
+    var dlgClose = el("#dlg-close");
+    if (dlgClose) dlgClose.addEventListener("click", closeDialog);
+    dlg.addEventListener("click", function (event) {
+      if (event.target === event.currentTarget) closeDialog();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !dlg.hasAttribute("hidden")) closeDialog();
+    });
     el("#dlg-send-tracking").addEventListener("click", function () {
       if (!editing) return;
       var code = (el("#dlg-tracking-code").value || "").trim();
@@ -409,7 +448,7 @@
           "<td>" + esc(d.days != null ? d.days : "") + "</td>" +
           "<td>" + esc(money(d.price, d.currency)) + "</td>" +
           "<td>" + statusBadge(d.status) + "</td>" +
-          '<td><button type="button" data-edit="' + r.id + '">Bearbeiten</button></td>' +
+          '<td>' + openObjectBtn(r.id, "Reservierung im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button></td>' +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -440,10 +479,24 @@
       }).join("") + "</dl>";
       el("#dlg-status").value = normStatus(d);
       el("#dlg-note").value = "";
-      if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+      dlg.removeAttribute("hidden");
+      dlg.classList.remove("studio-modal-hidden");
+      var firstField = el("#dlg-status");
+      if (firstField) firstField.focus();
     }
-    function closeDialog() { if (typeof dlg.close === "function") dlg.close(); else dlg.removeAttribute("open"); }
+    function closeDialog() {
+      dlg.setAttribute("hidden", "");
+      dlg.classList.add("studio-modal-hidden");
+    }
     el("#dlg-cancel").addEventListener("click", closeDialog);
+    var dlgClose = el("#dlg-close");
+    if (dlgClose) dlgClose.addEventListener("click", closeDialog);
+    dlg.addEventListener("click", function (event) {
+      if (event.target === event.currentTarget) closeDialog();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !dlg.hasAttribute("hidden")) closeDialog();
+    });
     el("#dlg-save").addEventListener("click", function () {
       if (!editing) return;
       var newStatus = el("#dlg-status").value;
@@ -545,13 +598,15 @@
       }
       body.appendChild(label);
     });
-    if (typeof dlg.showModal === "function") dlg.showModal();
-    else dlg.setAttribute("open", "");
+    dlg.removeAttribute("hidden");
+    dlg.classList.remove("studio-modal-hidden");
+    var first = body.querySelector("input, select, textarea") || el("#dlg-save");
+    if (first) first.focus();
   }
   function closeSettingsDialog() {
     var dlg = settingsDialog();
-    if (typeof dlg.close === "function") dlg.close();
-    else dlg.removeAttribute("open");
+    dlg.setAttribute("hidden", "");
+    dlg.classList.add("studio-modal-hidden");
   }
   function dialogFieldValues() {
     var values = {};
@@ -567,6 +622,14 @@
   }
   function bindSettingsDialog() {
     el("#dlg-cancel").addEventListener("click", closeSettingsDialog);
+    var closeBtn = el("#dlg-close");
+    if (closeBtn) closeBtn.addEventListener("click", closeSettingsDialog);
+    settingsDialog().addEventListener("click", function (event) {
+      if (event.target === event.currentTarget) closeSettingsDialog();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !settingsDialog().hasAttribute("hidden")) closeSettingsDialog();
+    });
     el("#dlg-save").addEventListener("click", function () {
       if (!dlgEditing || !dlgEditing.save) return;
       var btn = el("#dlg-save");
@@ -640,7 +703,7 @@
           "<td>" + esc(grid) + "</td>" +
           "<td>" + (d.pickup ? "ja" : "nein") + "</td>" +
           "<td>" + (d.active ? badge("aktiv", "pub") : badge("inaktiv", "draft")) + "</td>" +
-          '<td><button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
+          '<td>' + openObjectBtn(r.id, "Versandart im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
             '<button type="button" data-del="' + r.id + '">L\u00f6schen</button></td>' +
           "</tr>";
       });
@@ -745,7 +808,7 @@
         return;
       }
       var html = "<table><thead><tr><th>Rabatt</th><th>Art</th><th>Prozent</th>" +
-        "<th>Mindestmenge</th><th>Zeitraum</th><th>Code</th><th>Aktiv</th><th></th></tr></thead><tbody>";
+        "<th>Mindestmenge</th><th>Zeitraum</th><th>Code</th><th>Gilt für</th><th>Aktiv</th><th></th></tr></thead><tbody>";
       shown.forEach(function (r) {
         var d = r.data || {};
         var kindLabel = d.kind || "";
@@ -758,8 +821,9 @@
           "<td>" + esc(d.min_quantity != null ? d.min_quantity : "") + "</td>" +
           "<td>" + esc(period) + "</td>" +
           "<td>" + esc(d.code || "") + "</td>" +
+          "<td>" + esc(targetLabel(d.target, d.customer_email, d.group)) + "</td>" +
           "<td>" + (d.active ? badge("aktiv", "pub") : badge("inaktiv", "draft")) + "</td>" +
-          '<td><button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
+          '<td>' + openObjectBtn(r.id, "Rabatt im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
             '<button type="button" data-del="' + r.id + '">L\u00f6schen</button></td>' +
           "</tr>";
       });
@@ -800,7 +864,7 @@
           { name: "valid_to", label: "G\u00fcltig bis", type: "date", value: d.valid_to },
           { name: "code", label: "Rabattcode", value: d.code },
           { name: "active", label: "Aktiv", type: "checkbox", value: d.active }
-        ],
+        ].concat(targetFields(d)),
         save: function (values) {
           return saveObject(row.id, values, "discount").then(function () {
             notice("Rabatt gespeichert.", "success");
@@ -821,7 +885,7 @@
           { name: "valid_to", label: "G\u00fcltig bis", type: "date", value: "" },
           { name: "code", label: "Rabattcode", value: "" },
           { name: "active", label: "Aktiv", type: "checkbox", value: true }
-        ],
+        ].concat(targetFields({})),
         save: function (values) {
           var key = slugKey(values.key);
           delete values.key;
@@ -865,15 +929,16 @@
         list.innerHTML = '<p class="muted">Keine Kunden gefunden.</p>';
         return;
       }
-      var html = "<table><thead><tr><th>Kunde</th><th>E-Mail</th><th>Adresse</th><th>Rechnungsadresse</th><th></th></tr></thead><tbody>";
+      var html = "<table><thead><tr><th>Kunde</th><th>E-Mail</th><th>Gruppe</th><th>Adresse</th><th>Rechnungsadresse</th><th></th></tr></thead><tbody>";
       shown.forEach(function (r) {
         var d = r.data || {};
         html += "<tr>" +
           "<td><strong>" + esc(d.name || "") + "</strong><br><span class=\"muted\">" + esc(r.key) + "</span></td>" +
           "<td>" + esc(d.email || "") + "</td>" +
+          "<td>" + esc(d.group || "") + "</td>" +
           "<td>" + esc(String(d.address || "").replace(/\n/g, " \u00b7 ")) + "</td>" +
           "<td>" + esc(String(d.billing_address || "").replace(/\n/g, " \u00b7 ")) + "</td>" +
-          '<td><button type="button" data-edit="' + r.id + '">Bearbeiten</button></td>' +
+          '<td>' + openObjectBtn(r.id, "Kunde im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button></td>' +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -894,7 +959,8 @@
           { name: "name", label: "Name", value: d.name || "" },
           { name: "email", label: "E-Mail", type: "email", value: d.email || "" },
           { name: "address", label: "Lieferadresse", type: "textarea", rows: 3, value: d.address || "" },
-          { name: "billing_address", label: "Rechnungsadresse", type: "textarea", rows: 3, value: d.billing_address || "" }
+          { name: "billing_address", label: "Rechnungsadresse", type: "textarea", rows: 3, value: d.billing_address || "" },
+          { name: "group", label: "Kundengruppe", value: d.group || "", hint: "z. B. stammkunden — Rabatte und Zahlungsarten können auf die Gruppe zielen." }
         ],
         save: function (values) {
           return saveObject(row.id, values, "customer").then(function () {
@@ -938,7 +1004,7 @@
         list.innerHTML = '<p class="muted">Keine Einl\u00f6sungen gefunden.</p>';
         return;
       }
-      var html = "<table><thead><tr><th>Code</th><th>Bestellung</th><th>E-Mail</th><th>Betrag</th><th>Zeitpunkt</th></tr></thead><tbody>";
+      var html = "<table><thead><tr><th>Code</th><th>Bestellung</th><th>E-Mail</th><th>Betrag</th><th>Zeitpunkt</th><th></th></tr></thead><tbody>";
       shown.forEach(function (r) {
         var d = r.data || {};
         html += "<tr>" +
@@ -947,6 +1013,7 @@
           "<td>" + esc(d.email || "") + "</td>" +
           "<td>" + esc(d.amount || "") + "</td>" +
           "<td>" + esc(fmtDate(r.created_at || r.updated_at)) + "</td>" +
+          "<td>" + openObjectBtn(r.id, "Einl\u00f6sung im Studio \u00f6ffnen") + "</td>" +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -968,19 +1035,136 @@
     load();
   }
 
-  // --- Zahlungen (Statusseite, rein lesend) ---
-  var PAYMENT_PROVIDERS = [
-    { key: "invoice", label: "Rechnung", note: "Eingebaut. Die Bestellung wird mit dem Status »angefragt« angelegt; der Betrag ist nachträglich zu begleichen." }
+  // --- Zahlungsarten (shop_payment: Rechnung, Vorauskasse, Raten) ---
+  // Built-in providers supply the behaviour; the objects decide which
+  // methods are offered and to whom (all / one customer / one group).
+  // Without any shop_payment objects the shop offers Rechnung to
+  // everyone (legacy fallback in the bundle).
+  var PAYMENT_PROVIDER_KINDS = [
+    ["invoice", "Rechnung"],
+    ["prepay", "Vorauskasse"],
+    ["installment", "Ratenzahlung"]
   ];
+  function paymentProviderLabel(key) {
+    var label = key || "";
+    PAYMENT_PROVIDER_KINDS.forEach(function (k) { if (k[0] === key) label = k[1]; });
+    return label;
+  }
   function initPayments() {
-    var list = el("#list");
-    var html = "<table><thead><tr><th>Anbieter</th><th>Schlüssel</th><th>Status</th><th>Hinweis</th></tr></thead><tbody>";
-    PAYMENT_PROVIDERS.forEach(function (p) {
-      html += "<tr><td><strong>" + esc(p.label) + "</strong></td><td><code>" + esc(p.key) + "</code></td>" +
-        "<td>" + badge("verfügbar", "pub") + "</td><td>" + esc(p.note) + "</td></tr>";
-    });
-    html += "</tbody></table>";
-    list.innerHTML = html;
+    var list = el("#list"), q = el("#q");
+    var rows = [];
+    var hasQ = !!q;
+    function render() {
+      var term = hasQ ? (q.value || "").toLowerCase() : "";
+      var shown = rows.filter(function (r) {
+        if (!term) return true;
+        var d = r.data || {};
+        return ((d.provider || "") + " " + (d.label || "") + " " + r.key).toLowerCase().indexOf(term) >= 0;
+      });
+      if (!rows.length) {
+        list.innerHTML = '<p class="muted">Noch keine Zahlungsarten angelegt — ohne Einträge bietet der Shop <strong>Rechnung</strong> für alle an. Legen Sie unten z. B. Vorauskasse (alle) und Rechnung (nur Stammkunden) an.</p>';
+        return;
+      }
+      if (!shown.length) {
+        list.innerHTML = '<p class="muted">Keine Zahlungsarten gefunden.</p>';
+        return;
+      }
+      var html = "<table><thead><tr><th>Zahlungsart</th><th>Anbieter</th><th>Gilt für</th>" +
+        "<th>Hinweis</th><th>Aktiv</th><th></th></tr></thead><tbody>";
+      shown.forEach(function (r) {
+        var d = r.data || {};
+        html += "<tr>" +
+          "<td><strong>" + esc(d.label || paymentProviderLabel(d.provider)) + "</strong><br>" +
+            '<span class="muted">' + esc(r.key) + "</span></td>" +
+          "<td><code>" + esc(d.provider || "") + "</code></td>" +
+          "<td>" + esc(targetLabel(d.target, d.customer_email, d.group)) + "</td>" +
+          "<td>" + esc(d.note || "") + "</td>" +
+          "<td>" + (d.active ? badge("aktiv", "pub") : badge("inaktiv", "draft")) + "</td>" +
+          '<td>' + openObjectBtn(r.id, "Zahlungsart im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
+            '<button type="button" data-del="' + r.id + '">Löschen</button></td>' +
+          "</tr>";
+      });
+      html += "</tbody></table>";
+      list.innerHTML = html;
+      list.querySelectorAll("[data-edit]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var row = rows.filter(function (r) { return String(r.id) === btn.getAttribute("data-edit"); })[0];
+          openEdit(row);
+        });
+      });
+      list.querySelectorAll("[data-del]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-del");
+          var row = rows.filter(function (r) { return String(r.id) === id; })[0];
+          if (!window.confirm("Zahlungsart «" + row.key + "» löschen?")) return;
+          btn.disabled = true;
+          deleteObject(id).then(function () {
+            notice("Zahlungsart gelöscht.", "success");
+            load();
+          }).catch(function (e) {
+            notice("Löschen fehlgeschlagen: " + e.message, "error");
+            btn.disabled = false;
+          });
+        });
+      });
+    }
+    function openEdit(row) {
+      var d = row.data || {};
+      openSettingsDialog({
+        title: "Zahlungsart bearbeiten",
+        meta: row.key,
+        fields: [
+          { name: "provider", label: "Anbieter", type: "select", options: PAYMENT_PROVIDER_KINDS, value: d.provider || "invoice" },
+          { name: "label", label: "Anzeige-Label", value: d.label || "", hint: "Leer = Standard-Label des Anbieters." },
+          { name: "note", label: "Hinweis (intern)", type: "textarea", rows: 2, value: d.note || "" },
+          { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: d.active }
+        ].concat(targetFields(d)),
+        save: function (values) {
+          return saveObject(row.id, values, "payment").then(function () {
+            notice("Zahlungsart gespeichert.", "success");
+          });
+        }
+      });
+    }
+    function openCreate() {
+      openSettingsDialog({
+        title: "Zahlungsart anlegen",
+        meta: "Wird unveröffentlicht angelegt; aktiv wird sie über den Schalter. Gilt für »Nur ein Kunde«/»Gruppe« nur für diese Käufer.",
+        fields: [
+          { name: "key", label: "Schlüssel", value: "", hint: "z. B. vorauskasse-alle oder rechnung-stammkunden." },
+          { name: "provider", label: "Anbieter", type: "select", options: PAYMENT_PROVIDER_KINDS, value: "prepay" },
+          { name: "label", label: "Anzeige-Label", value: "" },
+          { name: "note", label: "Hinweis (intern)", type: "textarea", rows: 2, value: "" },
+          { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: true }
+        ].concat(targetFields({})),
+        save: function (values) {
+          var key = slugKey(values.key);
+          delete values.key;
+          return createRootObject("shop_payment", key, values).then(function () {
+            notice("Zahlungsart «" + key + "» angelegt.", "success");
+          });
+        }
+      });
+    }
+    function load() {
+      clearNotice();
+      list.textContent = "Lade Zahlungsarten …";
+      gridAll("shop_payment").then(function (items) {
+        rows = items;
+        render();
+      }).catch(function (e) {
+        list.innerHTML = "";
+        notice("Zahlungsarten konnten nicht geladen werden: " + e.message, "error");
+      });
+    }
+    el("#reload").addEventListener("click", load);
+    var createBtn = el("#create");
+    if (createBtn) createBtn.addEventListener("click", openCreate);
+    if (hasQ) q.addEventListener("input", render);
+    bindSettingsDialog();
+    dlgEditing = dlgEditing || {};
+    dlgEditing.load = load;
+    load();
   }
   loadCSRF().then(function () {
     if (el("#published")) initProducts();
@@ -992,6 +1176,7 @@
       if (location.pathname.indexOf("/shipping") >= 0) initShipping();
       else if (location.pathname.indexOf("/discounts") >= 0) initDiscounts();
       else if (location.pathname.indexOf("/customers") >= 0) initCustomers();
+      else if (location.pathname.indexOf("/payments") >= 0) initPayments();
     }
     if (el("[data-redemptions]")) initRedemptions();
     if (location.pathname.indexOf("/payments") >= 0) initPayments();
