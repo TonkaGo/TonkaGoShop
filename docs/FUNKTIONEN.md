@@ -35,7 +35,7 @@ DOM-Element/Pfad).
 | Produkte | `products.html` | Grid, Status, Verweise | fertig |
 | Bestellungen | `orders.html` | Grid, Statuswechsel, Tracking + Bestellmail | fertig |
 | Reservierungen | `reservations.html` | Mietfenster, Kontaktdaten (PII-Split) | fertig |
-| **Versand** | `shipping.html` | CRUD `shop_shipping` (Titel lokalisiert, Preis, Staffel-JSON, Abholung, aktiv) | **neu** |
+| **Versand** | `shipping.html` | CRUD `shop_shipping` (Titel lokalisiert, Preis, Staffel-JSON, Zielländer, Preise pro Land, Abholung, aktiv) | **neu** |
 | **Rabatte** | `discounts.html` | CRUD `shop_discount` (Art, Prozent, Menge, Zeitraum, Code, Ziel, aktiv) | **neu** |
 | **Kunden** | `customers.html` | Bearbeiten von `shop_customer` (Name, E-Mail, Adressen, Kundengruppe) | **neu** |
 | **Zahlungen** | `payments.html` | CRUD `shop_payment` (Anbieter, Label, Ziel, aktiv) | **neu** |
@@ -95,6 +95,31 @@ Warenkorb-Vorschau zeigt nur `all`-Methoden. Backend-Tests:
 `TestCheckoutTargetedDiscountAndPayment`,
 `TestLoadPaymentMethodsFallbackAndTargets`,
 `TestDiscountTargetCustomerAndGroup`.
+
+### Länder, Versandpreise pro Land (Core-Feldtypen `country`/`countries`)
+
+Der Core hat die Feldtypen **`country`** (ein ISO-3166-1-alpha-2-
+Code, gespeichert gross) und **`countries`** (Liste solcher Codes,
+JSON-Array) — Deskriptoren bei `/fieldtypes`, Validierung gegen die
+Registry `internal/core/fields/countries.go`. Im Studio rendert
+beides der **CountryPicker** (`studio/src/studio/ui/CountryPicker.tsx`):
+Button mit Flaggen-Chips (🇨🇭 Schweiz (CH)) öffnet ein Modal mit
+Suchfeld (Name oder Code) und durchsuchbarer Liste aller Länder;
+Namen kommen aus `Intl.DisplayNames` in der Studio-Sprache
+(Fallback Englisch). Als Formularelement auch eigenständig
+nutzbar (`<CountryPicker value onChange multiple>`).
+
+Im Shop: `shop_shipping.countries` (countries-Feld im Studio-
+Objekteditor; leer = alle Länder) und `shop_shipping.country_prices`
+(JSON-Zeilen `[{"country":"DE","price":2490}]`, im Shop-Admin als
+Land+Preis-Zeilen editierbar). Der Länderpreis gewinnt gegen
+Grundpreis/Gewichte-Staffel (`PriceForCountry`). Der Checkout hat
+ein Zielland-Feld (`country`, Auswahl aus `Controller.Countries`);
+Methoden, die nicht ins Zielland liefern, existieren für diese
+Bestellung nicht (Feldfehler `shipping`). Die Bestellung friert
+`country` ein (Feld an `shop_order`). Tests:
+`TestShippingCountryPricesAndRestrictions`,
+`TestCheckoutCountryShipping`.
 - `admin.js` ist ohne Bundler; Syntaxprüfung z. B. mit
   `bun build admin.js --target=browser --outfile=/tmp/x.js`.
 
@@ -106,7 +131,7 @@ Warenkorb-Vorschau zeigt nur `all`-Methoden. Backend-Tests:
 | Warenkorb | `cart.go` | Signierter Cart-Token (`TONKAGO_SHOP_CART_SECRET`), Repricing, Bestätigungs-Token (30 Tage TTL) |
 | Preise/Rabatte | `pricing.go` | `Price` (Minor Units), Rabattarten `quantity`/`period`/`code`, Ziel (alle/Kunde/Gruppe), Einlösungs-Ledger mit Cap |
 | Miete | `rental.go` | Mietpreise, Verfügbarkeit/Kollision, Reservierungsformular + Mail |
-| Versand | `shipping.go` | `ShippingMethod` + Gewichte-Staffel, Kunden-Upsert |
+| Versand | `shipping.go` | `ShippingMethod` + Gewichte-Staffel + Zielländer/Preise pro Land, Kunden-Upsert |
 | Zahlungen | `payments.go` | Anbieter-Registry (`invoice`/`prepay`/`installment`), `loadPaymentMethods` (Ziel alle/Kunde/Gruppe, Fallback Rechnung) |
 | Katalog | `catalog.go` | Produkt-/Kategorie-Views, Rabatt-Laden, `customerForEmail` |
 
@@ -119,6 +144,49 @@ Warenkorb-Vorschau zeigt nur `all`-Methoden. Backend-Tests:
 | `TONKAGO_SHOP_ORDER_DOCUMENT_ID` | E-Mail-Dokument für Bestätigungs-/Tracking-Mails |
 
 ## Offene Wünsche / Nächste Schritte
+
+### Ausbaustufen (klein → gross, alles optional)
+
+Der Shop bleibt mit jedem Schalter klein bedienbar; die Stufen
+bauen aufeinander auf. Nichts davon ist Pflicht — ein Ein-Produkt-
+Shop nutzt nur Stufe 1, ein internationaler B2B-Shop alle.
+
+1. **Länder/Versand** *(gebaut)*: Zielländer + Preise pro Land an
+   Versandarten, Länder-Selector als Core-Feldtypen
+   `country`/`countries` mit Studio-Picker (Suche + Flaggen).
+2. **Währungen**: Shop-Default-Währung (Einstellung) + Preise je
+   Produkt und Währung (z. B. `price` CHF, `price_eur` — Muster
+   existiert) **oder** Auto-Umrechnung mit gespeicherten Kursen
+   (`shop_currency`: Kurs je Paar, kein Live-Abruf; Fallback-
+   Kette Produktpreis → Umrechnung → Default). Checkout-Währungs-
+   auswahl; Versand-/Rabattbeträge folgen der Bestellwährung.
+3. **Mehrwertsteuer**: Netto/Brutto je Produkt + Satz je Land
+   (CH 8.1 %, DE 19 % …); Firma/Gruppe steuerbefreit (B2B, Reverse-
+   Charge als 0-%-Satz). Checkout zeigt Netto + Steueranteil,
+   Bestellung friert beide ein. Schalter pro Kunde/Gruppe, nicht
+   global hart.
+4. **Sichtbarkeit/Filter**: Produkte nur für Länder/Gruppen/Kunden
+   sichtbar (Katalog/Detail filtern); Versandart & Zahlungsart
+   zusätzlich nach Zielland filtern (Versand: `countries` gebaut;
+   Zahlung: Land-Ziel ergänzen). Beispiel: Produkt nur Abholung
+   für Gruppe X, Rechnung nur CH.
+5. **Versand-Kategorien**: Produkt-Feld `shipping_category`
+   (Brief/Post/Paket/Spedition/Abholung); Versandarten tragen
+   dieselbe Kategorie; Checkout zeigt nur passende Kombinationen
+   (Mischkorb: strengste Kategorie gewinnt, z. B. Spedition
+   dominiert Post). Nicht versendbare Produkte (Abholung vor Ort)
+   bleiben so sauber getrennt.
+6. **Feature-Schalter**: Einstellungsobjekt `shop_settings`
+   (Flags: Rabatte, Vermietung, Ratenzahlung, MwSt,
+   Währungsumrechnung, Tracking-Mail …). Aus = Tab/Option
+   verschwindet in der Shop-Admin, Backend validiert trotzdem
+   serverseitig. Hält die Oberfläche für Endkunden klein.
+
+**Empfehlung Reihenfolge:** 2 (Währungen) → 4 (Sichtbarkeit/
+Filter, inkl. Zahlungs-Land-Ziel) → 5 (Versand-Kategorien) →
+3 (MwSt) → 6 (Feature-Schalter). Begründung: Währung+Filter
+entsperren die meisten echten Shops; MwSt ist buchhalterisch
+heikel und gehört erst mit sauberem Netto/Brutto-Modell.
 
 1. **Echte Zahlungs-Gateways:** Anbieter-Registry ist da
    (`invoice`/`prepay`/`installment`); ein Gateway (Paylink/Stripe/
@@ -149,10 +217,15 @@ Warenkorb-Vorschau zeigt nur `all`-Methoden. Backend-Tests:
   `TestLoadPaymentMethodsFallbackAndTargets`,
   `TestDiscountTargetCustomerAndGroup`).
 - `bun build` Syntaxprüfung von `admin.js`: grün.
-- Live-Prüfung gegen die Instanz auf 8080: alle Seiten liefern 200
-  und das Studio-Modal-Markup (kein `<dialog>` mehr); Objekt-API-
+- Live-Prüfung gegen die Instanz auf 8080: Länder-Versand
+  (Objekte mit `countries`/`country_prices` anlegen →
+  `countries: option`-Validierung → Löschen 204), Checkout
+  (`demo.com/bestellung` mit Zielland-Select), Feldtypen
+  `country`/`countries` in `/fieldtypes`, Studio-Tests 106/106.
+  Frühere Prüfungen: alle Seiten liefern 200 und das
+  Studio-Modal-Markup (kein `<dialog>` mehr); Objekt-API-
   Roundtrip mit zielgerichteten Rabatten/Zahlungsarten und
   Kunden-Gruppe (Anlegen → Validierung (`target: option`) → Löschen
   204) bestätigt; Klassen `shop_discount`/`shop_customer` um die
   Ziel-/Gruppen-Felder erweitert, neue Klasse `shop_payment`
-  angelegt.
+  angelegt; `shop_shipping`/`shop_order` um Länder-Felder.

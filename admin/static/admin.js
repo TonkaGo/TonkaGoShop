@@ -20,6 +20,73 @@
     return '<span class="badge ' + esc(cls) + '">' + esc(text) + "</span>";
   }
 
+  // --- Countries (ISO 3166-1 alpha-2): searchable picker data.
+  // Names mirror the studio's Intl.DisplayNames approach; flags are
+  // regional-indicator emoji. Codes are stored upper-case.
+  var COUNTRY_CODES = ["AD","AE","AF","AG","AI","AL","AM","AO","AQ","AR","AS","AT","AU","AW","AX","AZ","BA","BB","BD","BE","BF","BG","BH","BI","BJ","BL","BM","BN","BO","BQ","BR","BS","BT","BV","BW","BY","BZ","CA","CC","CD","CF","CG","CH","CI","CK","CL","CM","CN","CO","CR","CU","CV","CW","CX","CY","CZ","DE","DJ","DK","DM","DO","DZ","EC","EE","EG","EH","ER","ES","ET","FI","FJ","FK","FM","FO","FR","GA","GB","GD","GE","GF","GG","GH","GI","GL","GM","GN","GP","GQ","GR","GS","GT","GU","GW","GY","HK","HM","HN","HR","HT","HU","ID","IE","IL","IM","IN","IO","IQ","IR","IS","IT","JE","JM","JO","JP","KE","KG","KH","KI","KM","KN","KP","KR","KW","KY","KZ","LA","LB","LC","LI","LK","LR","LS","LT","LU","LV","LY","MA","MC","MD","ME","MF","MG","MH","MK","ML","MM","MN","MO","MP","MQ","MR","MS","MT","MU","MV","MW","MX","MY","MZ","NA","NC","NE","NF","NG","NI","NL","NO","NP","NR","NU","NZ","OM","PA","PE","PF","PG","PH","PK","PL","PM","PN","PR","PS","PT","PW","PY","QA","RE","RO","RS","RU","RW","SA","SB","SC","SD","SE","SG","SH","SI","SJ","SK","SL","SM","SN","SO","SR","SS","ST","SV","SX","SY","SZ","TC","TD","TF","TG","TH","TJ","TK","TL","TM","TN","TO","TR","TT","TV","TW","TZ","UA","UG","UM","US","UY","UZ","VA","VC","VE","VG","VI","VN","VU","WF","WS","YE","YT","ZA","ZM","ZW"];
+  var countryDisplayNames = null;
+  function countryName(code) {
+    try {
+      if (!countryDisplayNames) {
+        countryDisplayNames = new Intl.DisplayNames(["de", "en"], { type: "region" });
+      }
+      var name = countryDisplayNames.of(code);
+      if (name && name !== code) return name;
+    } catch (e) { /* fall through to the code */ }
+    return code;
+  }
+  function countryFlag(code) {
+    var upper = String(code || "").toUpperCase();
+    if (upper.length !== 2) return "";
+    return String.fromCodePoint(0x1F1E6 + upper.charCodeAt(0) - 65, 0x1F1E6 + upper.charCodeAt(1) - 65);
+  }
+  function countryOptionsSorted() {
+    return COUNTRY_CODES.slice().sort(function (a, b) {
+      return countryName(a).localeCompare(countryName(b), "de");
+    });
+  }
+  // buildCountryRow renders one country+price row of the shipping
+  // per-country price editor (select + price input + remove button).
+  function buildCountryRow(country, price) {
+    var wrap = document.createElement("div");
+    wrap.className = "country-price-row";
+    var select = document.createElement("select");
+    select.className = "country-price-select";
+    select.setAttribute("aria-label", "Zielland");
+    countryOptionsSorted().forEach(function (code) {
+      var option = document.createElement("option");
+      option.value = code;
+      option.textContent = countryFlag(code) + " " + countryName(code) + " (" + code + ")";
+      select.appendChild(option);
+    });
+    select.value = (country || "").toUpperCase();
+    var input = document.createElement("input");
+    input.type = "number";
+    input.className = "country-price-input";
+    input.placeholder = "Preis (Rappen)";
+    input.setAttribute("aria-label", "Preis in Rappen");
+    input.value = price == null ? "" : String(price);
+    var remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Entfernen";
+    remove.addEventListener("click", function () { wrap.remove(); });
+    wrap.appendChild(select);
+    wrap.appendChild(input);
+    wrap.appendChild(remove);
+    return wrap;
+  }
+  // countryPriceRowsValue serializes the editor rows into the
+  // country_prices JSON the backend expects.
+  function countryPriceRowsValue(container) {
+    var rows = [];
+    container.querySelectorAll(".country-price-row").forEach(function (row) {
+      var country = row.querySelector(".country-price-select").value;
+      var price = Number(row.querySelector(".country-price-input").value);
+      if (country && !isNaN(price)) rows.push({ country: country, price: price });
+    });
+    return JSON.stringify(rows);
+  }
+
   function loadCSRF() {
     return fetch("/admin/api/v1/auth/me", { credentials: "same-origin" })
       .then(function (r) { return r.json(); })
@@ -565,7 +632,30 @@
       text.textContent = f.label;
       label.appendChild(text);
       var input;
-      if (f.type === "select") {
+      if (f.type === "countryprices") {
+        // Per-country price editor: rows of country select + price
+        // input; dialogFieldValues serializes via countryPriceRowsValue.
+        input = document.createElement("div");
+        input.className = "country-prices-editor";
+        var host = document.createElement("div");
+        host.className = "country-prices-rows";
+        input.appendChild(host);
+        var initial = [];
+        try { initial = JSON.parse(f.value || "[]"); } catch (e) { initial = []; }
+        if (Array.isArray(initial)) {
+          initial.forEach(function (row) { host.appendChild(buildCountryRow(row.country, row.price)); });
+        }
+        var addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.textContent = "Land hinzufügen";
+        addBtn.addEventListener("click", function () { host.appendChild(buildCountryRow("", "")); });
+        input.appendChild(addBtn);
+        var hidden = document.createElement("input");
+        hidden.type = "hidden";
+        hidden.name = f.name;
+        hidden.className = "country-prices-hidden";
+        input.appendChild(hidden);
+      } else if (f.type === "select") {
         input = document.createElement("select");
         f.options.forEach(function (opt) {
           var option = document.createElement("option");
@@ -615,6 +705,10 @@
       var input = body.querySelector("[name='" + f.name + "']");
       if (!input) return;
       if (f.type === "checkbox") values[f.name] = input.checked;
+      else if (f.type === "countryprices") {
+        var editor = body.querySelector(".country-prices-editor");
+        values[f.name] = editor ? countryPriceRowsValue(editor) : input.value;
+      }
       else if (f.parse) values[f.name] = f.parse(input.value);
       else values[f.name] = input.value;
     });
@@ -683,7 +777,7 @@
         return;
       }
       var html = "<table><thead><tr><th>Versandart</th><th>Preis</th><th>Staffel</th>" +
-        "<th>Abholung</th><th>Aktiv</th><th></th></tr></thead><tbody>";
+        "<th>Zielländer</th><th>Abholung</th><th>Aktiv</th><th></th></tr></thead><tbody>";
       shown.forEach(function (r) {
         var d = r.data || {};
         var grid = "";
@@ -696,11 +790,22 @@
             }).join(", ");
           }
         } catch (e) { grid = "(ung\u00fcltiges JSON)"; }
+        var destinations = "";
+        try {
+          var destList = Array.isArray(d.countries) ? d.countries
+            : (typeof d.countries === "string" && d.countries ? d.countries.split(/[,\s]+/) : []);
+          if (destList.length) {
+            destinations = destList.map(function (code) {
+              return countryFlag(code) + " " + countryName(String(code).toUpperCase());
+            }).join(", ");
+          }
+        } catch (e) { destinations = ""; }
         html += "<tr>" +
           "<td><strong>" + esc(displayTitle(d, r.key)) + "</strong><br>" +
             '<span class="muted">' + esc(r.key) + "</span></td>" +
           "<td>" + esc(money(d.price, d.currency)) + "</td>" +
           "<td>" + esc(grid) + "</td>" +
+          "<td>" + esc(destinations || "Alle Länder") + "</td>" +
           "<td>" + (d.pickup ? "ja" : "nein") + "</td>" +
           "<td>" + (d.active ? badge("aktiv", "pub") : badge("inaktiv", "draft")) + "</td>" +
           '<td>' + openObjectBtn(r.id, "Versandart im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
@@ -742,6 +847,8 @@
           { name: "currency", label: "W\u00e4hrung", value: d.currency || "CHF" },
           { name: "pickup", label: "Abholung (ohne Versand)", type: "checkbox", value: d.pickup },
           { name: "weight_grid", label: "Gewichte-Staffel (JSON)", type: "textarea", rows: 3, value: d.weight_grid || "", placeholder: '[{"max_weight":1,"price":590}]' },
+          { name: "countries", label: "Zielländer (kommagetrennt, leer = alle)", value: Array.isArray(d.countries) ? d.countries.join(", ") : (d.countries || ""), hint: "ISO-Codes, z. B. CH, DE, AT — im Studio als Länder-Selector pflegbar.", parse: function (v) { return v.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } },
+          { name: "country_prices", label: "Preise pro Land", type: "countryprices", value: typeof d.country_prices === "string" ? d.country_prices : JSON.stringify(d.country_prices || []), hint: "Überschreibt Grundpreis/Staffel für dieses Zielland." },
           { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: d.active }
         ],
         save: function (values) {
@@ -762,6 +869,8 @@
           { name: "currency", label: "W\u00e4hrung", value: "CHF" },
           { name: "pickup", label: "Abholung (ohne Versand)", type: "checkbox", value: false },
           { name: "weight_grid", label: "Gewichte-Staffel (JSON)", type: "textarea", rows: 3, value: "", placeholder: '[{"max_weight":1,"price":590}]' },
+          { name: "countries", label: "Zielländer (kommagetrennt, leer = alle)", value: "", hint: "ISO-Codes, z. B. CH, DE, AT.", parse: function (v) { return v.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } },
+          { name: "country_prices", label: "Preise pro Land", type: "countryprices", value: "[]", hint: "Überschreibt Grundpreis/Staffel für dieses Zielland." },
           { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: true }
         ],
         save: function (values) {

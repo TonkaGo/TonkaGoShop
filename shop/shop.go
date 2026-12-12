@@ -233,6 +233,7 @@ func checkoutPage(ctx context.Context, request site.PageRequest) (map[string]any
 		"Cart":            cart,
 		"Currency":        cart.Currency,
 		"ShippingMethods": methods,
+		"Countries":       shopCountryList(),
 		"PaymentMethods":  paymentMethods,
 		"PaymentLabel":    InvoiceProvider.Label(),
 		"PaymentKey":      InvoiceProvider.Key(),
@@ -471,6 +472,7 @@ type checkoutInput struct {
 	ShippingMethod string // shop_shipping object key
 	ShippingTitle  string
 	ShippingAmount int64  // minor units
+	Country        string // destination country (ISO alpha-2; "" = none submitted)
 	Payment        string // provider key (invoice)
 	PaymentNote    string
 }
@@ -487,6 +489,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		BillingAddress: strings.TrimSpace(values.Get("billing_address")),
 		Code:           strings.TrimSpace(values.Get("code")),
 		ShippingMethod: strings.TrimSpace(values.Get("shipping")),
+		Country:        strings.ToUpper(strings.TrimSpace(values.Get("country"))),
 		// Payment is resolved below against the methods available to
 		// this shopper; the submitted key ("" = first available)
 		// comes from the checkout form's payment select.
@@ -516,6 +519,9 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	}
 	if utf8.RuneCountInString(input.ShippingMethod) > 100 {
 		errors["shipping"] = "Bitte eine Versandart wählen."
+	}
+	if input.Country != "" && !isCountryCode(input.Country) {
+		errors["country"] = "Bitte ein gültiges Zielland wählen."
 	}
 	if input.Slug == "" {
 		errors["product"] = "Bitte ein Produkt wählen."
@@ -577,7 +583,9 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	input.Discounts = cart.Discounts
 
 	// Shipping: resolve the chosen method and freeze its fee
-	// (weight-based) on top of the goods total. No method selected
+	// (per-country price wins over the weight grid) on top of the
+	// goods total. Methods restricted to other destination
+	// countries do not exist for this checkout. No method selected
 	// (or none configured) means no shipping fee.
 	methods := loadShippingMethods(objects)
 	// Methods priced in another currency cannot be summed with the
@@ -589,6 +597,16 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		}
 	}
 	methods = filtered
+	// Destination restriction: with a submitted country, only
+	// methods shipping there remain; without one, only unrestricted
+	// methods are candidates (the page preview behaves the same).
+	countryFiltered := make([]ShippingMethod, 0, len(methods))
+	for _, candidate := range methods {
+		if candidate.ShipsTo(input.Country) {
+			countryFiltered = append(countryFiltered, candidate)
+		}
+	}
+	methods = countryFiltered
 	if len(methods) > 0 {
 		method, ok := findShippingMethod(methods, input.ShippingMethod)
 		if !ok {
@@ -600,10 +618,15 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 			input.ShippingMethod = method.Key
 		}
 		input.ShippingTitle = method.Title
-		input.ShippingAmount = method.PriceFor(cartWeight(objects, cart))
+		input.ShippingAmount = method.PriceForCountry(input.Country, cartWeight(objects, cart))
 		if method.Currency != "" {
 			input.Currency = method.Currency
 		}
+	} else if input.ShippingMethod != "" {
+		// A method was submitted but none is available for this
+		// destination (all filtered out by currency/country).
+		errors["shipping"] = "Bitte eine verfügbare Versandart wählen."
+		return input, errors, nil
 	}
 	input.TotalAmount = input.GoodsAmount + input.ShippingAmount
 	input.Price = strconv.FormatInt(input.TotalAmount, 10)
@@ -662,6 +685,7 @@ func checkoutForm(ctx context.Context, request site.FormRequest) (site.FormResul
 			"billing_address": input.BillingAddress,
 			"shipping_method": input.ShippingMethod,
 			"shipping_price":  strconv.FormatInt(input.ShippingAmount, 10),
+			"country":         input.Country,
 			"payment":         input.Payment,
 			"payment_note":    input.PaymentNote,
 			"status":          "open",

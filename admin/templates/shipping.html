@@ -5,7 +5,10 @@
   Der Checkout rechnet die Versandkosten serverseitig nach: Grundpreis plus
   optionaler Gewichte-Staffel (JSON-Feld <code>weight_grid</code>), Abholung
   ohne Preis. Nur Objekte mit aktiviertem Schalter <code>active</code>
-  erscheinen im Checkout.</p>
+  erscheinen im Checkout. Pro Methode lassen sich Zielländer
+  (<code>countries</code>, leer = alle) und Preise pro Land
+  (<code>country_prices</code>) definieren — der Länderpreis
+  überschreibt Grundpreis und Staffel für dieses Zielland.</p>
   <div class="toolbar">
     <input id="q" type="search" placeholder="Suche (Titel, Schlüssel) &hellip;" aria-label="Suche">
     <button id="reload" type="button">Aktualisieren</button>

@@ -63,6 +63,9 @@ th{font-size:12px;text-transform:uppercase;color:#777}
 .studio-modal-footer{flex-wrap:wrap;justify-content:flex-end;border-top:1px solid #e5e5e5}
 .studio-modal-footer .primary{background:#222;color:#fff;border-color:#222}
 .studio-modal-hidden{display:none!important}
+.country-price-row{display:flex;gap:8px;align-items:center;margin:0 0 8px}
+.country-price-row .country-price-select{flex:1;min-width:0}
+.country-price-row .country-price-input{flex:0 0 9rem}
 dl{margin:0}
 dl dt{font-weight:600}
 dl dd{margin:0 0 8px}

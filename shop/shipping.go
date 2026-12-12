@@ -24,6 +24,13 @@ type ShippingMethod struct {
 	Pickup    bool
 	Grid      []WeightStep // ascending by MaxWeight (kg); empty = base only
 	Active    bool
+	// Countries restricts the method to the given destination
+	// countries (ISO alpha-2); empty means "everywhere" (legacy).
+	Countries []string
+	// CountryPrices overrides the fee per destination country
+	// (minor units); keys are upper-case alpha-2 codes. A country
+	// price wins over the weight grid/base price.
+	CountryPrices map[string]int64
 }
 
 // WeightStep prices shipments up to MaxWeight kilograms.
@@ -32,11 +39,29 @@ type WeightStep struct {
 	Price     int64   `json:"price"`
 }
 
-// PriceFor returns the shipping fee for a total weight. Pickup is
-// always free; without a grid the base price applies.
+// CountryPriceRow is one row of the country_prices JSON field
+// (admin-editable in the shop backend; also storable as a structured
+// fieldcollection in the studio).
+type CountryPriceRow struct {
+	Country string `json:"country"` // ISO alpha-2
+	Price   int64  `json:"price"`   // minor units
+}
+
+// PriceFor returns the shipping fee for a weight-only shipment
+// (no destination known): delegates to PriceForCountry with "".
 func (m ShippingMethod) PriceFor(weightKg float64) int64 {
+	return m.PriceForCountry("", weightKg)
+}
+
+// PriceForCountry returns the shipping fee for a shipment to country
+// (ISO alpha-2, case-insensitive): a configured country price wins,
+// otherwise the weight grid/base price applies. Pickup is free.
+func (m ShippingMethod) PriceForCountry(country string, weightKg float64) int64 {
 	if m.Pickup {
 		return 0
+	}
+	if price, ok := m.CountryPrices[strings.ToUpper(strings.TrimSpace(country))]; ok {
+		return price
 	}
 	if len(m.Grid) == 0 {
 		return m.BasePrice
@@ -48,6 +73,25 @@ func (m ShippingMethod) PriceFor(weightKg float64) int64 {
 	}
 	// Over the heaviest step: last step price (documented behavior).
 	return m.Grid[len(m.Grid)-1].Price
+}
+
+// ShipsTo reports whether the method may ship to country. An empty
+// restriction list ships everywhere; an empty country (unknown at
+// page-render time) only matches unrestricted methods.
+func (m ShippingMethod) ShipsTo(country string) bool {
+	if len(m.Countries) == 0 {
+		return true
+	}
+	code := strings.ToUpper(strings.TrimSpace(country))
+	if code == "" {
+		return false
+	}
+	for _, allowed := range m.Countries {
+		if strings.EqualFold(allowed, code) {
+			return true
+		}
+	}
+	return false
 }
 
 // PaymentProvider abstracts how an order is paid. Built-in
@@ -63,7 +107,11 @@ type PaymentProvider interface {
 }
 
 // loadShippingMethods reads active shop_shipping objects. The
-// weight grid lives in a JSON textarea field "weight_grid".
+// weight grid lives in a JSON textarea field "weight_grid"; the
+// optional "countries" field (countries type: alpha-2 list in the
+// studio, or a comma/JSON list) restricts destinations, and
+// "country_prices" (JSON rows, see CountryPriceRow) overrides the
+// fee per destination country.
 func loadShippingMethods(objects site.ObjectReader) []ShippingMethod {
 	page, err := objects.List(context.Background(), site.ObjectFilter{
 		ClassKey: classShipping, PerPage: 100,
@@ -91,9 +139,84 @@ func loadShippingMethods(objects site.ObjectReader) []ShippingMethod {
 				method.Grid = grid
 			}
 		}
+		method.Countries = countryListField(data, "countries")
+		method.CountryPrices = countryPricesField(data)
 		methods = append(methods, method)
 	}
 	return methods
+}
+
+// countryListField reads a countries-typed field (JSON array of
+// alpha-2 codes from the studio editor) or a plain comma/space
+// separated string (hand-edited textarea). Codes are upper-cased
+// and de-duplicated; invalid entries are dropped.
+func countryListField(data map[string]any, key string) []string {
+	raw, ok := data[key]
+	if !ok || raw == nil {
+		return nil
+	}
+	var items []string
+	switch typed := raw.(type) {
+	case []any:
+		for _, item := range typed {
+			if text, ok := item.(string); ok {
+				items = append(items, text)
+			}
+		}
+	case string:
+		text := strings.TrimSpace(typed)
+		if text == "" {
+			return nil
+		}
+		if strings.HasPrefix(text, "[") {
+			var decoded []string
+			if err := json.Unmarshal([]byte(text), &decoded); err == nil {
+				items = decoded
+			}
+		}
+		if len(items) == 0 {
+			items = strings.FieldsFunc(text, func(r rune) bool {
+				return r == ',' || r == ';' || r == ' ' || r == '\n' || r == '\t'
+			})
+		}
+	default:
+		return nil
+	}
+	seen := map[string]bool{}
+	countries := []string{}
+	for _, item := range items {
+		code := strings.ToUpper(strings.TrimSpace(item))
+		if code != "" && !seen[code] {
+			seen[code] = true
+			countries = append(countries, code)
+		}
+	}
+	return countries
+}
+
+// countryPricesField reads the country_prices JSON rows into a
+// upper-case alpha-2 → minor-units map. Malformed rows are skipped
+// (a hand-edited textarea must not break checkout pricing).
+func countryPricesField(data map[string]any) map[string]int64 {
+	raw := stringField(data, "country_prices", "")
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var rows []CountryPriceRow
+	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
+		return nil
+	}
+	prices := map[string]int64{}
+	for _, row := range rows {
+		code := strings.ToUpper(strings.TrimSpace(row.Country))
+		if code != "" {
+			prices[code] = row.Price
+		}
+	}
+	if len(prices) == 0 {
+		return nil
+	}
+	return prices
 }
 
 func findShippingMethod(methods []ShippingMethod, key string) (ShippingMethod, bool) {
