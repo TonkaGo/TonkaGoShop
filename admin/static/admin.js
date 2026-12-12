@@ -40,6 +40,329 @@
     if (upper.length !== 2) return "";
     return String.fromCodePoint(0x1F1E6 + upper.charCodeAt(0) - 65, 0x1F1E6 + upper.charCodeAt(1) - 65);
   }
+  // --- Flag crests (real SVGs served by the studio host at
+  // /admin/flags/<code>.svg — lipis/flag-icons, MIT, same assets as
+  // the studio pickers) ---
+  function flagImg(code, size) {
+    var upper = String(code || "").toUpperCase();
+    if (upper.length < 2 || upper.length > 7 || !/^[A-Z0-9-]+$/.test(upper)) {
+      var span = document.createElement("span");
+      span.className = "flag-icon-fallback";
+      span.textContent = upper || "?";
+      return span;
+    }
+    var img = document.createElement("img");
+    img.className = "flag-icon";
+    img.alt = "";
+    img.setAttribute("aria-hidden", "true");
+    img.width = size || 18;
+    img.height = Math.round((size || 18) * 0.75);
+    img.loading = "lazy";
+    img.draggable = false;
+    img.src = "/admin/flags/" + upper.toLowerCase() + ".svg";
+    img.addEventListener("error", function () {
+      var fb = document.createElement("span");
+      fb.className = "flag-icon-fallback";
+      fb.textContent = upper;
+      img.replaceWith(fb);
+    });
+    return img;
+  }
+  // Country combobox (mirrors the studio CountryPicker): the search
+  // lives inside the field, typing filters, the list pops up below
+  // — or above when the field sits at the viewport bottom (flip:
+  // same geometry as studio PickerPopover). onPick(code) fires on
+  // selection; getValue() reads the current code.
+  function buildCountryPicker(initial, onPick) {
+    var root = document.createElement("div");
+    root.className = "country-picker-root";
+    var field = document.createElement("div");
+    field.className = "country-picker";
+    root.appendChild(field);
+    var selected = initial ? String(initial).toUpperCase() : "";
+    var search = document.createElement("input");
+    search.type = "search";
+    search.className = "country-picker-search-input";
+    search.placeholder = "Land suchen…";
+    search.setAttribute("aria-label", "Land auswählen");
+    search.setAttribute("autocomplete", "off");
+    var toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "country-picker-toggle";
+    toggle.tabIndex = -1;
+    toggle.setAttribute("aria-hidden", "true");
+    toggle.textContent = "\u25BE";
+    var popover = null;
+    var options = [];
+    var activeIndex = -1;
+    function renderField() {
+      field.innerHTML = "";
+      if (selected) {
+        var chip = document.createElement("span");
+        chip.className = "country-chip";
+        chip.appendChild(flagImg(selected));
+        chip.appendChild(document.createTextNode(" " + countryName(selected)));
+        var codeSpan = document.createElement("span");
+        codeSpan.className = "country-chip-code";
+        codeSpan.textContent = "(" + selected + ")";
+        chip.appendChild(codeSpan);
+        field.appendChild(chip);
+      } else {
+        var ph = document.createElement("span");
+        ph.className = "country-picker-placeholder";
+        ph.textContent = "Land wählen";
+        field.appendChild(ph);
+      }
+      field.appendChild(search);
+      field.appendChild(toggle);
+    }
+    function filteredOptions() {
+      var q = (search.value || "").trim().toLowerCase();
+      var list = countryOptionsSorted().map(function (code) {
+        return { code: code, name: countryName(code) };
+      });
+      if (!q) return list;
+      return list.filter(function (o) {
+        return o.name.toLowerCase().indexOf(q) >= 0 || o.code.toLowerCase() === q;
+      });
+    }
+    function closePopover() {
+      if (popover) { popover.remove(); popover = null; }
+      activeIndex = -1;
+      document.removeEventListener("mousedown", onDocDown);
+    }
+    function onDocDown(event) {
+      if (!root.contains(event.target)) closePopover();
+    }
+    function updatePlacement() {
+      if (!popover) return;
+      var rect = root.getBoundingClientRect();
+      var margin = 8;
+      var spaceBelow = window.innerHeight - margin - rect.bottom;
+      var spaceAbove = rect.top - margin;
+      var up = spaceBelow < 380 && spaceAbove > spaceBelow;
+      popover.classList.toggle("country-picker-popover-up", up);
+    }
+    function openPopover() {
+      if (popover) return;
+      popover = document.createElement("div");
+      popover.className = "country-picker-popover";
+      var list = document.createElement("ul");
+      list.className = "country-picker-list";
+      popover.appendChild(list);
+      root.appendChild(popover);
+      options = filteredOptions();
+      activeIndex = -1;
+      renderList();
+      updatePlacement();
+      document.addEventListener("mousedown", onDocDown);
+    }
+    function renderList() {
+      var list = popover.querySelector(".country-picker-list");
+      list.innerHTML = "";
+      if (!options.length) {
+        var li = document.createElement("li");
+        li.className = "country-picker-empty muted";
+        li.textContent = "Keine Länder gefunden.";
+        list.appendChild(li);
+        return;
+      }
+      options.forEach(function (option, index) {
+        var li = document.createElement("li");
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "country-picker-option" +
+          (option.code === selected ? " country-picker-option-selected" : "") +
+          (index === activeIndex ? " country-picker-option-active" : "");
+        btn.appendChild(flagImg(option.code));
+        var name = document.createElement("span");
+        name.className = "country-picker-name";
+        name.textContent = option.name;
+        btn.appendChild(name);
+        var muted = document.createElement("span");
+        muted.className = "muted";
+        muted.textContent = "(" + option.code + ")";
+        btn.appendChild(muted);
+        if (option.code === selected) {
+          var check = document.createElement("span");
+          check.textContent = "\u2713";
+          btn.appendChild(check);
+        }
+        btn.addEventListener("mouseenter", function () {
+          activeIndex = index;
+          renderList();
+        });
+        btn.addEventListener("click", function () { pick(option.code); });
+        li.appendChild(btn);
+        list.appendChild(li);
+      });
+    }
+    function pick(code) {
+      selected = code;
+      search.value = "";
+      renderField();
+      closePopover();
+      if (onPick) onPick(selected);
+      search.focus();
+    }
+    search.addEventListener("focus", function () { openPopover(); });
+    search.addEventListener("input", function () {
+      openPopover();
+      options = filteredOptions();
+      activeIndex = options.length ? 0 : -1;
+      renderList();
+      updatePlacement();
+    });
+    search.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") { closePopover(); return; }
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        openPopover();
+        if (options.length) {
+          activeIndex = Math.min(activeIndex + 1, options.length - 1);
+          renderList();
+        }
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        if (activeIndex > 0) { activeIndex -= 1; renderList(); }
+      } else if (event.key === "Enter" && activeIndex >= 0 && options[activeIndex]) {
+        event.preventDefault();
+        pick(options[activeIndex].code);
+      }
+    });
+    toggle.addEventListener("click", function () {
+      if (popover) closePopover(); else openPopover();
+      search.focus();
+    });
+    window.addEventListener("resize", updatePlacement);
+    window.addEventListener("scroll", updatePlacement, true);
+    renderField();
+    return {
+      root: root,
+      getValue: function () { return selected; },
+      setValue: function (code) {
+        selected = code ? String(code).toUpperCase() : "";
+        renderField();
+      },
+      searchInput: search,
+      destroy: function () {
+        closePopover();
+        window.removeEventListener("resize", updatePlacement);
+        window.removeEventListener("scroll", updatePlacement, true);
+      },
+    };
+  }
+
+  // --- Structured address (mirrors studio AddressFields + shop
+  // AddressParts): parts are stored as <prefix>_street etc.; the
+  // legacy free-text field keeps the formatted one-liner.
+  function formatAddressParts(parts) {
+    var lines = [];
+    if (parts.postal_box) lines.push("Postfach " + parts.postal_box);
+    else if (parts.street) lines.push(parts.street + (parts.house_number ? " " + parts.house_number : ""));
+    var city = ((parts.zip || "") + " " + (parts.city || "")).trim();
+    if (city) lines.push(city);
+    if (parts.country) lines.push(String(parts.country).toUpperCase());
+    return lines.join(", ");
+  }
+  function addressPartsFromData(d, prefix) {
+    var parts = {
+      street: d[prefix + "_street"] || "",
+      house_number: d[prefix + "_house_number"] || "",
+      postal_box: d[prefix + "_postal_box"] || "",
+      zip: d[prefix + "_zip"] || "",
+      city: d[prefix + "_city"] || "",
+      country: d[prefix + "_country"] || "",
+    };
+    if (!parts.street && !parts.postal_box && !parts.zip && !parts.city && !parts.country) {
+      var legacy = prefix === "billing" ? (d.billing_address || "") : (d.address || "");
+      if (legacy) parts.street = String(legacy);
+    }
+    return parts;
+  }
+  function buildAddressField(prefix, labelText, parts) {
+    var wrap = document.createElement("div");
+    wrap.className = "address-field-group";
+    wrap.setAttribute("data-address-prefix", prefix);
+    var title = document.createElement("span");
+    title.className = "address-field-title";
+    title.textContent = labelText;
+    wrap.appendChild(title);
+    function row(cls) {
+      var r = document.createElement("div");
+      r.className = "address-row " + cls;
+      wrap.appendChild(r);
+      return r;
+    }
+    function textField(container, name, label, value, wide) {
+      var labelEl = document.createElement("label");
+      labelEl.className = "address-field" + (wide ? " address-field-wide" : "");
+      var span = document.createElement("span");
+      span.textContent = label;
+      var input = document.createElement("input");
+      input.type = "text";
+      input.name = prefix + "_" + name;
+      input.value = value || "";
+      labelEl.appendChild(span);
+      labelEl.appendChild(input);
+      container.appendChild(labelEl);
+    }
+    var streetRow = row("address-row-street");
+    textField(streetRow, "street", "Strasse", parts.street, true);
+    textField(streetRow, "house_number", "Hausnummer", parts.house_number, false);
+    textField(wrap, "postal_box", "Postfach (optional)", parts.postal_box, true);
+    var cityRow = row("address-row-city");
+    textField(cityRow, "zip", "PLZ", parts.zip, false);
+    textField(cityRow, "city", "Ort", parts.city, true);
+    var countryLabel = document.createElement("label");
+    countryLabel.className = "address-field";
+    var countrySpan = document.createElement("span");
+    countrySpan.textContent = "Land";
+    var countrySelect = document.createElement("select");
+    countrySelect.name = prefix + "_country";
+    countrySelect.className = "address-country-select";
+    var empty = document.createElement("option");
+    empty.value = "";
+    empty.textContent = "– bitte wählen –";
+    countrySelect.appendChild(empty);
+    countryOptionsSorted().forEach(function (code) {
+      var option = document.createElement("option");
+      option.value = code;
+      option.textContent = countryFlag(code) + " " + countryName(code) + " (" + code + ")";
+      countrySelect.appendChild(option);
+    });
+    countrySelect.value = (parts.country || "").toUpperCase();
+    countryLabel.appendChild(countrySpan);
+    countryLabel.appendChild(countrySelect);
+    cityRow.appendChild(countryLabel);
+    return wrap;
+  }
+  // readAddressValues folds a rendered address group back into the
+  // save payload (structured parts + formatted legacy field).
+  function readAddressValues(container, prefix, values) {
+    var group = container.querySelector('[data-address-prefix="' + prefix + '"]');
+    if (!group) return;
+    var get = function (name) {
+      var input = group.querySelector('[name="' + prefix + "_" + name + '"]');
+      return input ? input.value.trim() : "";
+    };
+    var parts = {
+      street: get("street"),
+      house_number: get("house_number"),
+      postal_box: get("postal_box"),
+      zip: get("zip"),
+      city: get("city"),
+      country: get("country").toUpperCase(),
+    };
+    values[prefix + "_street"] = parts.street;
+    values[prefix + "_house_number"] = parts.house_number;
+    values[prefix + "_postal_box"] = parts.postal_box;
+    values[prefix + "_zip"] = parts.zip;
+    values[prefix + "_city"] = parts.city;
+    values[prefix + "_country"] = parts.country;
+    values[prefix === "billing" ? "billing_address" : "address"] = formatAddressParts(parts);
+  }
+
   function countryOptionsSorted() {
     return COUNTRY_CODES.slice().sort(function (a, b) {
       return countryName(a).localeCompare(countryName(b), "de");
@@ -48,39 +371,51 @@
   // buildCountryRow renders one country+price row of the shipping
   // per-country price editor (select + price input + remove button).
   function buildCountryRow(country, price) {
-    var wrap = document.createElement("div");
-    wrap.className = "country-price-row";
-    var select = document.createElement("select");
-    select.className = "country-price-select";
-    select.setAttribute("aria-label", "Zielland");
-    countryOptionsSorted().forEach(function (code) {
-      var option = document.createElement("option");
-      option.value = code;
-      option.textContent = countryFlag(code) + " " + countryName(code) + " (" + code + ")";
-      select.appendChild(option);
+    var row = document.createElement("div");
+    row.className = "country-price-row";
+    var picker = buildCountryPicker(country || "", function (code) {
+      hidden.value = code;
+      syncHidden();
     });
-    select.value = (country || "").toUpperCase();
+    picker.root.style.flex = "1";
+    picker.root.style.minWidth = "0";
+    var hidden = document.createElement("input");
+    hidden.type = "hidden";
+    hidden.className = "country-price-code";
+    hidden.value = (country || "").toUpperCase();
     var input = document.createElement("input");
     input.type = "number";
     input.className = "country-price-input";
     input.placeholder = "Preis (Rappen)";
     input.setAttribute("aria-label", "Preis in Rappen");
     input.value = price == null ? "" : String(price);
+    input.addEventListener("input", syncHidden);
     var remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "Entfernen";
-    remove.addEventListener("click", function () { wrap.remove(); });
-    wrap.appendChild(select);
-    wrap.appendChild(input);
-    wrap.appendChild(remove);
-    return wrap;
+    remove.addEventListener("click", function () { row.remove(); syncHidden(); });
+    row.appendChild(picker.root);
+    row.appendChild(hidden);
+    row.appendChild(input);
+    row.appendChild(remove);
+    // Keep the editor-level hidden mirror in sync (dialogFieldValues
+    // serializes from it).
+    function syncHidden() {
+      var editor = row.closest(".country-prices-editor");
+      if (!editor) return;
+      var mirror = editor.querySelector(".country-prices-hidden");
+      if (!mirror) return;
+      mirror.value = countryPriceRowsValue(editor);
+    }
+    return row;
   }
   // countryPriceRowsValue serializes the editor rows into the
   // country_prices JSON the backend expects.
   function countryPriceRowsValue(container) {
     var rows = [];
     container.querySelectorAll(".country-price-row").forEach(function (row) {
-      var country = row.querySelector(".country-price-select").value;
+      var codeInput = row.querySelector(".country-price-code");
+      var country = codeInput ? codeInput.value : "";
       var price = Number(row.querySelector(".country-price-input").value);
       if (country && !isNaN(price)) rows.push({ country: country, price: price });
     });
@@ -652,8 +987,8 @@
     opts.fields.forEach(function (f) {
       var label = document.createElement("label");
       var text = document.createElement("span");
-      text.textContent = f.label;
-      label.appendChild(text);
+      text.textContent = f.type === "address" ? "" : f.label;
+      if (f.type !== "address") label.appendChild(text);
       var input;
       if (f.type === "countryprices") {
         // Per-country price editor: rows of country select + price
@@ -678,6 +1013,13 @@
         hidden.name = f.name;
         hidden.className = "country-prices-hidden";
         input.appendChild(hidden);
+      } else if (f.type === "address") {
+        // Structured address group (street/house/postfach/PLZ/Ort/Land
+        // with searchable country select). Serialized by
+        // readAddressValues keyed by the group prefix (f.prefix).
+        var group = buildAddressField(f.prefix || "address", f.label, addressPartsFromData(f.value || {}, f.prefix || "address"));
+        group.setAttribute("data-address-field", f.name || "");
+        input = group;
       } else if (f.type === "select") {
         input = document.createElement("select");
         f.options.forEach(function (opt) {
@@ -723,6 +1065,10 @@
   }
   function dialogFieldValues() {
     var values = {};
+    // Structured address groups serialize themselves.
+    document.querySelectorAll("[data-address-prefix]").forEach(function (group) {
+      readAddressValues(group.parentElement || document, group.getAttribute("data-address-prefix"), values);
+    });
     var body = el("#dlg-body");
     dlgEditing.fields.forEach(function (f) {
       var input = body.querySelector("[name='" + f.name + "']");
@@ -1090,8 +1436,8 @@
         fields: [
           { name: "name", label: "Name", value: d.name || "" },
           { name: "email", label: "E-Mail", type: "email", value: d.email || "" },
-          { name: "address", label: "Lieferadresse", type: "textarea", rows: 3, value: d.address || "" },
-          { name: "billing_address", label: "Rechnungsadresse", type: "textarea", rows: 3, value: d.billing_address || "" },
+          { name: "address", label: "Lieferadresse", type: "address", prefix: "address", value: d },
+          { name: "billing_address", label: "Rechnungsadresse", type: "address", prefix: "billing", value: d },
           { name: "group", label: "Kundengruppe", value: d.group || "", hint: "z. B. stammkunden — Rabatte und Zahlungsarten können auf die Gruppe zielen." }
         ],
         save: function (values) {

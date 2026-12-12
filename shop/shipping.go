@@ -280,8 +280,14 @@ func upsertCustomer(ctx context.Context, objects site.FormObjects, input *checko
 		data["name"] = input.Name
 		data["email"] = input.Email
 		data["address"] = input.Address
+		for key, value := range input.Delivery.data("address") {
+			data[key] = value
+		}
 		if input.BillingAddress != "" {
 			data["billing_address"] = input.BillingAddress
+			for key, value := range input.Billing.data("billing") {
+				data[key] = value
+			}
 		}
 		return objects.Update(ctx, existing.ID, data)
 	}
@@ -298,8 +304,14 @@ func upsertCustomer(ctx context.Context, objects site.FormObjects, input *checko
 		"email":   input.Email,
 		"address": input.Address,
 	}
+	for key, value := range input.Delivery.data("address") {
+		data[key] = value
+	}
 	if input.BillingAddress != "" {
 		data["billing_address"] = input.BillingAddress
+		for key, value := range input.Billing.data("billing") {
+			data[key] = value
+		}
 	}
 	_, err = objects.Create(ctx, site.NewObject{
 		ParentID: &folder,

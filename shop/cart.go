@@ -238,6 +238,13 @@ func repriceCartCurrency(objects site.ObjectReader, lines []CartLine, code, emai
 			missing = append(missing, line.Product)
 			continue
 		}
+		// Visibility (Stufe 4): products hidden for this shopper
+		// (country/target) cannot enter the cart — same rule the
+		// catalog applies, re-checked server-side at repricing.
+		if !productVisibleFor(product.Data, "", email, group) {
+			missing = append(missing, line.Product)
+			continue
+		}
 		base, err := productPriceIn(product.Data, view.Currency, rates)
 		if err != nil {
 			missing = append(missing, line.Product)
@@ -335,6 +342,18 @@ type confirmPayload struct {
 	Email          string `json:"email"`
 	Address        string `json:"address"`
 	BillingAddress string `json:"billing_address"`
+	AddrStreet     string `json:"addr_street,omitempty"`
+	AddrHouse      string `json:"addr_house,omitempty"`
+	AddrBox        string `json:"addr_box,omitempty"`
+	AddrZip        string `json:"addr_zip,omitempty"`
+	AddrCity       string `json:"addr_city,omitempty"`
+	AddrCountry    string `json:"addr_country,omitempty"`
+	BillStreet     string `json:"bill_street,omitempty"`
+	BillHouse      string `json:"bill_house,omitempty"`
+	BillBox        string `json:"bill_box,omitempty"`
+	BillZip        string `json:"bill_zip,omitempty"`
+	BillCity       string `json:"bill_city,omitempty"`
+	BillCountry    string `json:"bill_country,omitempty"`
 	ShippingMethod string `json:"shipping_method"`
 	ShippingPrice  string `json:"shipping_price"`
 	Payment        string `json:"payment"`
@@ -405,6 +424,12 @@ func confirmLink(requestPath string, orderID int64, input *checkoutInput) string
 			Code: input.Code, Currency: input.Currency, Name: input.Name,
 			Email: input.Email, Address: input.Address,
 			BillingAddress: input.BillingAddress,
+			AddrStreet:     input.Delivery.Street, AddrHouse: input.Delivery.HouseNumber,
+			AddrBox: input.Delivery.PostalBox, AddrZip: input.Delivery.Zip,
+			AddrCity: input.Delivery.City, AddrCountry: input.Delivery.Country,
+			BillStreet: input.Billing.Street, BillHouse: input.Billing.HouseNumber,
+			BillBox: input.Billing.PostalBox, BillZip: input.Billing.Zip,
+			BillCity: input.Billing.City, BillCountry: input.Billing.Country,
 			ShippingMethod: input.ShippingMethod,
 			ShippingPrice:  strconv.FormatInt(input.ShippingAmount, 10),
 			Payment:        input.Payment,

@@ -389,22 +389,32 @@ func confirmForm(ctx context.Context, request site.FormRequest) (site.FormResult
 		// Unpublished order: fall back to the status-only patch data
 		// assembled from the values the confirm page submitted.
 		data := map[string]any{
-			"product":         strings.TrimSpace(request.Values.Get("product")),
-			"quantity":        strings.TrimSpace(request.Values.Get("quantity")),
-			"price":           strings.TrimSpace(request.Values.Get("price")),
-			"unit_price":      strings.TrimSpace(request.Values.Get("unit_price")),
-			"discounts":       strings.TrimSpace(request.Values.Get("discounts")),
-			"code":            strings.TrimSpace(request.Values.Get("code")),
-			"currency":        strings.TrimSpace(request.Values.Get("currency")),
-			"name":            strings.TrimSpace(request.Values.Get("name")),
-			"email":           strings.TrimSpace(request.Values.Get("email")),
-			"address":         strings.TrimSpace(request.Values.Get("address")),
-			"billing_address": strings.TrimSpace(request.Values.Get("billing_address")),
-			"shipping_method": strings.TrimSpace(request.Values.Get("shipping_method")),
-			"shipping_price":  strings.TrimSpace(request.Values.Get("shipping_price")),
-			"payment":         strings.TrimSpace(request.Values.Get("payment")),
-			"payment_note":    strings.TrimSpace(request.Values.Get("payment_note")),
-			"status":          "confirmed",
+			"product":              strings.TrimSpace(request.Values.Get("product")),
+			"quantity":             strings.TrimSpace(request.Values.Get("quantity")),
+			"price":                strings.TrimSpace(request.Values.Get("price")),
+			"unit_price":           strings.TrimSpace(request.Values.Get("unit_price")),
+			"discounts":            strings.TrimSpace(request.Values.Get("discounts")),
+			"code":                 strings.TrimSpace(request.Values.Get("code")),
+			"currency":             strings.TrimSpace(request.Values.Get("currency")),
+			"name":                 strings.TrimSpace(request.Values.Get("name")),
+			"email":                strings.TrimSpace(request.Values.Get("email")),
+			"address":              strings.TrimSpace(request.Values.Get("address")),
+			"billing_address":      strings.TrimSpace(request.Values.Get("billing_address")),
+			"address_street":       strings.TrimSpace(request.Values.Get("address_street")),
+			"address_house_number": strings.TrimSpace(request.Values.Get("address_house_number")),
+			"address_postal_box":   strings.TrimSpace(request.Values.Get("address_postal_box")),
+			"address_zip":          strings.TrimSpace(request.Values.Get("address_zip")),
+			"address_city":         strings.TrimSpace(request.Values.Get("address_city")),
+			"billing_street":       strings.TrimSpace(request.Values.Get("billing_street")),
+			"billing_house_number": strings.TrimSpace(request.Values.Get("billing_house_number")),
+			"billing_postal_box":   strings.TrimSpace(request.Values.Get("billing_postal_box")),
+			"billing_zip":          strings.TrimSpace(request.Values.Get("billing_zip")),
+			"billing_city":         strings.TrimSpace(request.Values.Get("billing_city")),
+			"shipping_method":      strings.TrimSpace(request.Values.Get("shipping_method")),
+			"shipping_price":       strings.TrimSpace(request.Values.Get("shipping_price")),
+			"payment":              strings.TrimSpace(request.Values.Get("payment")),
+			"payment_note":         strings.TrimSpace(request.Values.Get("payment_note")),
+			"status":               "confirmed",
 		}
 		// The signed payload wins over submitted fields: it was frozen
 		// at checkout time and cannot be tampered with.
@@ -420,6 +430,16 @@ func confirmForm(ctx context.Context, request site.FormRequest) (site.FormResult
 			data["email"] = payload.Email
 			data["address"] = payload.Address
 			data["billing_address"] = payload.BillingAddress
+			data["address_street"] = payload.AddrStreet
+			data["address_house_number"] = payload.AddrHouse
+			data["address_postal_box"] = payload.AddrBox
+			data["address_zip"] = payload.AddrZip
+			data["address_city"] = payload.AddrCity
+			data["billing_street"] = payload.BillStreet
+			data["billing_house_number"] = payload.BillHouse
+			data["billing_postal_box"] = payload.BillBox
+			data["billing_zip"] = payload.BillZip
+			data["billing_city"] = payload.BillCity
 			data["shipping_method"] = payload.ShippingMethod
 			data["shipping_price"] = payload.ShippingPrice
 			data["payment"] = payload.Payment
@@ -432,6 +452,24 @@ func confirmForm(ctx context.Context, request site.FormRequest) (site.FormResult
 			if err := json.Unmarshal([]byte(payload.CartItems), &items); err == nil {
 				data["cart_items"] = items
 			}
+		}
+		// Country keys only when set (empty option is rejected by
+		// the country field type); payload wins over submitted.
+		addrCountry := strings.ToUpper(strings.TrimSpace(request.Values.Get("address_country")))
+		billCountry := strings.ToUpper(strings.TrimSpace(request.Values.Get("billing_country")))
+		if payloadOK {
+			if payload.AddrCountry != "" {
+				addrCountry = payload.AddrCountry
+			}
+			if payload.BillCountry != "" {
+				billCountry = payload.BillCountry
+			}
+		}
+		if addrCountry != "" {
+			data["address_country"] = addrCountry
+		}
+		if billCountry != "" {
+			data["billing_country"] = billCountry
 		}
 		if err := request.Objects.Update(ctx, orderID, data); err != nil {
 			return site.FormResult{}, fmt.Errorf("confirm shop order: %w", err)
@@ -466,16 +504,21 @@ type checkoutInput struct {
 	Quantity       int
 	Name           string
 	Email          string
-	Address        string // delivery address
-	BillingAddress string // separate billing address (optional)
-	Code           string // submitted discount code (optional)
-	Price          string // minor units of the frozen order total (incl. shipping)
-	UnitPrice      string // minor units of the discounted unit price
-	UnitAmount     int64  // discounted unit price in minor units
-	TotalAmount    int64  // order total in minor units (goods + shipping)
-	GoodsAmount    int64  // goods total in minor units (without shipping)
-	Discounts      string // applied discount steps, comma separated
-	Currency       string // currency of the frozen prices
+	Address        string // formatted delivery address (legacy one-liner)
+	BillingAddress string // formatted billing address (optional)
+	// Structured parts (address_* / billing_* on the order and
+	// customer objects); Address/BillingAddress stay as the
+	// formatted display/migration form.
+	Delivery    AddressParts
+	Billing     AddressParts
+	Code        string // submitted discount code (optional)
+	Price       string // minor units of the frozen order total (incl. shipping)
+	UnitPrice   string // minor units of the discounted unit price
+	UnitAmount  int64  // discounted unit price in minor units
+	TotalAmount int64  // order total in minor units (goods + shipping)
+	GoodsAmount int64  // goods total in minor units (without shipping)
+	Discounts   string // applied discount steps, comma separated
+	Currency    string // currency of the frozen prices
 	// PositionsJSON is the frozen cart_items snapshot (signed into the
 	// confirmation link).
 	PositionsJSON  string
@@ -497,8 +540,8 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		Slug:           strings.TrimSpace(values.Get("product")),
 		Name:           strings.TrimSpace(values.Get("name")),
 		Email:          strings.TrimSpace(values.Get("email")),
-		Address:        strings.TrimSpace(values.Get("address")),
-		BillingAddress: strings.TrimSpace(values.Get("billing_address")),
+		Delivery:       addressFromValues(values, "address"),
+		Billing:        addressFromValues(values, "billing"),
 		Code:           strings.TrimSpace(values.Get("code")),
 		ShippingMethod: strings.TrimSpace(values.Get("shipping")),
 		Country:        strings.ToUpper(strings.TrimSpace(values.Get("country"))),
@@ -527,8 +570,16 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	if err != nil || address.Address != input.Email || len(input.Email) > 254 {
 		errors["email"] = "Bitte eine gültige E-Mail-Adresse eingeben."
 	}
+	// Structured delivery/billing addresses (address_* / billing_*).
+	// The legacy free-text fields stay required-compatible: a legacy
+	// submission seeds Street in addressFromValues, and the formatted
+	// String() feeds the legacy fields for mails/templates.
+	validateAddress(input.Delivery, "address", true, errors)
+	validateAddress(input.Billing, "billing", false, errors)
+	input.Address = input.Delivery.String()
+	input.BillingAddress = input.Billing.String()
 	if input.Address == "" || utf8.RuneCountInString(input.Address) > 500 {
-		errors["address"] = "Bitte eine Lieferadresse mit höchstens 500 Zeichen eingeben."
+		errors["address"] = "Bitte eine Lieferadresse eingeben."
 	}
 	if utf8.RuneCountInString(input.Code) > 50 {
 		errors["code"] = "Bitte einen Rabattcode mit höchstens 50 Zeichen eingeben."
@@ -536,11 +587,16 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	if utf8.RuneCountInString(input.BillingAddress) > 500 {
 		errors["billing_address"] = "Bitte eine Rechnungsadresse mit höchstens 500 Zeichen eingeben."
 	}
-	if utf8.RuneCountInString(input.ShippingMethod) > 100 {
-		errors["shipping"] = "Bitte eine Versandart wählen."
+	// Destination country: the structured address country wins; the
+	// dedicated Zielland select stays as the shipping input.
+	if input.Country == "" {
+		input.Country = input.Delivery.Country
 	}
 	if input.Country != "" && !isCountryCode(input.Country) {
 		errors["country"] = "Bitte ein gültiges Zielland wählen."
+	}
+	if utf8.RuneCountInString(input.ShippingMethod) > 100 {
+		errors["shipping"] = "Bitte eine Versandart wählen."
 	}
 	if input.Slug == "" {
 		errors["product"] = "Bitte ein Produkt wählen."
@@ -700,30 +756,53 @@ func checkoutForm(ctx context.Context, request site.FormRequest) (site.FormResul
 	if err != nil {
 		return site.FormResult{}, fmt.Errorf("order key: %w", err)
 	}
+	orderData := map[string]any{
+		"product":         input.Slug,
+		"quantity":        fmt.Sprint(input.Quantity),
+		"price":           input.Price,
+		"unit_price":      input.UnitPrice,
+		"discounts":       input.Discounts,
+		"code":            input.Code,
+		"currency":        input.Currency,
+		"name":            input.Name,
+		"email":           input.Email,
+		"address":         input.Address,
+		"billing_address": input.BillingAddress,
+		// Structured parts (address_*/billing_*): the formatted
+		// fields above stay for mails/legacy templates.
+		"address_street":       input.Delivery.Street,
+		"address_house_number": input.Delivery.HouseNumber,
+		"address_postal_box":   input.Delivery.PostalBox,
+		"address_zip":          input.Delivery.Zip,
+		"address_city":         input.Delivery.City,
+		"billing_street":       input.Billing.Street,
+		"billing_house_number": input.Billing.HouseNumber,
+		"billing_postal_box":   input.Billing.PostalBox,
+		"billing_zip":          input.Billing.Zip,
+		"billing_city":         input.Billing.City,
+		"shipping_method":      input.ShippingMethod,
+		"shipping_price":       strconv.FormatInt(input.ShippingAmount, 10),
+		"payment":              input.Payment,
+		"payment_note":         input.PaymentNote,
+		"status":               "open",
+		"cart_items":           cartDataField(input.Cart.Positions),
+	}
+	// Country keys only when a code is set (empty option is
+	// rejected by the country field type).
+	if input.Country != "" {
+		orderData["country"] = input.Country
+	}
+	if input.Delivery.Country != "" {
+		orderData["address_country"] = input.Delivery.Country
+	}
+	if input.Billing.Country != "" {
+		orderData["billing_country"] = input.Billing.Country
+	}
 	created, err := request.Objects.Create(ctx, site.NewObject{
 		ParentID: &folder,
 		Key:      key,
 		ClassKey: classOrder,
-		Data: map[string]any{
-			"product":         input.Slug,
-			"quantity":        fmt.Sprint(input.Quantity),
-			"price":           input.Price,
-			"unit_price":      input.UnitPrice,
-			"discounts":       input.Discounts,
-			"code":            input.Code,
-			"currency":        input.Currency,
-			"name":            input.Name,
-			"email":           input.Email,
-			"address":         input.Address,
-			"billing_address": input.BillingAddress,
-			"shipping_method": input.ShippingMethod,
-			"shipping_price":  strconv.FormatInt(input.ShippingAmount, 10),
-			"country":         input.Country,
-			"payment":         input.Payment,
-			"payment_note":    input.PaymentNote,
-			"status":          "open",
-			"cart_items":      cartDataField(input.Cart.Positions),
-		},
+		Data:     orderData,
 	})
 	if err != nil {
 		return site.FormResult{}, fmt.Errorf("create shop order: %w", err)

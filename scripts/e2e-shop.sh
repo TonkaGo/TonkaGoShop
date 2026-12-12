@@ -162,18 +162,27 @@ for entry in "shop/warenkorb:site/pages/shop-cart.html:Warenkorb" "shop/bestaeti
   # The create API derives the path from the parent chain; parent the new
   # page under the catalog document so it lands at /shop/<key> in the site.
   PARENT_ID=$(sql "SELECT id FROM documents WHERE template = 'site/pages/shop-catalog.html' AND published = true AND path LIKE '%/shop' ORDER BY length(path) DESC LIMIT 1")
-  RESP=$(curl -s -b "$JAR" -X POST "$API/documents" -H "X-CSRF-Token: $CSRF" \
-    -H 'Content-Type: application/json' \
-    -d "{\"site_id\":1,\"parent_id\":$PARENT_ID,\"key\":\"${path##*/}\",\"type\":\"page\",\"template\":\"$tpl\"}" || true)
-  echo "create ${path##*/}: $RESP" | head -c 300; echo
+  EXISTS=$(sql "SELECT count(*) FROM documents WHERE key = '${path##*/}' AND template = '$tpl'")
+  if [ "$EXISTS" = "0" ]; then
+    RESP=$(curl -s -b "$JAR" -X POST "$API/documents" -H "X-CSRF-Token: $CSRF" \
+      -H 'Content-Type: application/json' \
+      -d "{\"site_id\":1,\"parent_id\":$PARENT_ID,\"key\":\"${path##*/}\",\"type\":\"page\",\"template\":\"$tpl\"}" || true)
+    echo "create ${path##*/}: $RESP" | head -c 300; echo
+  fi
 done
 for tpl in site/pages/shop-cart.html site/pages/shop-confirm.html site/pages/shop-rental.html; do
-  ID=$(sql "SELECT id FROM documents WHERE template = '$tpl' AND path LIKE '/enroot/%' ORDER BY id DESC LIMIT 1")
+  ID=$(sql "SELECT id FROM documents WHERE template = '$tpl' AND path LIKE '%shop/%' ORDER BY id DESC LIMIT 1")
   if [ -z "$ID" ]; then ID=$(sql "SELECT id FROM documents WHERE template = '$tpl' ORDER BY id DESC LIMIT 1"); fi
   [ -n "$ID" ] && curl -s -o /dev/null -b "$JAR" -X POST "$API/documents/$ID/publish" \
     -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d '{}'
 done
 say "shop pages published"
+# Shop base path: derive from the published catalog document so the
+# script survives site-tree restructures (e.g. /shop -> /Demo Shop/shop).
+CATALOG_PATH=$(sql "SELECT path FROM documents WHERE template = 'site/pages/shop-catalog.html' AND published = true ORDER BY length(path) DESC LIMIT 1")
+[ -n "$CATALOG_PATH" ] || fail "no published shop catalog document"
+SHOP_PREFIX=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "$CATALOG_PATH")
+say "shop base path: $SHOP_PREFIX"
 # --- confirmation email document: seed editables so the mail body renders ---
 # (publish carries the editables payload, demo-setup pattern)
 CONFIRM_ID=$(sql "SELECT id FROM documents WHERE template = 'site/emails/shop-order-confirm.html' ORDER BY id DESC LIMIT 1")
@@ -193,18 +202,18 @@ fi
 sleep 2
 
 # --- catalog: product with resolved price ---
-CATALOG=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop")
+CATALOG=$(curl -s -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX")
 echo "$CATALOG" | grep -q "E2E Tonka-Bohne" || fail "catalog missing the product"
 echo "$CATALOG" | grep -q "CHF 24.50" || fail "catalog missing CHF 24.50"
 say "catalog renders product with CHF 24.50"
 
 # --- category filter ---
-CATEGORY=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop?category=bohnen")
+CATEGORY=$(curl -s -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX?category=bohnen")
 echo "$CATEGORY" | grep -q "E2E Tonka-Bohne" || fail "category filter lost the product"
 say "category filter works"
 
 # --- product page ---
-PRODUCT=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop/produkt?product=e2e-bohne")
+PRODUCT=$(curl -s -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX/produkt?product=e2e-bohne")
 echo "$PRODUCT" | grep -q "CHF 24.50" || fail "product page missing price"
 say "product page renders price"
 
@@ -226,26 +235,31 @@ curl -s -o /dev/null -b "$JAR" -X POST "$API/objects/$VARIANT_ID/publish" \
   -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' -d "{\"base_version\":$version}"
 INHERIT=$(sql "SELECT inherit_parent FROM objects WHERE id = $VARIANT_ID")
 [ "$INHERIT" = "t" ] || fail "variant is not an inherited child (inherit_parent=$INHERIT)"
-PRODUCT_PAGE=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop/produkt?product=e2e-bohne")
+PRODUCT_PAGE=$(curl -s -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX/produkt?product=e2e-bohne")
 echo "$PRODUCT_PAGE" | grep -q "E2E-BOH-F" || fail "product page missing variant sku"
-CATALOG_PAGE=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop")
+CATALOG_PAGE=$(curl -s -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX")
 if echo "$CATALOG_PAGE" | grep -q "E2E-BOH-F"; then fail "catalog leaks the variant"; fi
 say "variant flow works (automation + catalog filter)"
 
 # --- checkout GET issues the CSRF token ---
-curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/bestellung?product=e2e-bohne" > /tmp/shop-checkout.html
+curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX/bestellung?product=e2e-bohne" > /tmp/shop-checkout.html
 TOKEN=$(grep -o 'name="_csrf" value="[^"]*' /tmp/shop-checkout.html | cut -d'"' -f4)
 [ -n "$TOKEN" ] || fail "no csrf token on the checkout page"
 
 # --- checkout POST (2 pieces) ---
 CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST" \
-  -X POST "$BASE/shop/bestellung?product=e2e-bohne" \
+  -X POST "$BASE$SHOP_PREFIX/bestellung?product=e2e-bohne" \
   --data-urlencode "_csrf=$TOKEN" \
   --data-urlencode "product=e2e-bohne" \
   --data-urlencode "quantity=2" \
   --data-urlencode "name=Maria Muster" \
   --data-urlencode "email=$EMAIL" \
-  --data-urlencode "address=Musterstrasse 1, 8000 Zürich")
+  --data-urlencode "address=Musterstrasse 1, 8000 Zürich" \
+  --data-urlencode "address_street=Musterstrasse" \
+  --data-urlencode "address_house_number=1" \
+  --data-urlencode "address_zip=8000" \
+  --data-urlencode "address_city=Zürich" \
+  --data-urlencode "address_country=CH")
 case "$CODE" in
   200|303) ;;
   *) fail "checkout post -> $CODE" ;;
@@ -257,6 +271,12 @@ sleep 1
 ORDER_COUNT=$(sql "SELECT count(*) FROM objects o JOIN object_classes c ON c.id = o.class_id
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$EMAIL'")
 [ "$ORDER_COUNT" = "1" ] || fail "order rows = $ORDER_COUNT"
+STREET=$(sql "SELECT o.data->>'address_street' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$EMAIL'")
+[ "$STREET" = "Musterstrasse" ] || fail "order address_street = $STREET"
+ACCTRY=$(sql "SELECT o.data->>'address_country' FROM objects o JOIN object_classes c ON c.id = o.class_id
+  WHERE c.key = 'shop_order' AND o.data->>'email' = '$EMAIL'")
+[ "$ACCTRY" = "CH" ] || fail "order address_country = $ACCTRY"
 PRICE=$(sql "SELECT o.data->>'price' FROM objects o JOIN object_classes c ON c.id = o.class_id
   WHERE c.key = 'shop_order' AND o.data->>'email' = '$EMAIL'")
 CURRENCY=$(sql "SELECT o.data->>'currency' FROM objects o JOIN object_classes c ON c.id = o.class_id
@@ -284,12 +304,12 @@ say "confirmation mail received for $EMAIL"
 
 
 # --- checkout POST with discount code (1 piece, code -20%) ---
-curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/bestellung?product=e2e-bohne" > /tmp/shop-checkout2.html
+curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX/bestellung?product=e2e-bohne" > /tmp/shop-checkout2.html
 TOKEN2=$(grep -o 'name="_csrf" value="[^"]*' /tmp/shop-checkout2.html | cut -d'"' -f4)
 [ -n "$TOKEN2" ] || fail "no csrf token for the code checkout"
 CODE_EMAIL="code$STAMP@tonkago.test"
 CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST" \
-  -X POST "$BASE/shop/bestellung?product=e2e-bohne" \
+  -X POST "$BASE$SHOP_PREFIX/bestellung?product=e2e-bohne" \
   --data-urlencode "_csrf=$TOKEN2" \
   --data-urlencode "product=e2e-bohne" \
   --data-urlencode "quantity=1" \
@@ -316,11 +336,11 @@ say "code discount order stored (total $CPRICE $CURRENCY, code $CCODE)"
 
 # --- cart flow: add two products, checkout from the cart, confirm by link ---
 CART_EMAIL="cart$STAMP@tonkago.test"
-curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/warenkorb" > /tmp/shop-cart.html
+curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX/warenkorb" > /tmp/shop-cart.html
 CTOKEN=$(grep -o 'name="_csrf" value="[^"]*' /tmp/shop-cart.html | head -1 | cut -d'"' -f4)
 [ -n "$CTOKEN" ] || fail "no csrf token on the cart page"
 # Add 2 x e2e-bohne; the 303 redirect carries the signed cart token.
-LOC=$(curl -s -i -b "$JAR_SITE" -H "Host: $SITE_HOST" -X POST "$BASE/shop/warenkorb" \
+LOC=$(curl -s -i -b "$JAR_SITE" -H "Host: $SITE_HOST" -X POST "$BASE$SHOP_PREFIX/warenkorb" \
   --data-urlencode "_csrf=$CTOKEN" --data-urlencode "action=add" \
   --data-urlencode "product=e2e-bohne" --data-urlencode "quantity=2" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p' | head -1)
 case "$LOC" in *cart=*) ;; *) fail "add-to-cart redirect lacks cart token: $LOC" ;; esac
@@ -328,15 +348,15 @@ CARTOKEN=$(printf '%s' "$LOC" | sed -n 's/.*cart=\([^&]*\).*/\1/p' | python3 -c 
 [ -n "$CARTOKEN" ] || fail "cart token empty after add"
 say "cart token acquired from add redirect"
 # Cart page renders the repriced line.
-CARTPAGE=$(curl -s -b "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/warenkorb?cart=$CARTOKEN")
+CARTPAGE=$(curl -s -b "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX/warenkorb?cart=$CARTOKEN")
 echo "$CARTPAGE" | grep -q "44.10" || fail "cart page misses the discounted total"
 say "cart page renders discounted total CHF 44.10"
 # Checkout from the cart token (repriced server-side).
-curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/bestellung?cart=$CARTOKEN" > /tmp/shop-cart-checkout.html
+curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX/bestellung?cart=$CARTOKEN" > /tmp/shop-cart-checkout.html
 OTOKEN=$(grep -o 'name="_csrf" value="[^"]*' /tmp/shop-cart-checkout.html | head -1 | cut -d'"' -f4)
 [ -n "$OTOKEN" ] || fail "no csrf token on the cart checkout"
 CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST" \
-  -X POST "$BASE/shop/bestellung" \
+  -X POST "$BASE$SHOP_PREFIX/bestellung" \
   --data-urlencode "_csrf=$OTOKEN" \
   --data-urlencode "cart=$CARTOKEN" \
   --data-urlencode "product=e2e-bohne" \
@@ -365,13 +385,13 @@ CONFIRMPATH=$(printf '%s' "$CONFIRMPATH" | sed 's/&amp;/\&/g')
 ORDERPARAM=$(printf '%s' "$CONFIRMPATH" | sed -n 's/.*order=\([0-9]*\).*/\1/p')
 TOKENPARAM=$(printf '%s' "$CONFIRMPATH" | sed -n 's/.*token=\([^& ]*\).*/\1/p' | tr -d '\r' | sed 's/&amp;.*//')
 [ -n "$ORDERPARAM" ] && [ -n "$TOKENPARAM" ] || fail "confirm link params incomplete: $CONFIRMPATH"
-CONFIRMPAGE=$(curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/bestaetigung?order=$ORDERPARAM&token=$TOKENPARAM")
+CONFIRMPAGE=$(curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX/bestaetigung?order=$ORDERPARAM&token=$TOKENPARAM")
 # (the absolute mail link points at localhost:8080, same origin)
 echo "$CONFIRMPAGE" | grep -q "Bestellung bestätigen" || fail "confirm page does not show the confirm form"
 FTOKEN=$(echo "$CONFIRMPAGE" | grep -o 'name="_csrf" value="[^"]*' | head -1 | cut -d'"' -f4)
 [ -n "$FTOKEN" ] || fail "no csrf token on the confirm page"
 CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST" \
-  -X POST "$BASE/shop/bestaetigung?order=$ORDERPARAM&token=$TOKENPARAM" \
+  -X POST "$BASE$SHOP_PREFIX/bestaetigung?order=$ORDERPARAM&token=$TOKENPARAM" \
   --data-urlencode "_csrf=$FTOKEN" \
   --data-urlencode "order=$ORDERPARAM" \
   --data-urlencode "token=$TOKENPARAM" \
@@ -403,15 +423,15 @@ TO_D=$(date -d '+32 days' +%F)
 sql "DELETE FROM objects o USING object_classes c WHERE c.id = o.class_id AND c.key = 'shop_reservation' AND o.data->>'product' = 'e2e-bohrer'" >/dev/null
 sql "DELETE FROM objects o USING object_classes c WHERE c.id = o.class_id AND c.key = 'shop_reservation_contact' AND o.data->>'product' = 'e2e-bohrer'" >/dev/null
 # Availability GET (free window): 3 days at day rate 1200 = 3600.
-AVAIL=$(curl -s -H "Host: $SITE_HOST" "$BASE/shop/vermietung?product=e2e-bohrer&from=$FROM_D&to=$TO_D")
+AVAIL=$(curl -s -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX/vermietung?product=e2e-bohrer&from=$FROM_D&to=$TO_D")
 echo "$AVAIL" | grep -q "Frei" || fail "availability window not free"
 echo "$AVAIL" | grep -q "CHF 36.00" || fail "availability price wrong (want CHF 36.00)"
 say "availability renders free window with CHF 36.00"
 # Reservation POST (published so later checks see it).
-curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE/shop/vermietung?product=e2e-bohrer" > /tmp/shop-rental.html
+curl -s -c "$JAR_SITE" -H "Host: $SITE_HOST" "$BASE$SHOP_PREFIX/vermietung?product=e2e-bohrer" > /tmp/shop-rental.html
 RTOKEN=$(grep -o 'name="_csrf" value="[^"]*' /tmp/shop-rental.html | head -1 | cut -d'"' -f4)
 [ -n "$RTOKEN" ] || fail "no csrf token on the rental page"
-CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST"   -X POST "$BASE/shop/vermietung?product=e2e-bohrer"   --data-urlencode "_csrf=$RTOKEN"   --data-urlencode "product=e2e-bohrer"   --data-urlencode "from_date=$FROM_D"   --data-urlencode "to_date=$TO_D"   --data-urlencode "name=Maria Muster"   --data-urlencode "email=$RENTAL_EMAIL"   --data-urlencode "address=Musterstrasse 1, 8000 Zürich")
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST"   -X POST "$BASE$SHOP_PREFIX/vermietung?product=e2e-bohrer"   --data-urlencode "_csrf=$RTOKEN"   --data-urlencode "product=e2e-bohrer"   --data-urlencode "from_date=$FROM_D"   --data-urlencode "to_date=$TO_D"   --data-urlencode "name=Maria Muster"   --data-urlencode "email=$RENTAL_EMAIL"   --data-urlencode "address=Musterstrasse 1, 8000 Zürich")
 case "$CODE" in 200|303) ;; *) fail "reservation post -> $CODE" ;; esac
 sleep 1
 RPRICE=$(sql "SELECT o.data->>'price' FROM objects o JOIN object_classes c ON c.id = o.class_id
@@ -433,7 +453,7 @@ CLINK=$(sql "SELECT (SELECT o.data->>'reservation' FROM objects o JOIN object_cl
 [ "$CLINK" = "t" ] || fail "reservation contact not linked to its reservation"
 say "reservation stored (3 days, $RPRICE, published, PII on unpublished contact)"
 # Collision: overlapping window must be rejected with 422.
-CODE=$(curl -s -o /tmp/collision.html -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST"   -X POST "$BASE/shop/vermietung?product=e2e-bohrer"   --data-urlencode "_csrf=$RTOKEN"   --data-urlencode "product=e2e-bohrer"   --data-urlencode "from_date=$FROM_D"   --data-urlencode "to_date=$TO_D"   --data-urlencode "name=Maria Muster"   --data-urlencode "email=$RENTAL_EMAIL"   --data-urlencode "address=Musterstrasse 1, 8000 Zürich")
+CODE=$(curl -s -o /tmp/collision.html -w '%{http_code}' -b "$JAR_SITE" -H "Host: $SITE_HOST"   -X POST "$BASE$SHOP_PREFIX/vermietung?product=e2e-bohrer"   --data-urlencode "_csrf=$RTOKEN"   --data-urlencode "product=e2e-bohrer"   --data-urlencode "from_date=$FROM_D"   --data-urlencode "to_date=$TO_D"   --data-urlencode "name=Maria Muster"   --data-urlencode "email=$RENTAL_EMAIL"   --data-urlencode "address=Musterstrasse 1, 8000 Zürich")
 [ "$CODE" = "422" ] || fail "collision post -> $CODE (want 422)"
 grep -q "bereits belegt" /tmp/collision.html || fail "collision error text missing"
 say "collision rejected with 422"

@@ -121,6 +121,40 @@ Bestellung nicht (Feldfehler `shipping`). Die Bestellung friert
 `country` ein (Feld an `shop_order`). Tests:
 `TestShippingCountryPricesAndRestrictions`,
 `TestCheckoutCountryShipping`.
+
+### Strukturierte Adressen + globale Picker (Studio & Shop-Admin)
+
+Adressen sind strukturiert gespeichert: `<prefix>_street`,
+`<prefix>_house_number`, `<prefix>_postal_box`, `<prefix>_zip`,
+`<prefix>_city`, `<prefix>_country` (Prefixe `address` und
+`billing`) — an `shop_order` und `shop_customer` (Live migriert;
+Legacy-Freitext `address`/`billing_address` bleibt als formatierte
+Einzeiler-Version für Mails/Templates). Der Checkout
+(`shop-checkout.html` im Skeleton) fragt die Teile einzeln ab; das
+Backend validiert (`shop/address.go`: Längen-Caps; strukturiert
+übermittelte Adressen verlangen PLZ+Ort; reine Freitext-Adressen
+bleiben gültig), leitet `country` aus der Lieferadresse ab und
+friert die Teile auf der Bestellung ein (auch signiert im
+Bestätigungs-Payload). Die Kundenpflege im Shop-Admin und das
+Studio (`AddressFields.tsx`, Feldtyp-Editoren) zeigen dieselbe
+Gruppe: Strasse+Hausnummer, Postfach, PLZ+Ort+Land.
+
+**Ein globaler Länder-/Sprach-Selector überall:** Studio
+`CountryPicker`/`LanguagePicker` (Combobox: Suche im Feld,
+Flaggen-Crests als echte SVGs aus `lipis/flag-icons`, 278 Assets,
+`scripts/fetch-flags.sh`; `en` ohne Region zeigt GB; Listen öffnen
+nach oben, wenn unten kein Platz ist — `PickerPopover`).
+Der Shop-Admin spiegelt die Combobox in `admin.js`
+(`buildCountryPicker`, gleiche Flip-Geometrie) und nutzt sie in
+der Adressgruppe und in den Länderpreis-Zeilen. Die
+Sprach-Anlage (`/admin/languages/new`) bietet alle 190 ISO-639-1-
+Sprachen plus Regionalvarianten mit Flaggen; die Sprachen-Sidebar
+zeigt die Flagge statt der Erdkugel.
+
+**Admin-Dialoge:** Alle Shop-Settings-Dialoge folgen dem
+Studio-Modal + `modal-form`-Feldlayout (`.field`-Klassen,
+Studio-Tokens in `shop.css`): Header mit Schliessen, scrollbarer
+Body, Footer-Aktionsleiste — einheitlich in allen Tabs.
 - `admin.js` ist ohne Bundler; Syntaxprüfung z. B. mit
   `bun build admin.js --target=browser --outfile=/tmp/x.js`.
 

@@ -137,8 +137,16 @@ func catalogData(objects site.ObjectReader, activeCategory string) (map[string]a
 
 // catalogDataIn is catalogData priced in an explicit currency
 // (shopper-selected; conversion via stored rates when a product
-// lacks the price_<ccy> field).
+// lacks the price_<ccy> field). Products hidden for the anonymous
+// shopper (country-restricted or customer/group-targeted, see
+// productVisibleFor) never reach the catalog.
 func catalogDataIn(objects site.ObjectReader, activeCategory, currency string) (map[string]any, error) {
+	return catalogDataVisible(objects, activeCategory, currency, "", "", "")
+}
+
+// catalogDataVisible is catalogDataIn additionally filtered by
+// product visibility for a known shopper (country/email/group).
+func catalogDataVisible(objects site.ObjectReader, activeCategory, currency, country, email, group string) (map[string]any, error) {
 	if currency == "" {
 		currency = defaultShopCurrency()
 	}
@@ -155,6 +163,11 @@ func catalogDataIn(objects site.ObjectReader, activeCategory, currency string) (
 		// Inherited children are the product's variants; they belong to
 		// the product detail page, not the catalog.
 		if object.InheritParent {
+			continue
+		}
+		// Visibility (Stufe 4): country/target-restricted products
+		// stay out of the catalog for shoppers they do not apply to.
+		if !productVisibleFor(object.Data, country, email, group) {
 			continue
 		}
 		views = append(views, ProductView{Object: object, Price: applyCatalogDiscounts(priceViewIn(object.Data, currency, rates), discounts)})
