@@ -1,0 +1,42 @@
+{{define "content"}}
+<section class="panel">
+  <h2>Währungen & Wechselkurse</h2>
+  <p class="hint">Die Shop-Default-Währung kommt aus der Umgebung
+  (<code>TONKAGO_SHOP_CURRENCY</code>, Standard CHF). Produkte tragen
+  ihren Preis in der Default-Währung (<code>price</code>) und
+  optional je weiterer Währung (<code>price_eur</code>,
+  <code>price_usd</code> …). Fehlt ein Produktpreis in der
+  gewählten Währung, rechnet der Shop mit dem hier gespeicherten
+  Kurs um (kein Live-Abruf). Der Checkout friert die gewählte
+  Währung auf der Bestellung ein. <strong>Wichtig:</strong> Nur
+  <em>veröffentlichte</em> Kurse wirken im Shop — Entwurfskurse
+  ("unveröffentlicht angelegt") bitte im Studio veröffentlichen
+  (↗-Icon) oder hier nach dem Anlegen publizieren.</p>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Suche (Von, Nach, Schlüssel) &hellip;" aria-label="Suche">
+    <button id="reload" type="button">Aktualisieren</button>
+    <button id="create" type="button" class="primary">Kurs anlegen</button>
+  </div>
+  <div id="list" class="muted">Lade Wechselkurse &hellip;</div>
+</section>
+{{template "settings-dialog" .}}
+{{end}}
+
+{{define "settings-dialog"}}
+<div id="settings-dialog" class="studio-modal-backdrop studio-modal-hidden" hidden>
+  <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <header class="studio-modal-header">
+      <h2 id="dlg-title">Bearbeiten</h2>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen">&#215;</button>
+    </header>
+    <div class="studio-modal-body">
+      <p id="dlg-meta" class="muted"></p>
+      <div id="dlg-body"></div>
+    </div>
+    <footer class="studio-modal-footer">
+      <button id="dlg-cancel" type="button">Abbrechen</button>
+      <button id="dlg-save" type="button" class="primary">Speichern</button>
+    </footer>
+  </div>
+</div>
+{{end}}

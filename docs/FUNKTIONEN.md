@@ -39,6 +39,7 @@ DOM-Element/Pfad).
 | **Rabatte** | `discounts.html` | CRUD `shop_discount` (Art, Prozent, Menge, Zeitraum, Code, Ziel, aktiv) | **neu** |
 | **Kunden** | `customers.html` | Bearbeiten von `shop_customer` (Name, E-Mail, Adressen, Kundengruppe) | **neu** |
 | **Zahlungen** | `payments.html` | CRUD `shop_payment` (Anbieter, Label, Ziel, aktiv) | **neu** |
+| **Währungen** | `currencies.html` | CRUD `shop_currency` (Von/Nach/Rate; nur veröffentlichte Kurse wirken) | **neu** |
 | **Einlösungen** | `redemptions.html` | Ledger `shopredemption` (lesend) | **neu** |
 
 Hinweise für die neuen Seiten:
@@ -132,6 +133,7 @@ Bestellung nicht (Feldfehler `shipping`). Die Bestellung friert
 | Preise/Rabatte | `pricing.go` | `Price` (Minor Units), Rabattarten `quantity`/`period`/`code`, Ziel (alle/Kunde/Gruppe), Einlösungs-Ledger mit Cap |
 | Miete | `rental.go` | Mietpreise, Verfügbarkeit/Kollision, Reservierungsformular + Mail |
 | Versand | `shipping.go` | `ShippingMethod` + Gewichte-Staffel + Zielländer/Preise pro Land, Kunden-Upsert |
+| Währungen | `currency.go` | `shop_currency`-Kurse, `convertAmount`, `productPriceIn` (Feld → Umrechnung → Fehler), `shopCurrencies` |
 | Zahlungen | `payments.go` | Anbieter-Registry (`invoice`/`prepay`/`installment`), `loadPaymentMethods` (Ziel alle/Kunde/Gruppe, Fallback Rechnung) |
 | Katalog | `catalog.go` | Produkt-/Kategorie-Views, Rabatt-Laden, `customerForEmail` |
 
@@ -142,6 +144,7 @@ Bestellung nicht (Feldfehler `shipping`). Die Bestellung friert
 | `TONKAGO_SHOP_CART_SECRET` | HMAC-Secret für Warenkorb-/Bestätigungs-Tokens (Produktion: starke Entropy setzen) |
 | `TONKAGO_SHOP_SITE_URL` | Absolute Basis für Links in Bestellmails |
 | `TONKAGO_SHOP_ORDER_DOCUMENT_ID` | E-Mail-Dokument für Bestätigungs-/Tracking-Mails |
+| `TONKAGO_SHOP_CURRENCY` | Shop-Default-Währung (Standard CHF; weitere über `price_<ccy>`/Kurse) |
 
 ## Offene Wünsche / Nächste Schritte
 
@@ -154,12 +157,17 @@ Shop nutzt nur Stufe 1, ein internationaler B2B-Shop alle.
 1. **Länder/Versand** *(gebaut)*: Zielländer + Preise pro Land an
    Versandarten, Länder-Selector als Core-Feldtypen
    `country`/`countries` mit Studio-Picker (Suche + Flaggen).
-2. **Währungen**: Shop-Default-Währung (Einstellung) + Preise je
-   Produkt und Währung (z. B. `price` CHF, `price_eur` — Muster
-   existiert) **oder** Auto-Umrechnung mit gespeicherten Kursen
-   (`shop_currency`: Kurs je Paar, kein Live-Abruf; Fallback-
-   Kette Produktpreis → Umrechnung → Default). Checkout-Währungs-
-   auswahl; Versand-/Rabattbeträge folgen der Bestellwährung.
+2. **Währungen** *(gebaut)*: Shop-Default-Währung
+   (`TONKAGO_SHOP_CURRENCY`, Default CHF) + Preise je Produkt und
+   Währung (`price`, `price_eur`, …) **und** Auto-Umrechnung mit
+   gespeicherten Kursen (`shop_currency`: Kurs je Paar, kein
+   Live-Abruf; Fallback-Kette Produktpreis → Umrechnung →
+   Fehler/„nicht angeboten“). Checkout-Währungsauswahl
+   (`currency`, eingefroren auf der Bestellung); Katalog/Produkt/
+   Warenkorb/Checkout preisen in der gewählten Währung.
+   **Nur veröffentlichte Kurse wirken** (site-Reader sieht nur
+   Publiziertes) — im Shop-Admin (Tab *Währungen*) anlegen und im
+   Studio veröffentlichen.
 3. **Mehrwertsteuer**: Netto/Brutto je Produkt + Satz je Land
    (CH 8.1 %, DE 19 % …); Firma/Gruppe steuerbefreit (B2B, Reverse-
    Charge als 0-%-Satz). Checkout zeigt Netto + Steueranteil,
@@ -182,7 +190,7 @@ Shop nutzt nur Stufe 1, ein internationaler B2B-Shop alle.
    verschwindet in der Shop-Admin, Backend validiert trotzdem
    serverseitig. Hält die Oberfläche für Endkunden klein.
 
-**Empfehlung Reihenfolge:** 2 (Währungen) → 4 (Sichtbarkeit/
+**Empfehlung Reihenfolge:** 2 (Währungen, gebaut) → 4 (Sichtbarkeit/
 Filter, inkl. Zahlungs-Land-Ziel) → 5 (Versand-Kategorien) →
 3 (MwSt) → 6 (Feature-Schalter). Begründung: Währung+Filter
 entsperren die meisten echten Shops; MwSt ist buchhalterisch
@@ -215,9 +223,14 @@ heikel und gehört erst mit sauberem Netto/Brutto-Modell.
 - `go test ./...` im Bundle und im Skeleton: grün (inkl.
   `TestCheckoutTargetedDiscountAndPayment`,
   `TestLoadPaymentMethodsFallbackAndTargets`,
-  `TestDiscountTargetCustomerAndGroup`).
+  `TestDiscountTargetCustomerAndGroup`,
+  `TestCurrencyConversionAndFallback`,
+  `TestCheckoutCurrencySelection`, `TestShopCurrenciesDiscovery`).
 - `bun build` Syntaxprüfung von `admin.js`: grün.
-- Live-Prüfung gegen die Instanz auf 8080: Länder-Versand
+- Live-Prüfung gegen die Instanz auf 8080: Währungen (Klasse
+  `shop_currency` + Kurs CHF→EUR 1.10 veröffentlicht; Katalog/
+  Checkout in EUR umgerechnet, z. B. *EUR 26.95* statt CHF 24.50;
+  nur veröffentlichte Kurse wirken), Länder-Versand
   (Objekte mit `countries`/`country_prices` anlegen →
   `countries: option`-Validierung → Löschen 204), Checkout
   (`demo.com/bestellung` mit Zielland-Select), Feldtypen

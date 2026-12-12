@@ -209,11 +209,22 @@ func repriceCartFor(objects site.ObjectReader, lines []CartLine, code, email str
 }
 
 func repriceCartIdentity(objects site.ObjectReader, lines []CartLine, code, email, group string) (CartView, []string) {
-	view := CartView{Currency: currentCurrencyEnv(), Empty: true}
+	return repriceCartCurrency(objects, lines, code, email, group, defaultShopCurrency())
+}
+
+// repriceCartCurrency is repriceCartIdentity priced in an explicit
+// currency (shopper-selected): product prices resolve via
+// price_<ccy> fields first, then stored-rate conversion.
+func repriceCartCurrency(objects site.ObjectReader, lines []CartLine, code, email, group, currency string) (CartView, []string) {
+	if currency == "" {
+		currency = defaultShopCurrency()
+	}
+	view := CartView{Currency: currency, Empty: true}
 	if len(lines) == 0 {
 		return view, nil
 	}
 	discounts := loadDiscounts(objects)
+	rates := exchangeRates(objects)
 	var missing []string
 	steps := map[string]bool{}
 	for _, line := range lines {
@@ -227,7 +238,7 @@ func repriceCartIdentity(objects site.ObjectReader, lines []CartLine, code, emai
 			missing = append(missing, line.Product)
 			continue
 		}
-		base, err := productPrice(product.Data, view.Currency)
+		base, err := productPriceIn(product.Data, view.Currency, rates)
 		if err != nil {
 			missing = append(missing, line.Product)
 			continue

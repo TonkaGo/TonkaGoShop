@@ -76,6 +76,8 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 		templateName = "customers.html"
 	case strings.HasSuffix(path, "/payments"):
 		templateName = "payments.html"
+	case strings.HasSuffix(path, "/currencies"):
+		templateName = "currencies.html"
 	case strings.HasSuffix(path, "/redemptions"):
 		templateName = "redemptions.html"
 	}

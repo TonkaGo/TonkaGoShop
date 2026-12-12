@@ -1275,6 +1275,122 @@
     dlgEditing.load = load;
     load();
   }
+
+  // --- Währungen & Wechselkurse (shop_currency) ---
+  function initCurrencies() {
+    var list = el("#list"), q = el("#q");
+    var rows = [];
+    function render() {
+      var term = (q.value || "").toLowerCase();
+      var shown = rows.filter(function (r) {
+        if (!term) return true;
+        var d = r.data || {};
+        return ((d.from || "") + " " + (d.to || "") + " " + r.key).toLowerCase().indexOf(term) >= 0;
+      });
+      if (!rows.length) {
+        list.innerHTML = '<p class="muted">Noch keine Wechselkurse angelegt — Produkte ohne Preis in der gewählten Währung werden dann nicht angeboten. Legen Sie z. B. CHF→EUR an.</p>';
+        return;
+      }
+      if (!shown.length) {
+        list.innerHTML = '<p class="muted">Keine Wechselkurse gefunden.</p>';
+        return;
+      }
+      var html = "<table><thead><tr><th>Kurs</th><th>Von</th><th>Nach</th><th>Rate</th><th></th></tr></thead><tbody>";
+      shown.forEach(function (r) {
+        var d = r.data || {};
+        html += "<tr>" +
+          "<td><strong>" + esc(r.key) + "</strong></td>" +
+          "<td><code>" + esc(d.from || "") + "</code></td>" +
+          "<td><code>" + esc(d.to || "") + "</code></td>" +
+          "<td>" + esc(d.rate != null ? d.rate : "") + "</td>" +
+          '<td>' + openObjectBtn(r.id, "Wechselkurs im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
+            '<button type="button" data-del="' + r.id + '">Löschen</button></td>' +
+          "</tr>";
+      });
+      html += "</tbody></table>";
+      list.innerHTML = html;
+      list.querySelectorAll("[data-edit]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var row = rows.filter(function (r) { return String(r.id) === btn.getAttribute("data-edit"); })[0];
+          openEdit(row);
+        });
+      });
+      list.querySelectorAll("[data-del]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-del");
+          var row = rows.filter(function (r) { return String(r.id) === id; })[0];
+          if (!window.confirm("Wechselkurs «" + row.key + "» löschen?")) return;
+          btn.disabled = true;
+          deleteObject(id).then(function () {
+            notice("Wechselkurs gelöscht.", "success");
+            load();
+          }).catch(function (e) {
+            notice("Löschen fehlgeschlagen: " + e.message, "error");
+            btn.disabled = false;
+          });
+        });
+      });
+    }
+    function openEdit(row) {
+      var d = row.data || {};
+      openSettingsDialog({
+        title: "Wechselkurs bearbeiten",
+        meta: row.key,
+        fields: [
+          { name: "from", label: "Von (Währung)", value: d.from || "" },
+          { name: "to", label: "Nach (Währung)", value: d.to || "" },
+          { name: "rate", label: "Rate (Multiplikator)", value: d.rate, hint: "CHF→EUR 1.10 bedeutet: 1 CHF = 1.10 EUR.", parse: function (v) { return v === "" ? 0 : Number(v); } }
+        ],
+        save: function (values) {
+          values.from = (values.from || "").toUpperCase();
+          values.to = (values.to || "").toUpperCase();
+          return saveObject(row.id, values, "currency").then(function () {
+            notice("Wechselkurs gespeichert.", "success");
+          });
+        }
+      });
+    }
+    function openCreate() {
+      openSettingsDialog({
+        title: "Wechselkurs anlegen",
+        meta: "Wird unveröffentlicht angelegt — nur veröffentlichte Kurse wirken im Shop (↗-Icon → Veröffentlichen). Die Umkehrung wird automatisch abgeleitet.",
+        fields: [
+          { name: "key", label: "Schlüssel", value: "", hint: "z. B. chf-eur." },
+          { name: "from", label: "Von (Währung)", value: "CHF" },
+          { name: "to", label: "Nach (Währung)", value: "EUR" },
+          { name: "rate", label: "Rate (Multiplikator)", value: 1.10, parse: function (v) { return v === "" ? 0 : Number(v); } }
+        ],
+        save: function (values) {
+          var key = slugKey(values.key);
+          delete values.key;
+          values.from = (values.from || "").toUpperCase();
+          values.to = (values.to || "").toUpperCase();
+          return createRootObject("shop_currency", key, values).then(function () {
+            notice("Wechselkurs «" + key + "» angelegt.", "success");
+          });
+        }
+      });
+    }
+    function load() {
+      clearNotice();
+      list.textContent = "Lade Wechselkurse …";
+      gridAll("shop_currency").then(function (items) {
+        rows = items;
+        render();
+      }).catch(function (e) {
+        list.innerHTML = "";
+        notice("Wechselkurse konnten nicht geladen werden: " + e.message, "error");
+      });
+    }
+    el("#reload").addEventListener("click", load);
+    var createBtn = el("#create");
+    if (createBtn) createBtn.addEventListener("click", openCreate);
+    if (q) q.addEventListener("input", render);
+    bindSettingsDialog();
+    dlgEditing = dlgEditing || {};
+    dlgEditing.load = load;
+    load();
+  }
   loadCSRF().then(function () {
     if (el("#published")) initProducts();
     if (el("#status")) {
@@ -1286,6 +1402,7 @@
       else if (location.pathname.indexOf("/discounts") >= 0) initDiscounts();
       else if (location.pathname.indexOf("/customers") >= 0) initCustomers();
       else if (location.pathname.indexOf("/payments") >= 0) initPayments();
+      else if (location.pathname.indexOf("/currencies") >= 0) initCurrencies();
     }
     if (el("[data-redemptions]")) initRedemptions();
     if (location.pathname.indexOf("/payments") >= 0) initPayments();

@@ -10,6 +10,7 @@ export function init(sdk) {
     { key: "discounts", label: "Rabatte", icon: "percent", route: "/admin/plugins/shop/discounts" },
     { key: "customers", label: "Kunden", icon: "people", route: "/admin/plugins/shop/customers" },
     { key: "payments", label: "Zahlungen", icon: "payment", route: "/admin/plugins/shop/payments" },
+    { key: "currencies", label: "Währungen", icon: "currency_exchange", route: "/admin/plugins/shop/currencies" },
     { key: "redemptions", label: "Einlösungen", icon: "confirmation_number", route: "/admin/plugins/shop/redemptions" },
   ];
 

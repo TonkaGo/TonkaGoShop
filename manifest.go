@@ -57,6 +57,7 @@ var BundleManifest = tonkago.BundleManifest{
 		{Method: "GET", Path: "/admin/plugins/shop/discounts"},
 		{Method: "GET", Path: "/admin/plugins/shop/customers"},
 		{Method: "GET", Path: "/admin/plugins/shop/payments"},
+		{Method: "GET", Path: "/admin/plugins/shop/currencies"},
 		{Method: "GET", Path: "/admin/plugins/shop/redemptions"},
 	},
 	ClassKeys: []string{"Product", "CartItem", "Cart", "Order"},

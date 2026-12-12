@@ -91,9 +91,15 @@ func displayTitle(object site.Object) string {
 }
 
 // priceView resolves the price view for one object (products and
-// variants share the same fields).
+// variants share the same fields) in the shop default currency.
 func priceView(data map[string]any) PriceView {
-	price, err := productPrice(data, currentCurrencyEnv())
+	return priceViewIn(data, defaultShopCurrency(), nil)
+}
+
+// priceViewIn resolves the price view in an explicit currency with
+// the conversion fallback (nil rates = no conversion).
+func priceViewIn(data map[string]any, currency string, rates map[string]map[string]float64) PriceView {
+	price, err := productPriceIn(data, currency, rates)
 	view := PriceView{Price: price}
 	view.Format = price.String()
 	if err != nil {
@@ -126,7 +132,17 @@ func applyCatalogDiscounts(view PriceView, discounts []Discount) PriceView {
 // catalogData builds the view data for the catalog page: categories
 // tree, product views with prices, and the active category (if any).
 func catalogData(objects site.ObjectReader, activeCategory string) (map[string]any, error) {
-	currency := currentCurrencyEnv()
+	return catalogDataIn(objects, activeCategory, defaultShopCurrency())
+}
+
+// catalogDataIn is catalogData priced in an explicit currency
+// (shopper-selected; conversion via stored rates when a product
+// lacks the price_<ccy> field).
+func catalogDataIn(objects site.ObjectReader, activeCategory, currency string) (map[string]any, error) {
+	if currency == "" {
+		currency = defaultShopCurrency()
+	}
+	rates := exchangeRates(objects)
 	page, err := objects.List(context.Background(), site.ObjectFilter{
 		ClassKey: classProduct, Order: "title asc", PerPage: 100,
 	})
@@ -141,7 +157,7 @@ func catalogData(objects site.ObjectReader, activeCategory string) (map[string]a
 		if object.InheritParent {
 			continue
 		}
-		views = append(views, ProductView{Object: object, Price: applyCatalogDiscounts(priceView(object.Data), discounts)})
+		views = append(views, ProductView{Object: object, Price: applyCatalogDiscounts(priceViewIn(object.Data, currency, rates), discounts)})
 	}
 	// Category filter: a product matches when its categories
 	// multiselect contains the requested key.

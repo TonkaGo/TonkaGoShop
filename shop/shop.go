@@ -45,7 +45,8 @@ func Registrations() []site.Registration {
 // catalogPage lists the published products with resolved prices and
 // the category tree; ?category=<key> filters the product list.
 func catalogPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
-	data, err := catalogData(request.Objects, strings.TrimSpace(request.Query.Get("category")))
+	currency := requestedCurrency(request.Objects, request.Query.Get("currency"))
+	data, err := catalogDataIn(request.Objects, strings.TrimSpace(request.Query.Get("category")), currency)
 	if err != nil {
 		return nil, err
 	}
@@ -54,6 +55,7 @@ func catalogPage(ctx context.Context, request site.PageRequest) (map[string]any,
 		"Categories": data["Categories"],
 		"Category":   data["Category"],
 		"Currency":   data["Currency"],
+		"Currencies": shopCurrencies(request.Objects),
 	}, nil
 }
 
@@ -82,12 +84,16 @@ func productPage(ctx context.Context, request site.PageRequest) (map[string]any,
 	}
 	productVariants := variants.Items
 	related := relatedProducts(ctx, request.Objects, object.Key)
+	// ProductPageCurrencyIn is the currency-aware twin used by
+	// productPage below; keep the default-currency shape for the
+	// legacy callers that pass no ?currency= (priceView defaults).
+	currency := requestedCurrency(request.Objects, request.Query.Get("currency"))
 	return map[string]any{
 		"Product":  object,
-		"Price":    applyCatalogDiscounts(priceView(object.Data), loadDiscounts(request.Objects)),
+		"Price":    applyCatalogDiscounts(priceViewIn(object.Data, currency, exchangeRates(request.Objects)), loadDiscounts(request.Objects)),
 		"Variants": productVariants,
 		"Related":  related,
-		"Currency": currentCurrencyEnv(),
+		"Currency": currency,
 	}, nil
 }
 
@@ -212,7 +218,9 @@ func editorialRelated(objects site.ObjectReader, product *site.Object) []Product
 // ?product=&quantity= pair).
 func checkoutPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
 	lines := parseCartLines(request.Query)
-	cart, _ := repriceCart(request.Objects, lines, strings.TrimSpace(request.Query.Get("code")))
+	currency := requestedCurrency(request.Objects, request.Query.Get("currency"))
+	cart, _ := repriceCartCurrency(request.Objects, lines,
+		strings.TrimSpace(request.Query.Get("code")), "", "", currency)
 	methods := loadShippingMethods(request.Objects)
 	weight := cartWeight(request.Objects, cart)
 	for i := range methods {
@@ -232,6 +240,7 @@ func checkoutPage(ctx context.Context, request site.PageRequest) (map[string]any
 	data := map[string]any{
 		"Cart":            cart,
 		"Currency":        cart.Currency,
+		"Currencies":      shopCurrencies(request.Objects),
 		"ShippingMethods": methods,
 		"Countries":       shopCountryList(),
 		"PaymentMethods":  paymentMethods,
@@ -245,7 +254,7 @@ func checkoutPage(ctx context.Context, request site.PageRequest) (map[string]any
 		}
 		data["Product"] = object
 		if object != nil {
-			data["Price"] = applyCatalogDiscounts(priceView(object.Data), loadDiscounts(request.Objects))
+			data["Price"] = applyCatalogDiscounts(priceViewIn(object.Data, currency, exchangeRates(request.Objects)), loadDiscounts(request.Objects))
 		}
 	}
 	return data, nil
@@ -255,11 +264,14 @@ func checkoutPage(ctx context.Context, request site.PageRequest) (map[string]any
 // form target. Adding happens over the cart form (POST).
 func cartPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
 	lines := parseCartLines(request.Query)
-	cart, missing := repriceCart(request.Objects, lines, strings.TrimSpace(request.Query.Get("code")))
+	currency := requestedCurrency(request.Objects, request.Query.Get("currency"))
+	cart, missing := repriceCartCurrency(request.Objects, lines,
+		strings.TrimSpace(request.Query.Get("code")), "", "", currency)
 	return map[string]any{
-		"Cart":     cart,
-		"Currency": cart.Currency,
-		"Missing":  missing,
+		"Cart":       cart,
+		"Currency":   cart.Currency,
+		"Currencies": shopCurrencies(request.Objects),
+		"Missing":    missing,
 	}, nil
 }
 
@@ -494,6 +506,13 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		// this shopper; the submitted key ("" = first available)
 		// comes from the checkout form's payment select.
 		Payment: strings.TrimSpace(values.Get("payment")),
+		// Currency: the shopper-selected checkout currency (known
+		// shop currencies only); empty = shop default. Validated
+		// below against shopCurrencies.
+		Currency: strings.ToUpper(strings.TrimSpace(values.Get("currency"))),
+	}
+	if input.Currency == "" {
+		input.Currency = defaultShopCurrency()
 	}
 	quantity, err := strconv.Atoi(strings.TrimSpace(values.Get("quantity")))
 	if err != nil || quantity < 1 || quantity > 99 {
@@ -549,14 +568,28 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	input.Lines = lines
 	// Targeted discounts (one customer / one group) resolve against
 	// the submitted checkout e-mail; the group comes from the stored
-	// shop_customer record for that e-mail.
-	cart, _ := repriceCartFor(objects, lines, input.Code, input.Email)
+	// shop_customer record for that e-mail. Pricing runs in the
+	// shopper-selected currency (validated against the shop's known
+	// currencies; unknown codes are a field error).
+	currencyKnown := false
+	for _, known := range shopCurrencies(objects) {
+		if known == input.Currency {
+			currencyKnown = true
+			break
+		}
+	}
+	if !currencyKnown {
+		errors["currency"] = "Bitte eine verfügbare Währung wählen."
+		return input, errors, nil
+	}
+	group := customerForEmail(objects, input.Email)
+	cart, _ := repriceCartCurrency(objects, lines, input.Code, input.Email, group, input.Currency)
 	if cart.Empty {
 		// A stale/poisoned cart token with only unknown lines: fall
 		// back to the submitted single product; anything still unpriced
 		// is refused instead of freezing raw stored display strings.
 		lines = []CartLine{{Product: input.Slug, Quantity: input.Quantity}}
-		cart, _ = repriceCartFor(objects, lines, input.Code, input.Email)
+		cart, _ = repriceCartCurrency(objects, lines, input.Code, input.Email, group, input.Currency)
 	}
 	input.Cart = cart
 	input.Lines = lines
