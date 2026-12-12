@@ -966,6 +966,8 @@
     el("#reload").addEventListener("click", load);
     q.addEventListener("input", render);
     load();
+  }
+
   // --- Zahlungen (Statusseite, rein lesend) ---
   var PAYMENT_PROVIDERS = [
     { key: "invoice", label: "Rechnung", note: "Eingebaut. Die Bestellung wird mit dem Status »angefragt« angelegt; der Betrag ist nachträglich zu begleichen." }
@@ -979,7 +981,8 @@
     });
     html += "</tbody></table>";
     list.innerHTML = html;
-  }  }  loadCSRF().then(function () {
+  }
+  loadCSRF().then(function () {
     if (el("#published")) initProducts();
     if (el("#status")) {
       if (location.pathname.indexOf("reservations") >= 0) initReservations();
