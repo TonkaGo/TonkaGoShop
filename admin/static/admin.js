@@ -441,7 +441,8 @@
     return fetch(API + path, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (body) {
         if (!r.ok) {
-          var e = new Error(body.message || body.error || ("HTTP " + r.status));
+          var nested = body && body.error && typeof body.error.message === "string" ? body.error.message : "";
+          var e = new Error(nested || body.message || (typeof body.error === "string" ? body.error : "") || ("HTTP " + r.status));
           e.status = r.status;
           throw e;
         }
