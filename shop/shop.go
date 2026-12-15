@@ -756,7 +756,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	return input, errors, nil
 }
 
-// checkoutForm files the order (ReferenceCMS-style: folder by path, unique
+// checkoutForm files the order (editor-style: folder by path, unique
 // key, create) and sends the optional confirmation email with Bcc.
 func checkoutForm(ctx context.Context, request site.FormRequest) (site.FormResult, error) {
 	input, errors, err := parseCheckout(request.Objects, request.Values)
