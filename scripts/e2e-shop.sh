@@ -149,6 +149,7 @@ say "objects ensured"
 
 # --- templates in the theme (the container serves the skeleton theme) ---
 SKELETON_TEMPLATES=/var/www/skeleton/templates/site
+mkdir -p "$SKELETON_TEMPLATES/documents" "$SKELETON_TEMPLATES/emails"
 cp -f /var/www/TonkaGoShop/templates/site/documents/*.html "$SKELETON_TEMPLATES/documents/" 2>/dev/null || true
 cp -f /var/www/TonkaGoShop/templates/site/emails/*.html "$SKELETON_TEMPLATES/emails/" 2>/dev/null || true
 say "shop templates copied to the theme"
