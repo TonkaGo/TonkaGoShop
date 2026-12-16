@@ -65,7 +65,7 @@ func TestCheckoutStructuredAddress(t *testing.T) {
 	objects := &objectsFake{products: map[string]*site.Object{
 		"/shop/bohne-250g": testProduct(),
 	}}
-	request := site.FormRequest{
+	request := site.DocumentFormRequest{
 		Objects: objects, RequestPath: "/shop/bestellung",
 		Values: structuredCheckoutValues(),
 	}
@@ -136,7 +136,7 @@ func TestCheckoutLegacyAddressStillWorks(t *testing.T) {
 		"product": {"bohne-250g"}, "quantity": {"1"}, "name": {"Maria"},
 		"email": {"maria@example.test"}, "address": {"Musterstrasse 1, 8000 Zürich"},
 	}
-	result, err := checkoutForm(context.Background(), site.FormRequest{
+	result, err := checkoutForm(context.Background(), site.DocumentFormRequest{
 		Objects: objects, RequestPath: "/shop/bestellung", Values: values,
 	})
 	if err != nil {

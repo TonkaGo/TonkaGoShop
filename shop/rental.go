@@ -210,7 +210,7 @@ func checkAvailability(objects site.ObjectReader, productSlug, from, to string) 
 
 // rentalPage is the availability widget: ?product=&from=&to=
 // renders free/blocked without any writes (GET only).
-func rentalPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
+func rentalPage(ctx context.Context, request site.DocumentRequest) (map[string]any, error) {
 	slug := strings.TrimSpace(request.Query.Get("product"))
 	from := strings.TrimSpace(request.Query.Get("from"))
 	to := strings.TrimSpace(request.Query.Get("to"))
@@ -276,7 +276,7 @@ type reservationInput struct {
 
 // reservationForm creates a published reservation object with the
 // frozen rental price. Collisions are field errors.
-func reservationForm(ctx context.Context, request site.FormRequest) (site.FormResult, error) {
+func reservationForm(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
 	errors := map[string]string{}
 	input := &reservationInput{
 		Slug:    strings.Trim(strings.TrimSpace(request.Values.Get("product")), "/"),
@@ -409,7 +409,7 @@ func reservationForm(ctx context.Context, request site.FormRequest) (site.FormRe
 	}, nil
 }
 
-func sendReservationMail(ctx context.Context, request site.FormRequest, reservationID int64, input *reservationInput) error {
+func sendReservationMail(ctx context.Context, request site.DocumentFormRequest, reservationID int64, input *reservationInput) error {
 	if request.Email == nil {
 		return nil
 	}

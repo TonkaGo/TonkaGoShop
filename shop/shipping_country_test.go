@@ -67,7 +67,7 @@ func TestCheckoutCountryShipping(t *testing.T) {
 			}},
 	}}
 	order := func(country string) (site.NewObject, map[string]string) {
-		request := site.FormRequest{
+		request := site.DocumentFormRequest{
 			Objects: objects, RequestPath: "/shop/bestellung",
 			Values: url.Values{
 				"product": {"bohne-250g"}, "quantity": {"1"}, "name": {"Maria"},

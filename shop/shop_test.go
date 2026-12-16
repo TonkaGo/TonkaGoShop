@@ -146,7 +146,7 @@ func testProductNewFields() *site.Object {
 
 func TestCatalogAndProductPages(t *testing.T) {
 	objects := &objectsFake{products: map[string]*site.Object{"/shop/bohne-250g": testProduct()}}
-	data, err := catalogPage(context.Background(), site.PageRequest{Objects: objects})
+	data, err := catalogPage(context.Background(), site.DocumentRequest{Objects: objects})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestCatalogAndProductPages(t *testing.T) {
 	if data["Currency"] != "CHF" {
 		t.Fatalf("currency = %v", data["Currency"])
 	}
-	data, err = productPage(context.Background(), site.PageRequest{
+	data, err = productPage(context.Background(), site.DocumentRequest{
 		Objects: objects, Query: url.Values{"product": {"bohne-250g"}},
 	})
 	if err != nil {
@@ -171,7 +171,7 @@ func TestCatalogAndProductPages(t *testing.T) {
 		t.Fatalf("price = %#v", data["Price"])
 	}
 	// Without a slug the template renders the not-found branch.
-	data, err = productPage(context.Background(), site.PageRequest{Objects: objects})
+	data, err = productPage(context.Background(), site.DocumentRequest{Objects: objects})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestCheckoutCreatesOrderWithFolderAndKey(t *testing.T) {
 	mails := &mailsFake{}
 	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "77")
 	t.Setenv("TONKAGO_SHOP_BCC", "shop@example.test")
-	request := site.FormRequest{
+	request := site.DocumentFormRequest{
 		Objects: objects, Email: mails, RequestPath: "/shop/bestellung",
 		Values: url.Values{
 			"product": {"bohne-250g"}, "quantity": {"2"}, "name": {"Maria"},
@@ -256,7 +256,7 @@ func TestCheckoutCreatesOrderWithFolderAndKey(t *testing.T) {
 
 func TestCheckoutValidation(t *testing.T) {
 	objects := &objectsFake{products: map[string]*site.Object{"/shop/bohne-250g": testProduct()}}
-	request := site.FormRequest{Objects: objects, Values: url.Values{
+	request := site.DocumentFormRequest{Objects: objects, Values: url.Values{
 		"product": {"fehlt"}, "quantity": {"0"}, "name": {""},
 		"email": {"nope"}, "address": {""},
 	}}
@@ -274,7 +274,7 @@ func TestCheckoutValidation(t *testing.T) {
 	}
 	// Storage failure surfaces as an error.
 	objects.Err = errors.New("storage down")
-	good := site.FormRequest{Objects: objects, Values: url.Values{
+	good := site.DocumentFormRequest{Objects: objects, Values: url.Values{
 		"product": {"bohne-250g"}, "quantity": {"1"}, "name": {"Maria"},
 		"email": {"m@example.test"}, "address": {"Zürich"},
 	}}
@@ -284,12 +284,12 @@ func TestCheckoutValidation(t *testing.T) {
 }
 
 func TestTemplatesParse(t *testing.T) {
-	for _, name := range []string{"site/pages/shop-catalog.html", "site/pages/shop-product.html", "site/pages/shop-checkout.html", "site/pages/shop-cart.html", "site/pages/shop-confirm.html", "site/pages/shop-rental.html"} {
+	for _, name := range []string{"site/documents/shop-catalog.html", "site/documents/shop-product.html", "site/documents/shop-checkout.html", "site/documents/shop-cart.html", "site/documents/shop-confirm.html", "site/documents/shop-rental.html"} {
 		source, err := os.ReadFile("../templates/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := template.New("page").Funcs(tonkago.TemplateFuncs()).Parse(string(source)); err != nil {
+		if _, err := template.New("document").Funcs(tonkago.TemplateFuncs()).Parse(string(source)); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
@@ -338,7 +338,7 @@ func TestCheckoutAppliesQuantityDiscount(t *testing.T) {
 	mails := &mailsFake{}
 	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "77")
 	order := func(quantity string) site.NewObject {
-		request := site.FormRequest{
+		request := site.DocumentFormRequest{
 			Objects: objects, Email: mails, RequestPath: "/shop/bestellung",
 			Values: url.Values{
 				"product": {"bohne-250g"}, "quantity": {quantity}, "name": {"Maria"},
@@ -390,7 +390,7 @@ func TestCheckoutAppliesCodeDiscount(t *testing.T) {
 		"/shop/bohne-250g": testProduct(), "/code-rabatt": discount,
 	}}
 	order := func(code string) (site.NewObject, map[string]string) {
-		request := site.FormRequest{
+		request := site.DocumentFormRequest{
 			Objects: objects, RequestPath: "/shop/bestellung",
 			Values: url.Values{
 				"product": {"bohne-250g"}, "quantity": {"1"}, "name": {"Maria"},
@@ -463,7 +463,7 @@ func TestCheckoutTargetedDiscountAndPayment(t *testing.T) {
 			Data: map[string]any{"name": "Stamm Kunde", "email": "stamm@kunde.ch", "address": "Weg 1", "group": "stammkunden"}},
 	}}
 	order := func(email, payment string) (site.NewObject, map[string]string) {
-		request := site.FormRequest{
+		request := site.DocumentFormRequest{
 			Objects: objects, RequestPath: "/shop/bestellung",
 			Values: url.Values{
 				"product": {"bohne-250g"}, "quantity": {"1"}, "name": {"Maria"},
@@ -594,7 +594,7 @@ func TestCheckoutWithCartToken(t *testing.T) {
 	token := EncodeCart([]CartLine{{Product: "bohne-250g", Quantity: 2}, {Product: "espresso-1kg", Quantity: 1}})
 	// The client also submits forged single-product fields; the cart
 	// token and the server repricing decide the frozen total.
-	request := site.FormRequest{
+	request := site.DocumentFormRequest{
 		Objects: objects, Email: mails, RequestPath: "/shop/bestellung",
 		Values: url.Values{
 			"cart": {token}, "product": {"espresso-1kg"}, "quantity": {"1"},
@@ -649,7 +649,7 @@ func TestConfirmFlow(t *testing.T) {
 		t.Fatal("confirm token verification broken")
 	}
 	// Page controller: valid token shows the order.
-	data, err := confirmPage(context.Background(), site.PageRequest{
+	data, err := confirmPage(context.Background(), site.DocumentRequest{
 		Objects: objects,
 		Query:   url.Values{"order": {"59"}, "token": {token}},
 	})
@@ -660,7 +660,7 @@ func TestConfirmFlow(t *testing.T) {
 		t.Fatalf("confirm data = %v", data)
 	}
 	// Bad token: invalid page data, no write.
-	data, err = confirmPage(context.Background(), site.PageRequest{
+	data, err = confirmPage(context.Background(), site.DocumentRequest{
 		Objects: objects,
 		Query:   url.Values{"order": {"59"}, "token": {"bogus"}},
 	})
@@ -671,7 +671,7 @@ func TestConfirmFlow(t *testing.T) {
 		t.Fatalf("bogus confirm data = %v", data)
 	}
 	// POST with the valid token patches the status to confirmed.
-	result, err := confirmForm(context.Background(), site.FormRequest{
+	result, err := confirmForm(context.Background(), site.DocumentFormRequest{
 		Objects: objects, RequestPath: "/shop/bestaetigung",
 		Values: url.Values{"order": {"59"}, "token": {token}},
 	})
@@ -689,7 +689,7 @@ func TestConfirmFlow(t *testing.T) {
 	}
 	// Confirming again is a no-op (already confirmed).
 	objects.Updated = nil
-	if _, err := confirmForm(context.Background(), site.FormRequest{
+	if _, err := confirmForm(context.Background(), site.DocumentFormRequest{
 		Objects: objects, RequestPath: "/shop/bestaetigung",
 		Values: url.Values{"order": {"59"}, "token": {token}},
 	}); err != nil {
@@ -774,7 +774,7 @@ func TestReservationFormCollision(t *testing.T) {
 	mails := &mailsFake{}
 	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "77")
 	reserve := func(from, to string) (site.FormResult, error) {
-		return reservationForm(context.Background(), site.FormRequest{
+		return reservationForm(context.Background(), site.DocumentFormRequest{
 			Objects: objects, Email: mails, RequestPath: "/shop/vermietung",
 			Values: url.Values{
 				"product": {"bohrer"}, "from_date": {from}, "to_date": {to},
@@ -851,7 +851,7 @@ func TestReservationFormCollision(t *testing.T) {
 	}
 	// A purchase product cannot be reserved.
 	objects.products["/shop/bohne-250g"] = testProduct()
-	result, err = reservationForm(context.Background(), site.FormRequest{
+	result, err = reservationForm(context.Background(), site.DocumentFormRequest{
 		Objects: objects, RequestPath: "/shop/vermietung",
 		Values: url.Values{
 			"product": {"bohne-250g"}, "from_date": {"2026-04-01"}, "to_date": {"2026-04-02"},
@@ -942,7 +942,7 @@ func TestCheckoutWithShipping(t *testing.T) {
 	mails := &mailsFake{}
 	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "77")
 	order := func(ship string) site.NewObject {
-		request := site.FormRequest{
+		request := site.DocumentFormRequest{
 			Objects: objects, Email: mails, RequestPath: "/shop/bestellung",
 			Values: url.Values{
 				"product": {"bohne-250g"}, "quantity": {"2"}, "name": {"Maria"},
@@ -996,7 +996,7 @@ func TestCheckoutWithShipping(t *testing.T) {
 	}
 	// Unknown method is a field error, no order.
 	before := len(objects.Created)
-	request := site.FormRequest{
+	request := site.DocumentFormRequest{
 		Objects: objects, RequestPath: "/shop/bestellung",
 		Values: url.Values{
 			"product": {"bohne-250g"}, "quantity": {"1"}, "name": {"Maria"},

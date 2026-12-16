@@ -71,7 +71,7 @@ func TestProductPageVisibility(t *testing.T) {
 	// A CH-only product does not exist on its detail page without a
 	// country, and shows with ?country=CH.
 	fake := visibilityFake(visibilityProduct("ch-only", map[string]any{"countries": []any{"CH"}}))
-	anon, err := productPage(context.Background(), site.PageRequest{
+	anon, err := productPage(context.Background(), site.DocumentRequest{
 		Objects: fake, Query: url.Values{"product": {"ch-only"}},
 	})
 	if err != nil {
@@ -80,7 +80,7 @@ func TestProductPageVisibility(t *testing.T) {
 	if _, ok := anon["Product"]; ok {
 		t.Fatal("CH-only product must be hidden on the detail page anonymously")
 	}
-	forCH, err := productPage(context.Background(), site.PageRequest{
+	forCH, err := productPage(context.Background(), site.DocumentRequest{
 		Objects: fake, Query: url.Values{"product": {"ch-only"}, "country": {"CH"}},
 	})
 	if err != nil {
@@ -89,7 +89,7 @@ func TestProductPageVisibility(t *testing.T) {
 	if _, ok := forCH["Product"]; !ok {
 		t.Fatal("CH-only product must show with ?country=CH")
 	}
-	forDE, err := productPage(context.Background(), site.PageRequest{
+	forDE, err := productPage(context.Background(), site.DocumentRequest{
 		Objects: fake, Query: url.Values{"product": {"ch-only"}, "country": {"DE"}},
 	})
 	if err != nil {
@@ -100,7 +100,7 @@ func TestProductPageVisibility(t *testing.T) {
 	}
 	// Unrestricted products stay reachable (legacy behaviour).
 	fake2 := visibilityFake(visibilityProduct("open", nil))
-	open, err := productPage(context.Background(), site.PageRequest{
+	open, err := productPage(context.Background(), site.DocumentRequest{
 		Objects: fake2, Query: url.Values{"product": {"open"}},
 	})
 	if err != nil {

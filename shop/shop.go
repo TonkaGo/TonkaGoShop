@@ -29,22 +29,22 @@ const (
 )
 
 // Registrations returns the shop page registrations for the project
-// binary (registered via tonkago.WithPageController /
-// tonkago.WithPageFormController).
+// binary (registered via tonkago.WithDocumentController /
+// tonkago.WithDocumentFormController).
 func Registrations() []site.Registration {
 	return []site.Registration{
-		{Template: "site/pages/shop-catalog.html", Controller: catalogPage},
-		{Template: "site/pages/shop-product.html", Controller: productPage},
-		{Template: "site/pages/shop-checkout.html", Controller: checkoutPage, Form: checkoutForm},
-		{Template: "site/pages/shop-cart.html", Controller: cartPage, Form: cartForm},
-		{Template: "site/pages/shop-confirm.html", Controller: confirmPage, Form: confirmForm},
-		{Template: "site/pages/shop-rental.html", Controller: rentalPage, Form: reservationForm},
+		{Template: "site/documents/shop-catalog.html", Controller: catalogPage},
+		{Template: "site/documents/shop-product.html", Controller: productPage},
+		{Template: "site/documents/shop-checkout.html", Controller: checkoutPage, Form: checkoutForm},
+		{Template: "site/documents/shop-cart.html", Controller: cartPage, Form: cartForm},
+		{Template: "site/documents/shop-confirm.html", Controller: confirmPage, Form: confirmForm},
+		{Template: "site/documents/shop-rental.html", Controller: rentalPage, Form: reservationForm},
 	}
 }
 
 // catalogPage lists the published products with resolved prices and
 // the category tree; ?category=<key> filters the product list.
-func catalogPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
+func catalogPage(ctx context.Context, request site.DocumentRequest) (map[string]any, error) {
 	currency := requestedCurrency(request.Objects, request.Query.Get("currency"))
 	data, err := catalogDataIn(request.Objects, strings.TrimSpace(request.Query.Get("category")), currency)
 	if err != nil {
@@ -62,7 +62,7 @@ func catalogPage(ctx context.Context, request site.PageRequest) (map[string]any,
 // productPage loads one product by ?product=slug (object path
 // /shop/<slug>) and resolves its price view; variant child objects
 // appear once the object inheritance ships.
-func productPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
+func productPage(ctx context.Context, request site.DocumentRequest) (map[string]any, error) {
 	slug := strings.TrimSpace(request.Query.Get("product"))
 	if slug == "" {
 		return map[string]any{}, nil
@@ -235,7 +235,7 @@ func editorialRelated(objects site.ObjectReader, product *site.Object) []Product
 // checkoutPage loads the ordered product for the checkout form and
 // the repriced cart (signed token in ?cart= or the legacy
 // ?product=&quantity= pair).
-func checkoutPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
+func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string]any, error) {
 	lines := parseCartLines(request.Query)
 	currency := requestedCurrency(request.Objects, request.Query.Get("currency"))
 	cart, _ := repriceCartCurrency(request.Objects, lines,
@@ -281,7 +281,7 @@ func checkoutPage(ctx context.Context, request site.PageRequest) (map[string]any
 
 // cartPage renders the cart (signed token in ?cart=) and the add
 // form target. Adding happens over the cart form (POST).
-func cartPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
+func cartPage(ctx context.Context, request site.DocumentRequest) (map[string]any, error) {
 	lines := parseCartLines(request.Query)
 	currency := requestedCurrency(request.Objects, request.Query.Get("currency"))
 	cart, missing := repriceCartCurrency(request.Objects, lines,
@@ -297,7 +297,7 @@ func cartPage(ctx context.Context, request site.PageRequest) (map[string]any, er
 // confirmPage shows the order for the confirmation link; the actual
 // status change needs the form POST (like the newsletter double
 // opt-in: GET shows, POST confirms).
-func confirmPage(ctx context.Context, request site.PageRequest) (map[string]any, error) {
+func confirmPage(ctx context.Context, request site.DocumentRequest) (map[string]any, error) {
 	orderID, token, ok := confirmParams(request.Query)
 	if !ok {
 		return map[string]any{"Valid": false}, nil
@@ -343,7 +343,7 @@ func confirmParams(values url.Values) (int64, string, bool) {
 // cartForm adds/removes lines in the signed cart token and renders
 // the updated cart. The form result re-renders this template (422
 // path is not used; the cart page reads ?cart= after redirect).
-func cartForm(ctx context.Context, request site.FormRequest) (site.FormResult, error) {
+func cartForm(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
 	lines := parseCartLines(request.Values)
 	product := strings.TrimSpace(request.Values.Get("product"))
 	quantity := 1
@@ -391,7 +391,7 @@ func cartForm(ctx context.Context, request site.FormRequest) (site.FormResult, e
 // needed; the form writer validates the full data, therefore the
 // order fields are read back through the mail payload copy stored
 // on creation (name/email/address are part of the confirm data).
-func confirmForm(ctx context.Context, request site.FormRequest) (site.FormResult, error) {
+func confirmForm(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
 	orderID, token, ok := confirmParams(request.Values)
 	payload, payloadOK := decodeConfirmPayload(token)
 	if !ok || (!verifyConfirmToken(orderID, token) && !(payloadOK && payload.OrderID == orderID)) {
@@ -758,7 +758,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 
 // checkoutForm files the order (editor-style: folder by path, unique
 // key, create) and sends the optional confirmation email with Bcc.
-func checkoutForm(ctx context.Context, request site.FormRequest) (site.FormResult, error) {
+func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
 	input, errors, err := parseCheckout(request.Objects, request.Values)
 	if err != nil {
 		slog.ErrorContext(ctx, "shop checkout product lookup failed", "error", err)
@@ -844,7 +844,7 @@ func checkoutForm(ctx context.Context, request site.FormRequest) (site.FormResul
 	}, nil
 }
 
-func sendOrderConfirmation(ctx context.Context, request site.FormRequest, orderID int64, input *checkoutInput) error {
+func sendOrderConfirmation(ctx context.Context, request site.DocumentFormRequest, orderID int64, input *checkoutInput) error {
 	if request.Email == nil {
 		return nil
 	}

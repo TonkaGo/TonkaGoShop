@@ -149,7 +149,7 @@ say "objects ensured"
 
 # --- templates in the theme (the container serves the skeleton theme) ---
 SKELETON_TEMPLATES=/var/www/skeleton/templates/site
-cp -f /var/www/TonkaGoShop/templates/site/pages/*.html "$SKELETON_TEMPLATES/pages/" 2>/dev/null || true
+cp -f /var/www/TonkaGoShop/templates/site/documents/*.html "$SKELETON_TEMPLATES/documents/" 2>/dev/null || true
 cp -f /var/www/TonkaGoShop/templates/site/emails/*.html "$SKELETON_TEMPLATES/emails/" 2>/dev/null || true
 say "shop templates copied to the theme"
 
@@ -157,11 +157,11 @@ say "shop templates copied to the theme"
 # Pages live inside the default site tree (/enroot in this instance);
 # resolve the site root path so the documents are reachable by URL.
 SITE_ROOT=$(sql "SELECT COALESCE((SELECT path FROM documents WHERE id = root_document_id), '') FROM sites WHERE id = 1")
-for entry in "shop/warenkorb:site/pages/shop-cart.html:Warenkorb" "shop/bestaetigung:site/pages/shop-confirm.html:Bestätigung" "shop/vermietung:site/pages/shop-rental.html:Vermietung"; do
+for entry in "shop/warenkorb:site/documents/shop-cart.html:Warenkorb" "shop/bestaetigung:site/documents/shop-confirm.html:Bestätigung" "shop/vermietung:site/documents/shop-rental.html:Vermietung"; do
   path="${entry%%:*}"; rest="${entry#*:}"; tpl="${rest%%:*}"
   # The create API derives the path from the parent chain; parent the new
   # page under the catalog document so it lands at /shop/<key> in the site.
-  PARENT_ID=$(sql "SELECT id FROM documents WHERE template = 'site/pages/shop-catalog.html' AND published = true AND path LIKE '%/shop' ORDER BY length(path) DESC LIMIT 1")
+  PARENT_ID=$(sql "SELECT id FROM documents WHERE template = 'site/documents/shop-catalog.html' AND published = true AND path LIKE '%/shop' ORDER BY length(path) DESC LIMIT 1")
   EXISTS=$(sql "SELECT count(*) FROM documents WHERE key = '${path##*/}' AND template = '$tpl'")
   if [ "$EXISTS" = "0" ]; then
     RESP=$(curl -s -b "$JAR" -X POST "$API/documents" -H "X-CSRF-Token: $CSRF" \
@@ -170,7 +170,7 @@ for entry in "shop/warenkorb:site/pages/shop-cart.html:Warenkorb" "shop/bestaeti
     echo "create ${path##*/}: $RESP" | head -c 300; echo
   fi
 done
-for tpl in site/pages/shop-cart.html site/pages/shop-confirm.html site/pages/shop-rental.html; do
+for tpl in site/documents/shop-cart.html site/documents/shop-confirm.html site/documents/shop-rental.html; do
   ID=$(sql "SELECT id FROM documents WHERE template = '$tpl' AND path LIKE '%shop/%' ORDER BY id DESC LIMIT 1")
   if [ -z "$ID" ]; then ID=$(sql "SELECT id FROM documents WHERE template = '$tpl' ORDER BY id DESC LIMIT 1"); fi
   [ -n "$ID" ] && curl -s -o /dev/null -b "$JAR" -X POST "$API/documents/$ID/publish" \
@@ -179,7 +179,7 @@ done
 say "shop pages published"
 # Shop base path: derive from the published catalog document so the
 # script survives site-tree restructures (e.g. /shop -> /Demo Shop/shop).
-CATALOG_PATH=$(sql "SELECT path FROM documents WHERE template = 'site/pages/shop-catalog.html' AND published = true ORDER BY length(path) DESC LIMIT 1")
+CATALOG_PATH=$(sql "SELECT path FROM documents WHERE template = 'site/documents/shop-catalog.html' AND published = true ORDER BY length(path) DESC LIMIT 1")
 [ -n "$CATALOG_PATH" ] || fail "no published shop catalog document"
 SHOP_PREFIX=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "$CATALOG_PATH")
 say "shop base path: $SHOP_PREFIX"

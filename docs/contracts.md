@@ -9,7 +9,7 @@ Themes die Flächen unabhängig vom Bundle-Theme umbauen können.
 Alle Preise sind Minor Units (Rappen/Cent, `int64`) plus Währung.
 Formatierte Anzeige über `Price.String()` (`CHF 24.50`).
 
-## Katalog (`site/pages/shop-catalog.html`)
+## Katalog (`site/documents/shop-catalog.html`)
 
 | Feld | Typ | Bedeutung |
 |---|---|---|
@@ -24,7 +24,7 @@ Formatierte Anzeige über `Price.String()` (`CHF 24.50`).
 `PriceView`: `Price`/`Original` (`Price{Amount, Currency}`), `Applied`
 ([]string Rabatt-Schritte), `Format` (fertig gerenderter String).
 
-## Produktdetail (`site/pages/shop-product.html`)
+## Produktdetail (`site/documents/shop-product.html`)
 
 | Feld | Typ | Bedeutung |
 |---|---|---|
@@ -37,7 +37,7 @@ Formatierte Anzeige über `Price.String()` (`CHF 24.50`).
 Mietprodukte (`vermietung`) zeigen keinen Warenkorb-Button, sondern den
 Link zur Verfügbarkeitsseite (`../vermietung?product=<key>`).
 
-## Warenkorb (`site/pages/shop-cart.html`)
+## Warenkorb (`site/documents/shop-cart.html`)
 
 Formular (POST, `action` = `add`/`remove`/`clear`, Felder `cart`
 (signiert), `product`, `quantity`, `code`) gegen `cartForm`;
@@ -61,7 +61,7 @@ Preise im Token werden **nie** vertraut — `repriceCart` rechnet jede
 Position serverseitig aus dem Katalog neu. Mietprodukte sind nicht
 käuflich und landen in `Missing`.
 
-## Checkout (`site/pages/shop-checkout.html`)
+## Checkout (`site/documents/shop-checkout.html`)
 
 Formular-POST gegen `checkoutForm` (CSRF der Pipeline). Felder:
 `product`, `quantity`, `code` (optional), `name`, `email`, `address`
@@ -84,7 +84,7 @@ Eingefroren auf der Bestellung (`shop_order`): `product`, `quantity`,
 `cart_items` (Feldsammlung `position`: product/title/quantity/
 unit_price/price/discounts), `status` (`open` → …).
 
-## Bestätigungsseite (`site/pages/shop-confirm.html`)
+## Bestätigungsseite (`site/documents/shop-confirm.html`)
 
 GET zeigt die Bestellung (Signatur-Token aus der Mail), POST bestätigt.
 Keine Schreibaktion per GET (Newsletter-Muster).
@@ -100,7 +100,7 @@ Keine Schreibaktion per GET (Newsletter-Muster).
 Der POST patcht auf `status=confirmed`; der Payload gewinnt gegenüber
 Formularfeldern (Manipulationssicher).
 
-## Vermietung (`site/pages/shop-rental.html`)
+## Vermietung (`site/documents/shop-rental.html`)
 
 GET (`?product=&from=&to=`) prüft die Verfügbarkeit ohne Schreibzugriff;
 POST (`reservationForm`) legt die Reservierung an.
