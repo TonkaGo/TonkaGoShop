@@ -1,9 +1,45 @@
 {
   "key": "shop-cart",
   "label": "Shop cart",
+  "icon": "shopping_cart",
+  "category": "commerce",
   "description": "Link to the shop cart page.",
   "fields": [
-    { "name": "label", "type": "input", "label": "Link label" },
-    { "name": "cart_path", "type": "input", "label": "Cart path (relative, e.g. ../warenkorb)" }
-  ]
+    {
+      "name": "label",
+      "type": "input",
+      "label": "Link label"
+    },
+    {
+      "name": "cart_path",
+      "type": "input",
+      "label": "Cart path (relative, e.g. ../warenkorb)"
+    }
+  ],
+  "translations": {
+    "de": {
+      "label": "Shop: Warenkorb",
+      "description": "Link zur Warenkorbseite des Shops.",
+      "fields.label.label": "Linktext",
+      "fields.cart_path.label": "Warenkorb-Pfad (relativ, z. B. ../warenkorb)"
+    },
+    "fr": {
+      "label": "Boutique : panier",
+      "description": "Lien vers la page du panier.",
+      "fields.label.label": "Texte du lien",
+      "fields.cart_path.label": "Chemin du panier (relatif, p. ex. ../warenkorb)"
+    },
+    "es": {
+      "label": "Tienda: carrito",
+      "description": "Enlace a la página del carrito.",
+      "fields.label.label": "Texto del enlace",
+      "fields.cart_path.label": "Ruta del carrito (relativa, p. ej. ../warenkorb)"
+    },
+    "it": {
+      "label": "Shop: carrello",
+      "description": "Link alla pagina del carrello.",
+      "fields.label.label": "Testo del link",
+      "fields.cart_path.label": "Percorso carrello (relativo, es. ../warenkorb)"
+    }
+  }
 }
