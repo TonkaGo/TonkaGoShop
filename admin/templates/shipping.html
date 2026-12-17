@@ -1,6 +1,6 @@
 {{define "content"}}
-<section class="panel">
-  <h2>Versandarten</h2>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">local_shipping</span><h2>Versandarten</h2></header>
   <p class="hint">Aktive Versandarten aus der Klasse <code>shop_shipping</code>.
   Der Checkout rechnet die Versandkosten serverseitig nach: Grundpreis plus
   optionaler Gewichte-Staffel (JSON-Feld <code>weight_grid</code>), Abholung
@@ -9,12 +9,12 @@
   (<code>countries</code>, leer = alle) und Preise pro Land
   (<code>country_prices</code>) definieren — der Länderpreis
   überschreibt Grundpreis und Staffel für dieses Zielland.</p>
-  <div class="toolbar">
+  <div class="plugin-toolbar">
     <input id="q" type="search" placeholder="Suche (Titel, Schlüssel) &hellip;" aria-label="Suche">
     <button id="reload" type="button">Aktualisieren</button>
     <button id="create" type="button" class="primary">Versandart anlegen</button>
   </div>
-  <div id="list" class="muted">Lade Versandarten &hellip;</div>
+  <div id="list" class="shop-list">Lade Versandarten &hellip;</div>
 </section>
 {{template "settings-dialog" .}}
 {{end}}
@@ -24,9 +24,9 @@
   <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <header class="studio-modal-header">
       <h2 id="dlg-title">Bearbeiten</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen">&#215;</button>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen"><span class="material-symbol" aria-hidden="true">close</span></button>
     </header>
-    <div class="studio-modal-body">
+    <div class="studio-modal-body modal-form">
       <p id="dlg-meta" class="muted"></p>
       <div id="dlg-body"></div>
     </div>

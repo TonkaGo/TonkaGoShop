@@ -1,11 +1,11 @@
 {{define "content"}}
-<section class="panel">
-  <h2>Produkte</h2>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">category</span><h2>Produkte</h2></header>
   <p class="hint">Alle Objekte der Klasse <code>shop_product</code> &ndash; mit Preis,
   Bestand, Kategorien und Ver&ouml;ffentlichung. Neue Produkte legen Sie im Studio im
   Objektbaum an; hier steuern Sie die Ver&ouml;ffentlichung schnell aus der
   &Uuml;bersicht.</p>
-  <div class="toolbar">
+  <div class="plugin-toolbar">
     <input id="q" type="search" placeholder="Suche (Titel, Schl&uuml;ssel, Pfad) &hellip;" aria-label="Suche">
     <label>Anzeigen:
       <select id="published">
@@ -16,6 +16,6 @@
     </label>
     <button id="reload" type="button">Aktualisieren</button>
   </div>
-  <div id="list" class="muted">Lade Produkte &hellip;</div>
+  <div id="list" class="shop-list">Lade Produkte &hellip;</div>
 </section>
 {{end}}

@@ -1,16 +1,16 @@
 {{define "content"}}
-<section class="panel">
-  <h2>Einlösungen</h2>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">confirmation_number</span><h2>Einlösungen</h2></header>
   <p class="hint">Einlöse-Ledger für Rabattcodes (Objekte der Klasse
   <code>shopredemption</code>): Jeder erfolgreiche Code-Einsatz schreibt
   eine Zeile mit Code, Bestellung und Rabattpreis. Die Ansicht ist
   schreibgeschützt &ndash; der Ledger wird nur vom Shop selbst geführt,
   damit die Einlösungs-Buchhaltung nicht manipuliert wird.</p>
-  <div class="toolbar">
+  <div class="plugin-toolbar">
     <input id="q" type="search" placeholder="Suche (Code, E-Mail, Bestellung) &hellip;" aria-label="Suche">
     <button id="reload" type="button">Aktualisieren</button>
   </div>
   <div id="summary" class="muted">&nbsp;</div>
-  <div id="list" class="muted" data-redemptions>Lade Einlösungen &hellip;</div>
+  <div id="list" class="shop-list" data-redemptions>Lade Einlösungen &hellip;</div>
 </section>
 {{end}}

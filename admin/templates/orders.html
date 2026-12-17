@@ -1,12 +1,12 @@
 {{define "content"}}
-<section class="panel">
-  <h2>Bestellungen</h2>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">view_list</span><h2>Bestellungen</h2></header>
   <p class="hint">Bestellanfragen aus dem Shop-Formular (Objekte der Klasse
   <code>shop_order</code>). Jede Bestellung ist eine aufklappbare Gruppe:
   Kopf mit Kunde, Status und Gesamtbetrag — aufgeklappt zeigt sie alle
   Positionen des Warenkorbs. Der Status wird hier fortgeschrieben; die
   Kundendaten stammen aus dem eingefrorenen Bestellformular.</p>
-  <div class="toolbar">
+  <div class="plugin-toolbar">
     <input id="q" type="search" placeholder="Suche (Produkt, Name, E-Mail) &hellip;" aria-label="Suche">
     <label>Status:
       <select id="status">
@@ -21,7 +21,7 @@
     <button id="reload" type="button">Aktualisieren</button>
   </div>
   <div id="summary" class="muted">&nbsp;</div>
-  <div id="list" class="muted">Lade Bestellungen &hellip;</div>
+  <div id="list" class="shop-list">Lade Bestellungen &hellip;</div>
 </section>
 {{template "order-dialog" .}}
 {{end}}
@@ -31,12 +31,12 @@
   <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <header class="studio-modal-header">
       <h2 id="dlg-title">Bestellung bearbeiten</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen">&#215;</button>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen"><span class="material-symbol" aria-hidden="true">close</span></button>
     </header>
-    <div class="studio-modal-body">
+    <div class="studio-modal-body modal-form">
   <p id="dlg-meta" class="muted"></p>
   <div id="dlg-body"></div>
-  <label>Status
+  <label class="field"><span>Status</span>
     <select id="dlg-status">
       <option value="requested">Angefragt</option>
       <option value="confirmed">Best&auml;tigt</option>
@@ -45,9 +45,9 @@
       <option value="cancelled">Abgebrochen</option>
     </select>
   </label>
-  <label>Notiz <input id="dlg-note" type="text"></label>
-  <label>Tracking-Code <input id="dlg-tracking-code" type="text" placeholder="z. B. 99.00.123456.01"></label>
-  <label>Tracking-URL <input id="dlg-tracking-url" type="url" placeholder="https://…"></label>
+  <label class="field"><span>Notiz</span> <input id="dlg-note" type="text"></label>
+  <label class="field"><span>Tracking-Code</span> <input id="dlg-tracking-code" type="text" placeholder="z. B. 99.00.123456.01"></label>
+  <label class="field"><span>Tracking-URL</span> <input id="dlg-tracking-url" type="url" placeholder="https://…"></label>
   <p class="muted">Die Tracking-Mail geht ans Kunden-E-Mail-Feld der Bestellung
   (E-Mail-Dokument aus <code>TONKAGO_SHOP_ORDER_DOCUMENT_ID</code>).</p>
     </div>

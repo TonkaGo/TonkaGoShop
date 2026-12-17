@@ -1,11 +1,63 @@
 {
   "key": "shop-product-list",
   "label": "Shop product list",
+  "icon": "storefront",
+  "category": "commerce",
   "description": "Published shop products with detail links (prices on the product pages).",
   "fields": [
-    { "name": "heading", "type": "input", "label": "Heading" },
-    { "name": "intro", "type": "wysiwyg", "label": "Intro text" },
-    { "name": "category", "type": "input", "label": "Category key (optional filter)" },
-    { "name": "limit", "type": "number", "label": "Max products (optional)" }
-  ]
+    {
+      "name": "heading",
+      "type": "input",
+      "label": "Heading"
+    },
+    {
+      "name": "intro",
+      "type": "wysiwyg",
+      "label": "Intro text"
+    },
+    {
+      "name": "category",
+      "type": "input",
+      "label": "Category key (optional filter)"
+    },
+    {
+      "name": "limit",
+      "type": "number",
+      "label": "Max products (optional)"
+    }
+  ],
+  "translations": {
+    "de": {
+      "label": "Shop: Produktliste",
+      "description": "Veröffentlichte Shop-Produkte mit Links zur Detailseite (Preise auf den Produktseiten).",
+      "fields.heading.label": "Überschrift",
+      "fields.intro.label": "Einleitungstext",
+      "fields.category.label": "Kategorieschlüssel (optionaler Filter)",
+      "fields.limit.label": "Max. Produkte (optional)"
+    },
+    "fr": {
+      "label": "Boutique : liste de produits",
+      "description": "Produits publiés avec liens vers la page de détail (prix sur les pages produit).",
+      "fields.heading.label": "Titre",
+      "fields.intro.label": "Texte d'introduction",
+      "fields.category.label": "Clé de catégorie (filtre optionnel)",
+      "fields.limit.label": "Nombre max. de produits (optionnel)"
+    },
+    "es": {
+      "label": "Tienda: lista de productos",
+      "description": "Productos publicados con enlaces a la página de detalle (precios en las páginas de producto).",
+      "fields.heading.label": "Título",
+      "fields.intro.label": "Texto de introducción",
+      "fields.category.label": "Clave de categoría (filtro opcional)",
+      "fields.limit.label": "Máx. de productos (opcional)"
+    },
+    "it": {
+      "label": "Shop: elenco prodotti",
+      "description": "Prodotti pubblicati con link alla pagina di dettaglio (prezzi sulle pagine prodotto).",
+      "fields.heading.label": "Titolo",
+      "fields.intro.label": "Testo introduttivo",
+      "fields.category.label": "Chiave categoria (filtro facoltativo)",
+      "fields.limit.label": "Max. prodotti (facoltativo)"
+    }
+  }
 }
