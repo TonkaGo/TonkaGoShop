@@ -1,6 +1,6 @@
 {{define "content"}}
-<section class="panel">
-  <h2>Zahlungsarten</h2>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">payment</span><h2>Zahlungsarten</h2></header>
   <p class="hint">Welche Zahlungsarten der Checkout anbietet, steht in der
   Klasse <code>shop_payment</code> — ein Objekt je Methode. Eingebaute
   Anbieter: <strong>Rechnung</strong>, <strong>Vorauskasse</strong>,
@@ -8,12 +8,12 @@
   sie gilt: alle Kunden, nur ein Kunde (E-Mail) oder nur eine
   Kundengruppe (z. B. Rechnung nur für Stammkunden, die Sie gut
   kennen). Ohne Einträge gilt der Fallback: Rechnung für alle.</p>
-  <div class="toolbar">
+  <div class="plugin-toolbar">
     <input id="q" type="search" placeholder="Suche (Anbieter, Schlüssel) &hellip;" aria-label="Suche">
     <button id="reload" type="button">Aktualisieren</button>
     <button id="create" type="button" class="primary">Zahlungsart anlegen</button>
   </div>
-  <div id="list" class="muted">Lade Zahlungsarten &hellip;</div>
+  <div id="list" class="shop-list">Lade Zahlungsarten &hellip;</div>
 </section>
 {{template "settings-dialog" .}}
 {{end}}
@@ -23,9 +23,9 @@
   <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <header class="studio-modal-header">
       <h2 id="dlg-title">Bearbeiten</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen">&#215;</button>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen"><span class="material-symbol" aria-hidden="true">close</span></button>
     </header>
-    <div class="studio-modal-body">
+    <div class="studio-modal-body modal-form">
       <p id="dlg-meta" class="muted"></p>
       <div id="dlg-body"></div>
     </div>

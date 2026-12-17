@@ -1,6 +1,6 @@
 {{define "content"}}
-<section class="panel">
-  <h2>Rabatte</h2>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">percent</span><h2>Rabatte</h2></header>
   <p class="hint">Rabattregeln aus der Klasse <code>shop_discount</code>:
   Mengenrabatte, Zeitrabatte und Rabattcodes. Der Warenkorb und die
   Kasse wenden nur aktive Regeln mit gültigem Zeitraum an; Rabattcodes
@@ -8,12 +8,12 @@
   geprüft. Die Klasse trägt die Felder <code>kind</code>,
   <code>percent</code>, <code>min_quantity</code>, <code>valid_from</code>,
   <code>valid_to</code>, <code>code</code> und <code>active</code>.</p>
-  <div class="toolbar">
+  <div class="plugin-toolbar">
     <input id="q" type="search" placeholder="Suche (Code, Schlüssel) &hellip;" aria-label="Suche">
     <button id="reload" type="button">Aktualisieren</button>
     <button id="create" type="button" class="primary">Rabatt anlegen</button>
   </div>
-  <div id="list" class="muted">Lade Rabatte &hellip;</div>
+  <div id="list" class="shop-list">Lade Rabatte &hellip;</div>
 </section>
 {{template "settings-dialog" .}}
 {{end}}
@@ -23,9 +23,9 @@
   <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <header class="studio-modal-header">
       <h2 id="dlg-title">Bearbeiten</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen">&#215;</button>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen"><span class="material-symbol" aria-hidden="true">close</span></button>
     </header>
-    <div class="studio-modal-body">
+    <div class="studio-modal-body modal-form">
       <p id="dlg-meta" class="muted"></p>
       <div id="dlg-body"></div>
     </div>

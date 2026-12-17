@@ -7,7 +7,7 @@
   function notice(msg, kind) {
     var n = el("#notice");
     n.hidden = false;
-    n.className = "notice " + (kind || "info");
+    n.className = "plugin-notice is-" + (kind || "info");
     n.textContent = msg;
   }
   function clearNotice() { el("#notice").hidden = true; }
@@ -1117,6 +1117,7 @@
     body.innerHTML = "";
     opts.fields.forEach(function (f) {
       var label = document.createElement("label");
+      label.className = "field";
       var text = document.createElement("span");
       text.textContent = f.type === "address" ? "" : f.label;
       if (f.type !== "address") label.appendChild(text);

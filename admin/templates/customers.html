@@ -1,16 +1,16 @@
 {{define "content"}}
-<section class="panel">
-  <h2>Kunden</h2>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">people</span><h2>Kunden</h2></header>
   <p class="hint">Im Checkout angelegte Kunden aus der Klasse
   <code>shop_customer</code> (Ordner <code>/shop-kunden</code>). Die
   Daten stammen aus dem eingefrorenen Bestellformular; hier können Sie
   Korrekturen speichern. Kundenobjekte sind bewusst unveröffentlicht.</p>
-  <div class="toolbar">
+  <div class="plugin-toolbar">
     <input id="q" type="search" placeholder="Suche (Name, E-Mail) &hellip;" aria-label="Suche">
     <button id="reload" type="button">Aktualisieren</button>
   </div>
   <div id="summary" class="muted">&nbsp;</div>
-  <div id="list" class="muted">Lade Kunden &hellip;</div>
+  <div id="list" class="shop-list">Lade Kunden &hellip;</div>
 </section>
 {{template "settings-dialog" .}}
 {{end}}
@@ -20,9 +20,9 @@
   <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <header class="studio-modal-header">
       <h2 id="dlg-title">Bearbeiten</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen">&#215;</button>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen"><span class="material-symbol" aria-hidden="true">close</span></button>
     </header>
-    <div class="studio-modal-body">
+    <div class="studio-modal-body modal-form">
       <p id="dlg-meta" class="muted"></p>
       <div id="dlg-body"></div>
     </div>
