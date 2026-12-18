@@ -101,3 +101,7 @@ Der geplante Ausbau (Kategorien, Varianten, Währungen, Rabatte,
 Warenkorb, Bestellanfrage, Vermietung/Reservierung, Versand,
 Zahlung, Statistik, Templatisierung) ist in [docs/roadmap.md]
 (docs/roadmap.md) in Phasen mit Akzeptanzkriterien gegliedert.
+
+## Lizenz
+
+**PolyForm Shield 1.0.0** – siehe [LICENSE](LICENSE). Kommerzielle Nutzung erlaubt, Konkurrenzprodukte untersagt. Der Name "TonkaGo" ist Marke, siehe [TRADEMARK.md](TRADEMARK.md).
