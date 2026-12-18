@@ -1,106 +1,128 @@
 # TonkaGoShop
 
-TonkaGoShop is an embedded e-commerce bundle for TonkaGo. It is maintained
-in a separate repository and does not modify or import TonkaGoCore intenals.
+Shop-Bundle für [TonkaGo](https://github.com/TonkaGo/TonkaGoCore): Katalog,
+Warenkorb, Bestellungen und Vermietung. Produkte und Bestellungen sind normale
+Datenobjekte, der Shop hat keine eigene Datenbank.
 
-## Scope
+> **Stand 0.1.0, in Entwicklung.** Die Klassen musst du noch selbst anlegen, siehe
+> [Klassen anlegen](#2-klassen-anlegen). Online-Zahlung gibt es nicht, nur
+> Rechnung, Vorkasse und Raten.
 
-- Shop products and orders remain TonkaGo data objects.
-- The bundle provides its own routes, templates, static assets and bricks.
-- Core object, asset, search and permission APIs are used through public
-  TonkaGo extension interfaces.
-- The bundle has no database and no persistent shop storage.
-- Status transitions are handled by a dedicated shop service.
+## Funktionen
 
-## Initial structure
+| Bereich | Inhalt |
+|---|---|
+| **Katalog** | Kategorien, Varianten, verwandte Produkte, Sichtbarkeit nach Land und Kundengruppe |
+| **Warenkorb und Bestellung** | signierter Warenkorb, Formularschutz, Bestätigungsmail |
+| **Preise** | mehrere Währungen mit Kursen, Rabatte nach Menge, Zeitraum oder Code |
+| **Versand** | Staffeln nach Gewicht, Zielländer, Preise pro Land, Abholung |
+| **Vermietung** | Tages- und Wochenpreise, Verfügbarkeit, Reservierung |
+| **Verwaltung** | eigener Menüpunkt **Shop** mit Produkten, Bestellungen, Reservierungen, Kunden, Versand, Rabatten, Zahlungen, Währungen |
 
-```text
-TonkaGoShop/
-├── go.mod
-├── manifest.go
-├── classes/
-├── admin/
-│   ├── templates/
-│   └── static/
-├── bricks/
-└── README.md
-```
+Alle Einzelheiten: [docs/FUNKTIONEN.md](docs/FUNKTIONEN.md).
 
-The bundle registers through the public TonkaGo bundle API
-(`tonkago.WithBundle`); it depends on the core only via that API and
-never on core internals.
+## Einbauen
 
-## TonkaGo host integration
-
-The Studio navigation opens one Shop workspace with product and order
-subtabs. The bundle supplies its own native Studio module; the existing
-admin pages remain available in sandboxed iframes and as direct routes.
-The subtabs use the shared document navigation with icons and an active label.
-If the native module cannot load, the original iframe navigation remains
-available. Its opt-in sidebar icon opens the Shop directly, including the
-iframe fallback when the native module is unavailable.
-
-Register the bundle from the customer's thin `main.go`:
+### 1. Registrieren
 
 ```go
-package main
-
 import (
-    shop "github.com/TonkaGo/TonkaGoShop"
-    "github.com/tonkago/tonkago"
+	shopbundle "github.com/TonkaGo/TonkaGoShop"
+	"github.com/TonkaGo/TonkaGoShop/shop"
 )
 
-func main() {
-    if err := tonkago.Run(
-        os.Args[1:],
-        os.Stdout,
-        tonkago.WithBundle(shop.Bundle()),
-    ); err != nil {
-        panic(err)
-    }
-}
+tonkago.Run(os.Args[1:], os.Stdout,
+	tonkago.WithBundle(shopbundle.Bundle()),          // Verwaltung und Bricks
+	tonkago.WithControllers(shop.Registrations()),    // öffentliche Seiten
+)
 ```
 
-The bundle is compiled into the TonkaGo binary. It is not loaded from
-`TONKAGO_DATA_DIR` or `TONKAGO_EXTENSIONS_DIR`.
+Danach das Image neu bauen.
 
-## Small shop (public site)
+### 2. Klassen anlegen
 
-The package `shop` (import path `github.com/TonkaGo/TonkaGoShop/shop`)
-provides the public site part: catalog, product detail and a direct
-checkout on the protected form pipeline (CSRF, rate limit, field errors,
-local redirect, signed flash cookie).
+Der Shop liest Datenobjekte mit festen Schlüsseln. Lege die benötigten Klassen im
+Studio an:
 
-- Orders are stored as validated unpublished `shop_order` objects under
-  `/shop-bestellungen` (system identity; the controller decides the
-  flow, the core enforces validation).
-- Confirmation mail: publish the `site/emails/shop-order-confirm.html`
-  document and set `TONKAGO_SHOP_ORDER_DOCUMENT_ID`; an operator copy
-  rides along as Bcc with `TONKAGO_SHOP_BCC` (envelope only).
-- Templates live in `templates/site/...`; copy them into the project
-  theme (`cp -r templates/site/* <project>/templates/site/`).
+| Schlüssel | Inhalt |
+|---|---|
+| `shop_product` | Produkte |
+| `shop_category` | Kategorien |
+| `shop_order` | Bestellungen |
+| `shop_customer` | Kunden |
+| `shop_shipping`, `shop_payment` | Versand- und Zahlungsarten |
+| `shop_discount`, `shopredemption` | Rabatte und ihre Einlösungen |
+| `shop_currency` | Wechselkurse |
+| `shop_reservation`, `shop_reservation_contact` | Vermietung |
 
-Register the site part from the project binary together with the
-bundle (see `cmd/tonkago` in the skeleton for the working example).
+Für den Anfang reicht `shop_product` mit diesen Feldern:
+
+| Feld | Typ | Hinweis |
+|---|---|---|
+| `title` | Eingabe, lokalisiert, Pflicht | |
+| `description` | Textbereich | |
+| `price` | Zahl, Pflicht | in Rappen oder Cent: `2450` = 24.50 |
+| `stock` | Zahl, Pflicht | Lagerbestand |
+| `images` | Assets | |
+| `product_type` | Auswahl, Pflicht | `kauf` oder `vermietung` |
+
+Im Katalog erscheinen nur veröffentlichte Produkte.
+
+Die Felder der Bestellung stehen im Testskript
+[scripts/e2e-shop.sh](scripts/e2e-shop.sh).
+
+### 3. Templates übernehmen
+
+```bash
+cp -r templates/site/* <projekt>/templates/site/
+```
+
+Danach im Studio je eine Seite mit `shop-catalog.html`, `shop-product.html`,
+`shop-cart.html`, `shop-checkout.html` und `shop-confirm.html` anlegen. Welche
+Werte jedes Template bekommt, steht in [docs/contracts.md](docs/contracts.md).
+
+### 4. Einstellungen
+
+| Variable | Bedeutung |
+|---|---|
+| `TONKAGO_SHOP_CART_SECRET` | Schlüssel für Warenkorb und Bestätigung; in Produktion setzen: `openssl rand -hex 32` |
+| `TONKAGO_SHOP_SITE_URL` | Adresse der Website für Links in Mails |
+| `TONKAGO_SHOP_ORDER_DOCUMENT_ID` | ID des E-Mail-Dokuments für die Bestätigung |
+| `TONKAGO_SHOP_BCC` | Kopie jeder Bestellmail an den Betreiber |
+| `TONKAGO_SHOP_CURRENCY` | Standardwährung, sonst `CHF` |
+
+Für die Bestätigung ein [E-Mail-Dokument](https://github.com/TonkaGo/TonkaGoCore/blob/main/docs/emails.md)
+mit dem Template `site/emails/shop-order-confirm.html` anlegen und
+veröffentlichen.
+
+Wer den Shop verwalten darf, bekommt das Recht `shop.manage`.
 
 ## Bricks
 
-The shop bricks (`shop-product-list`, `shop-cart`, `shop-add-to-cart`)
-ship **inside the bundle binary** under `bricks/` (`brick.json` +
-`render.html` per folder, see `bricks.go`, `bundle.BrickProvider`).
-They load before the project bricks directory: a project folder
-`bricks/<key>` in `TONKAGO_BRICKS_DIR` with the same key overrides
-the bundle brick (restyle or replace without forking the bundle).
-Delete the folder and the bundle brick applies again. The starter
-bricks (image, headline, …) stay plain disk extensions from the
-TonkaGoBricks repository.
+| Brick | Zeigt |
+|---|---|
+| `shop-product-list` | veröffentlichte Produkte |
+| `shop-add-to-cart` | Formular zum Warenkorb |
+| `shop-cart` | Einstieg zum Warenkorb |
 
-## Ausbau
+Sie sind im Bundle enthalten. Zum Anpassen den Ordner aus `bricks/` ins Projekt
+kopieren: Ein Projekt-Brick mit gleichem Schlüssel hat Vorrang.
 
-Der geplante Ausbau (Kategorien, Varianten, Währungen, Rabatte,
-Warenkorb, Bestellanfrage, Vermietung/Reservierung, Versand,
-Zahlung, Statistik, Templatisierung) ist in [docs/roadmap.md]
-(docs/roadmap.md) in Phasen mit Akzeptanzkriterien gegliedert.
+## Entwicklung
+
+```bash
+gofmt -l . && go vet ./... && go test ./...
+```
+
+| Ordner | Inhalt |
+|---|---|
+| `shop/` | Logik und öffentliche Seiten |
+| `admin/` | Verwaltung im Studio |
+| `templates/`, `bricks/` | Vorlagen zum Übernehmen |
+| `translations/` | Texte, deutsch und englisch |
+
+Das Bundle nutzt nur die öffentliche Bundle-Schnittstelle des Cores. Der geplante
+Ausbau steht in der [Roadmap](docs/roadmap.md).
 
 ## Lizenz
 
