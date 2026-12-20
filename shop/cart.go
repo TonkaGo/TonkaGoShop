@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"sort"
 	"strconv"
@@ -99,6 +100,23 @@ func signPayload(payload string) string {
 	mac := hmac.New(sha256.New, secret)
 	mac.Write([]byte(payload))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// signCode signs a discount code for the address of the cart page.
+func signCode(code string) string {
+	return signPayload("shop-code:" + strings.ToLower(code))
+}
+
+// previewCode is the discount code of a cart page address. Only codes
+// that came through the cart form count: its posts are rate limited,
+// while page views could try out codes without a limit.
+func previewCode(query url.Values) string {
+	code := strings.TrimSpace(query.Get("code"))
+	signature := signCode(code)
+	if code == "" || signature == "" || !hmac.Equal([]byte(signature), []byte(query.Get("code_sig"))) {
+		return ""
+	}
+	return code
 }
 
 // EncodeCart signs the requested lines into the hidden form token.

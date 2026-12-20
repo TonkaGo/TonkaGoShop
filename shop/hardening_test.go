@@ -291,3 +291,44 @@ func TestDiscountDaysUseTheCalendar(t *testing.T) {
 		restore()
 	}
 }
+
+// Page views have no rate limit, so the cart page only previews a code
+// that went through the cart form.
+func TestCartPreviewNeedsSubmittedCode(t *testing.T) {
+	t.Setenv("TONKAGO_SHOP_CART_SECRET", "test-cart-secret-for-unit-tests-only-0123456789")
+	objects := &objectsFake{products: map[string]*site.Object{
+		"/shop/bohne-250g": testProduct(),
+		"/rabatt": {ID: 8, ClassKey: "shop_discount", Data: map[string]any{
+			"kind": "code", "percent": int64(10), "code": "SOMMER", "active": true,
+		}},
+	}}
+	total := func(query url.Values) int64 {
+		data, err := cartPage(context.Background(), site.DocumentRequest{Objects: objects, Query: query})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data["Cart"].(CartView).Total
+	}
+	result, err := cartForm(context.Background(), site.DocumentFormRequest{
+		Objects: objects, RequestPath: "/warenkorb", Values: url.Values{"product": {"bohne-250g"}, "code": {"Sommer"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := url.Parse(result.Redirect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := target.Query()
+	if got := total(query); got != 2205 {
+		t.Fatalf("submitted code: total = %d, want 2205", got)
+	}
+	query.Set("code_sig", signCode("other"))
+	if got := total(query); got != 2450 {
+		t.Fatalf("foreign signature: total = %d, want 2450", got)
+	}
+	query.Del("code_sig")
+	if got := total(query); got != 2450 {
+		t.Fatalf("guessed code: total = %d, want 2450", got)
+	}
+}

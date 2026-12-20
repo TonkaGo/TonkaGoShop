@@ -240,7 +240,7 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 	lines := parseCartLines(request.Query)
 	currency := requestedCurrency(request.Objects, request.Query.Get("currency"))
 	cart, _ := repriceCartCurrency(request.Objects, lines,
-		strings.TrimSpace(request.Query.Get("code")), "", "", currency)
+		previewCode(request.Query), "", "", currency)
 	methods := loadShippingMethods(request.Objects)
 	weight := cartWeight(request.Objects, cart)
 	for i := range methods {
@@ -289,7 +289,7 @@ func cartPage(ctx context.Context, request site.DocumentRequest) (map[string]any
 	lines := parseCartLines(request.Query)
 	currency := requestedCurrency(request.Objects, request.Query.Get("currency"))
 	cart, missing := repriceCartCurrency(request.Objects, lines,
-		strings.TrimSpace(request.Query.Get("code")), "", "", currency)
+		previewCode(request.Query), "", "", currency)
 	return map[string]any{
 		"Cart":       cart,
 		"Currency":   cart.Currency,
@@ -378,7 +378,7 @@ func cartForm(ctx context.Context, request site.DocumentFormRequest) (site.FormR
 	}
 	target := request.RequestPath + "?cart=" + url.QueryEscape(EncodeCart(lines))
 	if code := strings.TrimSpace(request.Values.Get("code")); code != "" {
-		target += "&code=" + url.QueryEscape(code)
+		target += "&code=" + url.QueryEscape(code) + "&code_sig=" + signCode(code)
 	}
 	return site.FormResult{Redirect: target}, nil
 }
