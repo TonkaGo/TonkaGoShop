@@ -11,39 +11,6 @@
         <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
         <input type="hidden" name="order" value="{{ .Controller.OrderID }}">
         <input type="hidden" name="token" value="{{ .Controller.Token }}">
-        {{ with .Controller.Payload }}
-        <input type="hidden" name="product" value="{{ .Product }}">
-        <input type="hidden" name="quantity" value="{{ .Quantity }}">
-        <input type="hidden" name="price" value="{{ .Price }}">
-        <input type="hidden" name="unit_price" value="{{ .UnitPrice }}">
-        <input type="hidden" name="discounts" value="{{ .Discounts }}">
-        <input type="hidden" name="code" value="{{ .Code }}">
-        <input type="hidden" name="currency" value="{{ .Currency }}">
-        <input type="hidden" name="name" value="{{ .Name }}">
-        <input type="hidden" name="email" value="{{ .Email }}">
-        <input type="hidden" name="address" value="{{ .Address }}">
-        <input type="hidden" name="billing_address" value="{{ .BillingAddress }}">
-        <input type="hidden" name="shipping_method" value="{{ .ShippingMethod }}">
-        <input type="hidden" name="shipping_price" value="{{ .ShippingPrice }}">
-        <input type="hidden" name="payment" value="{{ .Payment }}">
-        <input type="hidden" name="payment_note" value="{{ .PaymentNote }}">
-        {{ else with .Controller.Order }}
-        <input type="hidden" name="product" value="{{ .Data.product }}">
-        <input type="hidden" name="quantity" value="{{ .Data.quantity }}">
-        <input type="hidden" name="price" value="{{ .Data.price }}">
-        <input type="hidden" name="unit_price" value="{{ .Data.unit_price }}">
-        <input type="hidden" name="discounts" value="{{ .Data.discounts }}">
-        <input type="hidden" name="code" value="{{ .Data.code }}">
-        <input type="hidden" name="currency" value="{{ .Data.currency }}">
-        <input type="hidden" name="name" value="{{ .Data.name }}">
-        <input type="hidden" name="email" value="{{ .Data.email }}">
-        <input type="hidden" name="address" value="{{ .Data.address }}">
-        <input type="hidden" name="billing_address" value="{{ .Data.billing_address }}">
-        <input type="hidden" name="shipping_method" value="{{ .Data.shipping_method }}">
-        <input type="hidden" name="shipping_price" value="{{ .Data.shipping_price }}">
-        <input type="hidden" name="payment" value="{{ .Data.payment }}">
-        <input type="hidden" name="payment_note" value="{{ .Data.payment_note }}">
-        {{ end }}
         <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>Bestellung bestätigen</button>
       </form>
     {{ end }}

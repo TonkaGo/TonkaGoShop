@@ -7,11 +7,16 @@ package shop
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/tonkago/tonkago/site"
 	"log/slog"
+	"os"
 	"strconv"
 	"strings"
+	"time"
+	_ "time/tzdata" // the runtime image may lack time zone files
+
+	"github.com/tonkago/tonkago/site"
 )
 
 // DefaultCurrency is used when neither the object data nor the
@@ -198,56 +203,87 @@ type Discount struct {
 // classRedemption is the redemption ledger class key.
 const classRedemption = "shopredemption"
 
-// redemptionCount returns how often a code was redeemed (ledger rows).
-func redemptionCount(objects site.ObjectReader, code string) int64 {
-	count := int64(0)
-	for page := 1; ; page++ {
-		paged, err := objects.List(context.Background(), site.ObjectFilter{
-			ClassKey: classRedemption, Page: page, PerPage: 200,
-		})
-		if err != nil {
-			return count
-		}
-		for _, object := range paged.Items {
-			if strings.EqualFold(stringField(object.Data, "code", ""), code) {
-				count++
-			}
-		}
-		if len(paged.Items) < 200 {
-			break
-		}
-	}
-	return count
+// redemptionCount returns how often a code was redeemed. The ledger rows
+// are unpublished because they name the customer.
+func redemptionCount(ctx context.Context, objects site.ObjectReader, code string) (int64, error) {
+	rows, err := storedObjects(ctx, objects, classRedemption, "code", strings.ToLower(strings.TrimSpace(code)))
+	return int64(len(rows)), err
 }
 
-// checkRedemptionCap refuses a code whose redemptions reached its cap.
-func checkRedemptionCap(objects site.ObjectReader, code string) error {
+// redemptionCap is the limit of a code (0 = unbounded).
+func redemptionCap(objects site.ObjectReader, code string) int64 {
 	for _, discount := range loadDiscounts(objects) {
-		if !strings.EqualFold(discount.Code, code) {
-			continue
+		if strings.EqualFold(discount.Code, code) && discount.MaxRedemptions > 0 {
+			return discount.MaxRedemptions
 		}
-		if discount.MaxRedemptions <= 0 {
-			return nil
-		}
-		if redemptionCount(objects, code) >= discount.MaxRedemptions {
-			return fmt.Errorf("Dieser Rabattcode ist nicht mehr gültig.")
-		}
+	}
+	return 0
+}
+
+var errCodeExhausted = errors.New("Dieser Rabattcode ist nicht mehr gültig.")
+
+// checkRedemptionCap refuses a code whose redemptions reached its cap.
+func checkRedemptionCap(ctx context.Context, objects site.ObjectReader, code string) error {
+	limit := redemptionCap(objects, code)
+	if limit <= 0 {
+		return nil
+	}
+	count, err := redemptionCount(ctx, objects, code)
+	if err != nil {
+		return fmt.Errorf("count shop redemptions: %w", err)
+	}
+	if count >= limit {
+		return errCodeExhausted
 	}
 	return nil
 }
 
-// recordRedemption writes one ledger row for a used code (best
-// effort; a failed row only weakens the cap, never the order).
-func recordRedemption(ctx context.Context, objects site.FormObjects, input *checkoutInput) {
+// redeemCode writes the ledger row of the submitted code before the
+// order exists, so the row reserves the use: with a cap, counting and
+// writing happen under a lock and a failure refuses the code. undo
+// removes the row when the order cannot be stored.
+func redeemCode(ctx context.Context, objects site.FormObjects, input *checkoutInput) (undo func(), err error) {
+	undo = func() {}
+	if input.Code == "" {
+		return undo, nil
+	}
+	capped := redemptionCap(objects, input.Code) > 0
+	if capped {
+		unlock, err := lockStore(ctx, "code:"+input.Code)
+		if err != nil {
+			return undo, err
+		}
+		defer unlock()
+		if err := checkRedemptionCap(ctx, objects, input.Code); err != nil {
+			return undo, err
+		}
+	}
+	id, err := recordRedemption(ctx, objects, input)
+	if err != nil {
+		if capped {
+			return undo, fmt.Errorf("record shop redemption: %w", err)
+		}
+		slog.WarnContext(ctx, "shop redemption record failed", "error", err)
+		return undo, nil
+	}
+	return func() {
+		if err := objects.Delete(context.WithoutCancel(ctx), id); err != nil {
+			slog.WarnContext(ctx, "shop redemption undo failed", "redemption", id, "error", err)
+		}
+	}, nil
+}
+
+// recordRedemption writes one ledger row for a used code.
+func recordRedemption(ctx context.Context, objects site.FormObjects, input *checkoutInput) (int64, error) {
 	folder, err := objects.EnsureFolder(ctx, "/shop-rabatte-einloesung")
 	if err != nil {
-		return
+		return 0, err
 	}
 	key, err := objects.UniqueKey(ctx, &folder, "einloesung")
 	if err != nil {
-		return
+		return 0, err
 	}
-	if _, err := objects.Create(ctx, site.NewObject{
+	created, err := objects.Create(ctx, site.NewObject{
 		ParentID: &folder,
 		Key:      key,
 		ClassKey: classRedemption,
@@ -257,17 +293,17 @@ func recordRedemption(ctx context.Context, objects site.FormObjects, input *chec
 			"email":  input.Email,
 			"amount": "0",
 		},
-	}); err != nil {
-		slog.WarnContext(ctx, "shop redemption record failed", "error", err)
-	}
+	})
+	return created.ID, err
 }
 
 // targetMatches reports whether this discount may apply to a shopper
 // identified by e-mail and (resolved) customer group. The shop has no
 // login account: the checkout e-mail is the identity, and the group
 // comes from the stored shop_customer record for that e-mail (see
-// customerForEmail). An empty e-mail (cart preview before checkout)
-// only matches unrestricted discounts.
+// customerForEmail). Anyone can type an address, so an order with such
+// terms waits for its confirmation link (heldTermsNote). An empty e-mail
+// (cart preview before checkout) only matches unrestricted discounts.
 func (d Discount) targetMatches(email, group string) bool {
 	switch d.Target {
 	case "", DiscountTargetAll:
@@ -309,10 +345,10 @@ func (d Discount) applyKind(base int64, quantity int64, code string) (int64, boo
 		}
 	case DiscountPeriod:
 		today := currentDay()
-		if d.ValidFrom != "" && today < d.ValidFrom {
+		if d.ValidFrom != "" && today < dayOf(d.ValidFrom) {
 			return base, false
 		}
-		if d.ValidTo != "" && today > d.ValidTo {
+		if d.ValidTo != "" && today > dayOf(d.ValidTo) {
 			return base, false
 		}
 	case DiscountCode:
@@ -330,8 +366,26 @@ func (d Discount) applyKind(base int64, quantity int64, code string) (int64, boo
 	return result, true
 }
 
-// currentDay is a hook for tests (date-dependent discounts).
-var currentDay = func() string { return "" }
+// timezoneEnv names the time zone in which a discount starts and ends.
+const timezoneEnv = "TONKAGO_SHOP_TIMEZONE"
+
+// currentDay is today in the time zone of the shop (YYYY-MM-DD); tests
+// replace it.
+var currentDay = func() string {
+	name := strings.TrimSpace(os.Getenv(timezoneEnv))
+	if name == "" {
+		name = "Europe/Zurich"
+	}
+	location, err := time.LoadLocation(name)
+	if err != nil {
+		slog.Warn("shop: unknown time zone, using UTC", "variable", timezoneEnv, "value", name)
+		location = time.UTC
+	}
+	return time.Now().In(location).Format(time.DateOnly)
+}
+
+// dayOf is the date of a stored date or timestamp.
+func dayOf(value string) string { return value[:min(len(value), len(time.DateOnly))] }
 
 // SetTodayForTests overrides the day used by period discounts.
 func SetTodayForTests(day string) func() {

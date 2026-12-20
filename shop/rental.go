@@ -143,11 +143,12 @@ type reservationView struct {
 	Email       string
 }
 
-// loadReservations reads the published reservations of one product
-// (reservations are created published so availability stays
-// consistent; cancelled/expired ones no longer block).
-func loadReservations(objects site.ObjectReader, productSlug string) []reservationView {
-	views := []reservationView{}
+// loadReservations reads the published reservations of one product.
+// Only booked ones (confirmed by the shop and later) block a window: a
+// request is an unconfirmed form post, and anyone could block a product
+// with it. Cancelled and expired ones are in neither list.
+func loadReservations(objects site.ObjectReader, productSlug string) (booked, requested []reservationView) {
+	booked = []reservationView{}
 	// Page through every reservation of the class: a pagination cap
 	// would silently hide collisions beyond page one.
 	for page := 1; ; page++ {
@@ -155,7 +156,7 @@ func loadReservations(objects site.ObjectReader, productSlug string) []reservati
 			ClassKey: classReservation, Page: page, PerPage: 200,
 		})
 		if err != nil {
-			return views
+			return booked, requested
 		}
 		for _, object := range paged.Items {
 			if stringField(object.Data, "product", "") != productSlug {
@@ -167,7 +168,7 @@ func loadReservations(objects site.ObjectReader, productSlug string) []reservati
 			}
 			amount := int64Field(object.Data, "price", 0)
 			currency := stringField(object.Data, "currency", DefaultCurrency)
-			views = append(views, reservationView{
+			view := reservationView{
 				Object:      object,
 				Product:     productSlug,
 				Title:       displayTitle(object),
@@ -180,18 +181,34 @@ func loadReservations(objects site.ObjectReader, productSlug string) []reservati
 				Status:      status,
 				Name:        stringField(object.Data, "name", ""),
 				Email:       stringField(object.Data, "email", ""),
-			})
+			}
+			if status == "requested" {
+				requested = append(requested, view)
+			} else {
+				booked = append(booked, view)
+			}
 		}
 		if len(paged.Items) < 200 {
 			break
 		}
 	}
-	return views
+	return booked, requested
+}
+
+// windowTaken returns the first reservation that shares a day with the
+// window.
+func windowTaken(reservations []reservationView, from, to string) *reservationView {
+	for i := range reservations {
+		if overlaps(from, to, reservations[i].From, reservations[i].To) {
+			return &reservations[i]
+		}
+	}
+	return nil
 }
 
 // checkAvailability validates a window and returns the colliding
-// reservation when the window is blocked.
-func checkAvailability(objects site.ObjectReader, productSlug, from, to string) (collision *reservationView, days int, err error) {
+// reservation when the window is booked.
+func checkAvailability(booked []reservationView, from, to string) (collision *reservationView, days int, err error) {
 	days = rentalDays(from, to)
 	if days < 1 {
 		return nil, -1, fmt.Errorf("invalid rental window %s..%s", from, to)
@@ -199,13 +216,7 @@ func checkAvailability(objects site.ObjectReader, productSlug, from, to string) 
 	if days > maxRentalDays {
 		return nil, days, errRentalWindowTooLong
 	}
-	for _, existing := range loadReservations(objects, productSlug) {
-		if overlaps(from, to, existing.From, existing.To) {
-			collision = &existing
-			return collision, days, nil
-		}
-	}
-	return nil, days, nil
+	return windowTaken(booked, from, to), days, nil
 }
 
 // rentalPage is the availability widget: ?product=&from=&to=
@@ -233,6 +244,7 @@ func rentalPage(ctx context.Context, request site.DocumentRequest) (map[string]a
 		return data, nil
 	}
 	data["Product"] = object
+	data["Country"] = visibleCountry
 	rates, ratesErr := rentalPriceOf(object.Data, currentCurrencyEnv())
 	if ratesErr == nil {
 		data["Rates"] = rates
@@ -241,14 +253,16 @@ func rentalPage(ctx context.Context, request site.DocumentRequest) (map[string]a
 			data["WeekFormat"] = Price{Amount: rates.Week, Currency: rates.Currency}.String()
 		}
 	}
-	data["Reservations"] = loadReservations(request.Objects, slug)
+	booked, requested := loadReservations(request.Objects, slug)
+	data["Reservations"] = booked
 	if from != "" && to != "" {
-		collision, days, availErr := checkAvailability(request.Objects, slug, from, to)
+		collision, days, availErr := checkAvailability(booked, from, to)
 		if availErr != nil {
 			data["InvalidWindow"] = true
 		} else {
 			data["Days"] = days
 			data["Free"] = collision == nil
+			data["Requested"] = collision == nil && windowTaken(requested, from, to) != nil
 			if collision != nil {
 				data["Collision"] = collision
 			}
@@ -275,7 +289,7 @@ type reservationInput struct {
 }
 
 // reservationForm creates a published reservation object with the
-// frozen rental price. Collisions are field errors.
+// frozen rental price. A window that is already booked is a field error.
 func reservationForm(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
 	errors := map[string]string{}
 	input := &reservationInput{
@@ -313,7 +327,13 @@ func reservationForm(ctx context.Context, request site.DocumentFormRequest) (sit
 	if product == nil || product.ClassKey != classProduct || !isRentalProduct(product.Data) {
 		return site.FormResult{Errors: map[string]string{"product": "Bitte ein verfügbares Mietprodukt wählen."}}, nil
 	}
-	collision, _, availErr := checkAvailability(request.Objects, input.Slug, input.From, input.To)
+	// Visibility (Stufe 4): the same rule as on the rental page.
+	country := strings.ToUpper(strings.TrimSpace(request.Values.Get("country")))
+	if !productVisibleFor(product.Data, country, input.Email, customerForEmail(request.Objects, input.Email)) {
+		return site.FormResult{Errors: map[string]string{"product": "Bitte ein verfügbares Mietprodukt wählen."}}, nil
+	}
+	booked, _ := loadReservations(request.Objects, input.Slug)
+	collision, _, availErr := checkAvailability(booked, input.From, input.To)
 	if isRentalWindowTooLong(availErr) {
 		return site.FormResult{Errors: map[string]string{"from_date": "Der Zeitraum ist zu lang (maximal 90 Tage)."}}, nil
 	}
@@ -325,11 +345,6 @@ func reservationForm(ctx context.Context, request site.DocumentFormRequest) (sit
 			"from_date": fmt.Sprintf("Der Zeitraum %s bis %s ist bereits belegt.", collision.From, collision.To),
 		}}, nil
 	}
-	// Narrow the reservation race: after the key/folder steps (the slow
-	// part of the form), re-check availability so concurrent posts
-	// rarely both pass. A full serialization needs a core lock API.
-	// createUniqueReservationKey retries on the objects (parent_id, key)
-	// unique constraint as the final arbiter.
 	rates, err := rentalPriceOf(product.Data, currentCurrencyEnv())
 	if err != nil {
 		return site.FormResult{Errors: map[string]string{"product": "Für dieses Produkt ist kein Mietpreis hinterlegt."}}, nil
@@ -347,21 +362,6 @@ func reservationForm(ctx context.Context, request site.DocumentFormRequest) (sit
 	key, err := request.Objects.UniqueKey(ctx, &folder, "reservierung")
 	if err != nil {
 		return site.FormResult{}, fmt.Errorf("reservation key: %w", err)
-	}
-	// Re-check right before the create: two racing forms that both read
-	// the earlier availability now fail with a field error instead of
-	// double-booking.
-	collision, _, availErr = checkAvailability(request.Objects, input.Slug, input.From, input.To)
-	if isRentalWindowTooLong(availErr) {
-		return site.FormResult{Errors: map[string]string{"from_date": "Der Zeitraum ist zu lang (maximal 90 Tage)."}}, nil
-	}
-	if availErr != nil {
-		return site.FormResult{Errors: map[string]string{"from_date": "Bitte einen gültigen Zeitraum von–bis eingeben."}}, nil
-	}
-	if collision != nil {
-		return site.FormResult{Errors: map[string]string{
-			"from_date": fmt.Sprintf("Der Zeitraum %s bis %s ist bereits belegt.", collision.From, collision.To),
-		}}, nil
 	}
 	// The published reservation carries the window only: any theme
 	// could render reservation objects, so customer PII lives on an
@@ -417,6 +417,9 @@ func sendReservationMail(ctx context.Context, request site.DocumentFormRequest, 
 	if err != nil || documentID < 1 {
 		return nil
 	}
+	if !mailAllowed(ctx, input.Email, "reservation", reservationID) {
+		return nil
+	}
 	var bcc []string
 	if operator := os.Getenv("TONKAGO_SHOP_BCC"); operator != "" {
 		bcc = []string{operator}
@@ -426,7 +429,7 @@ func sendReservationMail(ctx context.Context, request site.DocumentFormRequest, 
 		Recipients: []string{input.Email},
 		Bcc:        bcc,
 		Data: map[string]any{
-			"Name": input.Name, "Product": input.Slug, "Title": input.Title,
+			"Name": mailText(input.Name), "Product": input.Slug, "Title": input.Title,
 			"From": input.From, "To": input.To, "Quantity": strconv.Itoa(input.Days),
 			"Price":     Price{Amount: input.Amount, Currency: input.Currency}.String(),
 			"UnitPrice": Price{Amount: input.Amount, Currency: input.Currency}.String(),

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/tonkago/tonkago/site"
@@ -259,37 +260,58 @@ func float64FieldFloat(data map[string]any, key string, fallback float64) float6
 	return fallback
 }
 
-// upsertCustomer stores (or updates) the shop_customer object for
-// the buyer email with the delivery and billing addresses. The
-// checkout stays guest-first; the customer object is a convenience
-// record for repeat orders (no login).
-func upsertCustomer(ctx context.Context, objects site.FormObjects, input *checkoutInput) error {
+// findCustomer returns the customer record of an address, published or
+// not (nil when there is none).
+func findCustomer(ctx context.Context, objects site.ObjectReader, email string) (*site.Object, error) {
+	if email == "" {
+		return nil, nil
+	}
+	found, err := storedObjects(ctx, objects, classCustomer, "email", email)
+	if err != nil || len(found) == 0 {
+		return nil, err
+	}
+	return &found[0], nil
+}
+
+// updateCustomer takes the addresses of a confirmed order over into the
+// record of its customer. The confirmation link went to the address, so
+// only its owner gets here.
+func updateCustomer(ctx context.Context, objects site.FormObjects, order map[string]any) error {
+	existing, err := findCustomer(ctx, objects, stringField(order, "email", ""))
+	if err != nil || existing == nil {
+		return err
+	}
+	data := maps.Clone(existing.Data)
+	for _, key := range []string{"name", "address"} {
+		data[key] = order[key]
+	}
+	prefixes := []string{"address"}
+	if stringField(order, "billing_address", "") != "" {
+		prefixes = append(prefixes, "billing")
+		data["billing_address"] = order["billing_address"]
+	}
+	for _, prefix := range prefixes {
+		for _, part := range []string{"_street", "_house_number", "_postal_box", "_zip", "_city", "_country"} {
+			if value, ok := order[prefix+part]; ok {
+				data[prefix+part] = value
+			} else {
+				delete(data, prefix+part)
+			}
+		}
+	}
+	return objects.Update(ctx, existing.ID, data)
+}
+
+// createCustomer stores a shop_customer object for a new buyer. The
+// checkout stays guest-first; the record is a convenience for repeat
+// orders (no login). An existing record stays as it is until the order
+// is confirmed (updateCustomer).
+func createCustomer(ctx context.Context, objects site.FormObjects, input *checkoutInput) error {
 	if input.Email == "" {
 		return nil
 	}
-	page, err := objects.List(ctx, site.ObjectFilter{
-		ClassKey: classCustomer, PerPage: 200,
-		Fields: []site.ObjectCondition{{Field: "email", Value: input.Email}},
-	})
-	if err == nil && page.Total > 0 && len(page.Items) > 0 {
-		existing := page.Items[0]
-		data := map[string]any{}
-		for key, value := range existing.Data {
-			data[key] = value
-		}
-		data["name"] = input.Name
-		data["email"] = input.Email
-		data["address"] = input.Address
-		for key, value := range input.Delivery.data("address") {
-			data[key] = value
-		}
-		if input.BillingAddress != "" {
-			data["billing_address"] = input.BillingAddress
-			for key, value := range input.Billing.data("billing") {
-				data[key] = value
-			}
-		}
-		return objects.Update(ctx, existing.ID, data)
+	if existing, err := findCustomer(ctx, objects, input.Email); err != nil || existing != nil {
+		return err
 	}
 	folder, err := objects.EnsureFolder(ctx, customersFolder)
 	if err != nil {

@@ -9,7 +9,11 @@
   {{ if $products.Items }}
     <ul>
       {{ range $products.Items }}
-        <li><a href="../produkt?product={{ .Key }}">{{ .Localized "title" }}</a></li>
+        {{/* Same rule as the catalog: no variants (they lie below their product) and no
+             products for single customers, groups or countries. */}}
+        {{ if and (eq .Path (print "/shop/" .Key)) (not .Data.countries) (or (not .Data.visible_target) (eq .Data.visible_target "all")) }}
+          <li><a href="../produkt?product={{ .Key }}">{{ .Localized "title" }}</a></li>
+        {{ end }}
       {{ end }}
     </ul>
   {{ else }}

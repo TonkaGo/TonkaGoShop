@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/mail"
 	"net/url"
 	"os"
@@ -271,8 +272,11 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 		if err != nil {
 			return nil, fmt.Errorf("load shop product: %w", err)
 		}
-		data["Product"] = object
-		if object != nil {
+		// The same rule as on the product page: other objects and
+		// products hidden from this visitor do not exist here.
+		country := strings.ToUpper(strings.TrimSpace(request.Query.Get("country")))
+		if object != nil && object.ClassKey == classProduct && productVisibleFor(object.Data, country, "", "") {
+			data["Product"] = object
 			data["Price"] = applyCatalogDiscounts(priceViewIn(object.Data, currency, exchangeRates(request.Objects)), loadDiscounts(request.Objects))
 		}
 	}
@@ -302,34 +306,29 @@ func confirmPage(ctx context.Context, request site.DocumentRequest) (map[string]
 	if !ok {
 		return map[string]any{"Valid": false}, nil
 	}
-	// Orders are unpublished, so the public reader cannot see them;
-	// the signed payload token carries the order snapshot instead.
-	if payload, valid := decodeConfirmPayload(token); valid && payload.OrderID == orderID {
-		return map[string]any{
-			"Valid":   true,
-			"OrderID": orderID,
-			"Token":   token,
-			"Payload": payload,
-			"Already": false,
-		}, nil
-	}
-	if !verifyConfirmToken(orderID, token) {
+	payload, payloadOK := decodeConfirmPayload(token)
+	payloadOK = payloadOK && payload.OrderID == orderID
+	if !payloadOK && !verifyConfirmToken(orderID, token) {
 		return map[string]any{"Valid": false}, nil
 	}
-	object, err := request.Objects.ByID(ctx, orderID)
+	object, err := storedObject(ctx, request.Objects, orderID)
 	if err != nil {
 		return nil, fmt.Errorf("load shop order: %w", err)
 	}
 	if object == nil || object.ClassKey != classOrder {
 		return map[string]any{"Valid": false}, nil
 	}
-	return map[string]any{
+	data := map[string]any{
 		"Valid":   true,
 		"OrderID": orderID,
 		"Token":   token,
 		"Order":   object,
 		"Already": stringField(object.Data, "status", "") == "confirmed",
-	}, nil
+	}
+	if payloadOK {
+		data["Payload"] = payload
+	}
+	return data, nil
 }
 
 func confirmParams(values url.Values) (int64, string, bool) {
@@ -384,138 +383,64 @@ func cartForm(ctx context.Context, request site.DocumentFormRequest) (site.FormR
 	return site.FormResult{Redirect: target}, nil
 }
 
-// confirmForm applies the confirmation: with a valid signed token
-// the order moves to "confirmed" (idempotent). The reader only
-// returns published objects, and orders are unpublished — so the
-// patch goes through the ID plus the merged current data would be
-// needed; the form writer validates the full data, therefore the
-// order fields are read back through the mail payload copy stored
-// on creation (name/email/address are part of the confirm data).
+// confirmForm applies the confirmation: with a valid signed token the
+// stored order moves to "confirmed" (idempotent). Only the status
+// changes; what the operator edited in the meantime stays.
 func confirmForm(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
 	orderID, token, ok := confirmParams(request.Values)
 	payload, payloadOK := decodeConfirmPayload(token)
 	if !ok || (!verifyConfirmToken(orderID, token) && !(payloadOK && payload.OrderID == orderID)) {
 		return site.FormResult{Errors: map[string]string{"order": "Ungültiger Bestätigungslink."}}, nil
 	}
-	// The public reader cannot see unpublished orders; the update
-	// merges by id through a dedicated read of the stored order copy
-	// kept in the confirmation data (set at checkout time).
-	object, err := request.Objects.ByID(ctx, orderID)
+	unlock, err := lockStore(ctx, "order:"+strconv.FormatInt(orderID, 10))
+	if err != nil {
+		return site.FormResult{}, err
+	}
+	defer unlock()
+	object, err := storedObject(ctx, request.Objects, orderID)
 	if err != nil {
 		return site.FormResult{}, fmt.Errorf("load shop order: %w", err)
 	}
 	if object == nil || object.ClassKey != classOrder {
-		// Unpublished order: fall back to the status-only patch data
-		// assembled from the values the confirm page submitted.
-		data := map[string]any{
-			"product":              strings.TrimSpace(request.Values.Get("product")),
-			"quantity":             strings.TrimSpace(request.Values.Get("quantity")),
-			"price":                strings.TrimSpace(request.Values.Get("price")),
-			"unit_price":           strings.TrimSpace(request.Values.Get("unit_price")),
-			"discounts":            strings.TrimSpace(request.Values.Get("discounts")),
-			"code":                 strings.TrimSpace(request.Values.Get("code")),
-			"currency":             strings.TrimSpace(request.Values.Get("currency")),
-			"name":                 strings.TrimSpace(request.Values.Get("name")),
-			"email":                strings.TrimSpace(request.Values.Get("email")),
-			"address":              strings.TrimSpace(request.Values.Get("address")),
-			"billing_address":      strings.TrimSpace(request.Values.Get("billing_address")),
-			"address_street":       strings.TrimSpace(request.Values.Get("address_street")),
-			"address_house_number": strings.TrimSpace(request.Values.Get("address_house_number")),
-			"address_postal_box":   strings.TrimSpace(request.Values.Get("address_postal_box")),
-			"address_zip":          strings.TrimSpace(request.Values.Get("address_zip")),
-			"address_city":         strings.TrimSpace(request.Values.Get("address_city")),
-			"billing_street":       strings.TrimSpace(request.Values.Get("billing_street")),
-			"billing_house_number": strings.TrimSpace(request.Values.Get("billing_house_number")),
-			"billing_postal_box":   strings.TrimSpace(request.Values.Get("billing_postal_box")),
-			"billing_zip":          strings.TrimSpace(request.Values.Get("billing_zip")),
-			"billing_city":         strings.TrimSpace(request.Values.Get("billing_city")),
-			"shipping_method":      strings.TrimSpace(request.Values.Get("shipping_method")),
-			"shipping_price":       strings.TrimSpace(request.Values.Get("shipping_price")),
-			"payment":              strings.TrimSpace(request.Values.Get("payment")),
-			"payment_note":         strings.TrimSpace(request.Values.Get("payment_note")),
-			"status":               "confirmed",
-		}
-		// The signed payload wins over submitted fields: it was frozen
-		// at checkout time and cannot be tampered with.
-		if payloadOK {
-			data["product"] = payload.Product
-			data["quantity"] = payload.Quantity
-			data["price"] = payload.Price
-			data["unit_price"] = payload.UnitPrice
-			data["discounts"] = payload.Discounts
-			data["code"] = payload.Code
-			data["currency"] = payload.Currency
-			data["name"] = payload.Name
-			data["email"] = payload.Email
-			data["address"] = payload.Address
-			data["billing_address"] = payload.BillingAddress
-			data["address_street"] = payload.AddrStreet
-			data["address_house_number"] = payload.AddrHouse
-			data["address_postal_box"] = payload.AddrBox
-			data["address_zip"] = payload.AddrZip
-			data["address_city"] = payload.AddrCity
-			data["billing_street"] = payload.BillStreet
-			data["billing_house_number"] = payload.BillHouse
-			data["billing_postal_box"] = payload.BillBox
-			data["billing_zip"] = payload.BillZip
-			data["billing_city"] = payload.BillCity
-			data["shipping_method"] = payload.ShippingMethod
-			data["shipping_price"] = payload.ShippingPrice
-			data["payment"] = payload.Payment
-			data["payment_note"] = payload.PaymentNote
-		}
-		// cart_items (frozen positions snapshot) come from the signed
-		// payload only — client-submitted values never reach the order.
-		if payloadOK && payload.CartItems != "" {
-			var items []any
-			if err := json.Unmarshal([]byte(payload.CartItems), &items); err == nil {
-				data["cart_items"] = items
-			}
-		}
-		// Country keys only when set (empty option is rejected by
-		// the country field type); payload wins over submitted.
-		addrCountry := strings.ToUpper(strings.TrimSpace(request.Values.Get("address_country")))
-		billCountry := strings.ToUpper(strings.TrimSpace(request.Values.Get("billing_country")))
-		if payloadOK {
-			if payload.AddrCountry != "" {
-				addrCountry = payload.AddrCountry
-			}
-			if payload.BillCountry != "" {
-				billCountry = payload.BillCountry
-			}
-		}
-		if addrCountry != "" {
-			data["address_country"] = addrCountry
-		}
-		if billCountry != "" {
-			data["billing_country"] = billCountry
+		return site.FormResult{Errors: map[string]string{"order": "Diese Bestellung gibt es nicht mehr."}}, nil
+	}
+	back := request.RequestPath + "?order=" + strconv.FormatInt(orderID, 10) + "&token=" + url.QueryEscape(token)
+	switch stringField(object.Data, "status", "open") {
+	case "confirmed":
+	case "open", "requested":
+		data := maps.Clone(object.Data)
+		data["status"] = "confirmed"
+		if note, held := strings.CutPrefix(stringField(data, "payment_note", ""), heldTermsNote); held {
+			data["payment_note"] = note
 		}
 		if err := request.Objects.Update(ctx, orderID, data); err != nil {
 			return site.FormResult{}, fmt.Errorf("confirm shop order: %w", err)
 		}
-	} else if stringField(object.Data, "status", "") != "confirmed" {
+		if err := updateCustomer(ctx, request.Objects, data); err != nil {
+			slog.WarnContext(ctx, "shop customer update failed", "order", orderID, "error", err)
+		}
+	default:
 		// Confirmation links stay valid for weeks; operator decisions
 		// (cancelled, paid, shipped) must not be reverted by them.
-		status := stringField(object.Data, "status", "")
-		if status != "open" && status != "requested" {
-			return site.FormResult{
-				Redirect: request.RequestPath + "?order=" + strconv.FormatInt(orderID, 10) + "&token=" + url.QueryEscape(token),
-				Flash:    "Diese Bestellung kann nicht mehr bestätigt werden.",
-			}, nil
-		}
-		data := map[string]any{}
-		for key, value := range object.Data {
-			data[key] = value
-		}
-		data["status"] = "confirmed"
-		if err := request.Objects.Update(ctx, orderID, data); err != nil {
-			return site.FormResult{}, fmt.Errorf("confirm shop order: %w", err)
-		}
+		return site.FormResult{Redirect: back, Flash: "Diese Bestellung kann nicht mehr bestätigt werden."}, nil
 	}
-	return site.FormResult{
-		Redirect: request.RequestPath + "?order=" + strconv.FormatInt(orderID, 10) + "&token=" + url.QueryEscape(token) + "&confirmed=1",
-		Flash:    "Danke! Deine Bestellung ist bestätigt.",
-	}, nil
+	return site.FormResult{Redirect: back + "&confirmed=1", Flash: "Danke! Deine Bestellung ist bestätigt."}, nil
+}
+
+// heldTermsNote marks an order whose price, payment method or products
+// are only for one customer or customer group. Until the confirmation
+// link from the mail is used, nobody has shown that the order comes from
+// that customer.
+const heldTermsNote = "ACHTUNG, Kundenkonditionen: erst nach Bestätigung durch den Kunden ausführen. "
+
+// personalTerms reports whether the order differs from what an unknown
+// shopper would get.
+func personalTerms(objects site.ObjectReader, input *checkoutInput, method PaymentMethod) bool {
+	if method.Target != "" && method.Target != DiscountTargetAll {
+		return true
+	}
+	general, _ := repriceCartCurrencyCountry(objects, input.Lines, input.Code, "", "", input.Cart.Currency, input.Country)
+	return general.Total != input.Cart.Total || len(general.Positions) != len(input.Cart.Positions)
 }
 
 type checkoutInput struct {
@@ -549,6 +474,9 @@ type checkoutInput struct {
 	Country        string // destination country (ISO alpha-2; "" = none submitted)
 	Payment        string // provider key (invoice)
 	PaymentNote    string
+	// PersonalTerms marks an order with terms for one customer or group
+	// (see heldTermsNote).
+	PersonalTerms bool
 }
 
 // parseCheckout validates the submitted order; Errors carries
@@ -613,6 +541,13 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	}
 	if input.Country != "" && !isCountryCode(input.Country) {
 		errors["country"] = "Bitte ein gültiges Zielland wählen."
+	} else if input.Country != "" && input.Delivery.Country == "" {
+		// Products, shipping fee and payment follow the destination, so
+		// it belongs to the address the order is delivered to.
+		input.Delivery.Country = input.Country
+		input.Address = input.Delivery.String()
+	} else if input.Country != input.Delivery.Country {
+		errors["country"] = "Das Zielland muss zum Land der Lieferadresse passen."
 	}
 	if utf8.RuneCountInString(input.ShippingMethod) > 100 {
 		errors["shipping"] = "Bitte eine Versandart wählen."
@@ -675,9 +610,11 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	// Coded discounts with a redemption cap: count the ledger before
 	// freezing the price; an exhausted code is a field error.
 	if input.Code != "" {
-		if err := checkRedemptionCap(objects, input.Code); err != nil {
+		if err := checkRedemptionCap(context.Background(), objects, input.Code); err == errCodeExhausted {
 			errors["code"] = err.Error()
 			return input, errors, nil
+		} else if err != nil {
+			return input, errors, err
 		}
 	}
 	if raw, err := json.Marshal(cartDataField(cart.Positions)); err == nil {
@@ -753,6 +690,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	if note, err := paymentMethod.Charge(Price{Amount: input.TotalAmount, Currency: input.Currency}); err == nil {
 		input.PaymentNote = note
 	}
+	input.PersonalTerms = personalTerms(objects, input, paymentMethod)
 	return input, errors, nil
 }
 
@@ -817,6 +755,17 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 	if input.Billing.Country != "" {
 		orderData["billing_country"] = input.Billing.Country
 	}
+	if input.PersonalTerms {
+		orderData["payment_note"] = heldTermsNote + input.PaymentNote
+	}
+	// The code is redeemed first: its ledger row reserves the use.
+	undoRedemption, err := redeemCode(ctx, request.Objects, input)
+	if err == errCodeExhausted {
+		return site.FormResult{Errors: map[string]string{"code": err.Error()}}, nil
+	}
+	if err != nil {
+		return site.FormResult{}, err
+	}
 	created, err := request.Objects.Create(ctx, site.NewObject{
 		ParentID: &folder,
 		Key:      key,
@@ -824,16 +773,13 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 		Data:     orderData,
 	})
 	if err != nil {
+		undoRedemption()
 		return site.FormResult{}, fmt.Errorf("create shop order: %w", err)
 	}
-	// Guest-first customer record (no login): repeat buyers get
-	// their addresses refreshed on the shop_customer object.
-	if err := upsertCustomer(ctx, request.Objects, input); err != nil {
-		slog.WarnContext(ctx, "shop customer upsert failed", "error", err)
-	}
-	// Redemption ledger entry for the used code (unpublished).
-	if input.Code != "" {
-		recordRedemption(ctx, request.Objects, input)
+	// Guest-first customer record (no login). Repeat buyers get their
+	// addresses refreshed when they confirm the order.
+	if err := createCustomer(ctx, request.Objects, input); err != nil {
+		slog.WarnContext(ctx, "shop customer create failed", "error", err)
 	}
 	if err := sendOrderConfirmation(ctx, request, created.ID, input); err != nil {
 		return site.FormResult{}, err
@@ -853,6 +799,9 @@ func sendOrderConfirmation(ctx context.Context, request site.DocumentFormRequest
 		slog.InfoContext(ctx, "shop confirmation email skipped (no document id)")
 		return nil
 	}
+	if !mailAllowed(ctx, input.Email, "order", orderID) {
+		return nil
+	}
 	var bcc []string
 	if operator := os.Getenv("TONKAGO_SHOP_BCC"); operator != "" {
 		bcc = []string{operator}
@@ -868,16 +817,16 @@ func sendOrderConfirmation(ctx context.Context, request site.DocumentFormRequest
 		Recipients: []string{input.Email},
 		Bcc:        bcc,
 		Data: map[string]any{
-			"Name": input.Name, "Product": input.Slug,
+			"Name": mailText(input.Name), "Product": input.Slug,
 			"Quantity": strconv.Itoa(input.Quantity), "Price": total,
-			"UnitPrice": unit, "Discounts": input.Discounts, "Code": input.Code,
+			"UnitPrice": unit, "Discounts": input.Discounts, "Code": mailText(input.Code),
 			"OrderID":        strconv.FormatInt(orderID, 10),
 			"CartItems":      cartSummary(input.Cart.Positions),
 			"ConfirmLink":    confirmLink(request.RequestPath, orderID, input),
 			"ShippingMethod": input.ShippingTitle,
 			"ShippingPrice":  Price{Amount: input.ShippingAmount, Currency: input.Currency}.String(),
 			"Payment":        input.PaymentNote,
-			"BillingAddress": input.BillingAddress,
+			"BillingAddress": mailText(input.BillingAddress),
 		},
 	}); err != nil {
 		return fmt.Errorf("send order confirmation: %w", err)

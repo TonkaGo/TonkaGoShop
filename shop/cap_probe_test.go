@@ -1,6 +1,7 @@
 package shop
 
 import (
+	"context"
 	"testing"
 
 	"github.com/tonkago/tonkago/site"
@@ -18,10 +19,10 @@ func TestCheckRedemptionCapRefusesExhaustedCode(t *testing.T) {
 			Key: "einloesung", ClassKey: classRedemption, Data: map[string]any{"code": "captest"},
 		}
 	}
-	if err := checkRedemptionCap(objects, "CAPTEST"); err == nil {
+	if err := checkRedemptionCap(context.Background(), objects, "CAPTEST"); err == nil {
 		t.Fatal("exhausted code accepted")
 	}
-	if err := checkRedemptionCap(objects, "other"); err != nil {
+	if err := checkRedemptionCap(context.Background(), objects, "other"); err != nil {
 		t.Fatalf("uncapped code refused: %v", err)
 	}
 }

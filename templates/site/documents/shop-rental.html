@@ -19,6 +19,7 @@
     {{ else if .Controller.From }}
       {{ if .Controller.Free }}
         <p><strong>Frei</strong> vom {{ .Controller.From }} bis {{ .Controller.To }} ({{ .Controller.Days }} Tage) — Preis: {{ .Controller.PriceFormat }}</p>
+        {{ if .Controller.Requested }}<p class="shop-note">Für diesen Zeitraum gibt es schon eine Anfrage. Verbindlich ist erst unsere Bestätigung.</p>{{ end }}
       {{ else }}
         <p class="shop-note">Belegt: {{ .Controller.Collision.From }} bis {{ .Controller.Collision.To }} kollidiert mit deiner Auswahl.</p>
       {{ end }}
@@ -35,6 +36,7 @@
     <form method="post">
       <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
       <input type="hidden" name="product" value="{{ .Controller.ProductSlug }}">
+      <input type="hidden" name="country" value="{{ .Controller.Country }}">
       <p><label>Von <input type="date" name="from_date" required value="{{ .Controller.From }}"></label> {{ index .Form.Errors "from_date" }}</p>
       <p><label>Bis <input type="date" name="to_date" required value="{{ .Controller.To }}"></label> {{ index .Form.Errors "to_date" }}</p>
       <p><label>Name <input name="name" maxlength="100" required value="{{ .Form.Values.Get "name" }}"></label> {{ index .Form.Errors "name" }}</p>

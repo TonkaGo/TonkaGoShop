@@ -3,6 +3,7 @@ package tonkagoshop
 import (
 	"net/http"
 
+	"github.com/TonkaGo/TonkaGoShop/shop"
 	"github.com/TonkaGo/TonkaGoShop/translations"
 	"github.com/tonkago/tonkago"
 	"github.com/tonkago/tonkago/bundle"
@@ -67,13 +68,19 @@ var BundleManifest = tonkago.BundleManifest{
 }
 
 // Bundle implements the public TonkaGo bundle contract.
-var _ tonkago.Bundle = shopBundle{}
+var (
+	_ tonkago.Bundle   = shopBundle{}
+	_ bundle.HostAware = shopBundle{}
+)
 
 type shopBundle struct{}
 
 func (shopBundle) Manifest() tonkago.BundleManifest {
 	return BundleManifest
 }
+
+// BindHost connects the public forms of the shop to the host.
+func (shopBundle) BindHost(host bundle.Host) { shop.BindHost(host) }
 
 func (shopBundle) AdminHandler() http.Handler {
 	return http.HandlerFunc(serveAdmin)

@@ -974,7 +974,23 @@
     load();
   }
 
+  // Requests do not block a window, booked reservations do (same rule
+  // as loadReservations in shop/rental.go).
+  function isBooked(s) {
+    return ["requested", "cancelled", "expired"].indexOf(s) < 0;
+  }
+
   function initReservations() {
+    // The booked reservation in the way of giving row a booked status.
+    function bookedOverlap(row, newStatus) {
+      if (!isBooked(newStatus)) return null;
+      var d = row.data || {};
+      return rows.filter(function (r) {
+        var o = r.data || {};
+        return r.id !== row.id && o.product === d.product && isBooked(normStatus(o)) &&
+          o.from_date <= d.to_date && d.from_date <= o.to_date;
+      })[0] || null;
+    }
     var list = el("#list"), q = el("#q"), status = el("#status"), summary = el("#summary");
     var dlg = el("#order-dialog"), editing = null;
     var rows = [];
@@ -1058,6 +1074,12 @@
       var newStatus = el("#dlg-status").value;
       var note = el("#dlg-note").value || null;
       var btn = el("#dlg-save");
+      var taken = bookedOverlap(editing, newStatus);
+      if (taken) {
+        closeDialog();
+        notice("Der Zeitraum ist schon belegt: " + taken.key + " (" + taken.data.from_date + " \u2013 " + taken.data.to_date + ").", "error");
+        return;
+      }
       btn.disabled = true;
       saveObject(editing.id, { status: newStatus }, note).then(function () {
         notice("Reservierung " + editing.key + " auf \u00ab" + (ORDER_STATUSES[newStatus] || newStatus) + "\u00bb gesetzt.", "success");

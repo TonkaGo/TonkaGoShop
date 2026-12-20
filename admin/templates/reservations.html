@@ -2,8 +2,9 @@
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">event</span><h2>Reservierungen</h2></header>
   <p class="hint">Reservierungsanfragen für Mietprodukte (Objekte der Klasse
-  <code>shop_reservation</code>). Kollisionen werden beim Anlegen serverseitig
-  geprüft; hier steuern Sie den Status jeder Anfrage.</p>
+  <code>shop_reservation</code>). Eine Anfrage belegt den Zeitraum noch
+  nicht, das tut erst der Status <em>Best&auml;tigt</em>. Überschneidet sich eine Anfrage
+  mit einer bestätigten Reservierung, lässt sie sich nicht bestätigen.</p>
   <div class="plugin-toolbar">
     <input id="q" type="search" placeholder="Suche (Produkt, Name, E-Mail) &hellip;" aria-label="Suche">
     <label>Status:

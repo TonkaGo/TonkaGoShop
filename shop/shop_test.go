@@ -763,7 +763,7 @@ func TestReservationFormCollision(t *testing.T) {
 		ID: 21, Key: "reservierung", Path: "/shop-reservierungen/reservierung", ClassKey: classReservation,
 		Data: map[string]any{
 			"product": "bohrer", "from_date": "2026-02-01", "to_date": "2026-02-03",
-			"price": "3600", "currency": "CHF", "status": "requested",
+			"price": "3600", "currency": "CHF", "status": "confirmed",
 			"name": "Paul", "email": "paul@example.test",
 		},
 	}
