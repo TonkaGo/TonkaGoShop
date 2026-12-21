@@ -29,6 +29,12 @@ func orderDocumentID() int64 {
 }
 
 func serveAdmin(w http.ResponseWriter, r *http.Request) {
+	// One shop installation owns a single shared catalog. Bind it to a
+	// trusted deployment setting, never a client-selected site.
+	if caller, ok := bundle.RequestAccess(r); ok && !caller.HasSiteKey("shop.manage", os.Getenv("TONKAGO_SHOP_SITE_KEY")) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
 	path := r.URL.Path
 	if path == "/admin/plugins/shop/studio-module.js" {
 		data, err := fs.ReadFile(shopadmin.Files, "static/studio-module.js")

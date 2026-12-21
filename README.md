@@ -171,3 +171,7 @@ extensions are in the [roadmap](docs/roadmap.md).
 Run `tonkago translations install` after installing or updating bundles. This adds missing entries and keeps saved edits. In Studio, open **Translations**, select `studio`, then choose **Bundle · shop**. Edit a cell, save and reload the affected view. The explicit `--overwrite` option resets existing catalog entries across bundles and Core.
 
 The bundle embeds `translations/studio.json`. Each English key maps to German, French, Italian and Spanish, in that order. Rebuild the application after changing the files. Studio labels follow the user profile language across sites. Site content and access rights are managed independently.
+
+## Website roles
+
+This deployment serves one shared shop catalog. To allow roles scoped to its website, set `TONKAGO_SHOP_SITE_KEY` to that site's configured key in the server environment. With no binding, shop administration requires unrestricted `shop.manage`. A binding gates the admin page. The underlying CMS object API uses object workspaces, so restrict product, order and customer paths separately. A binding cannot split one catalog into several independent stores.
