@@ -1,18 +1,19 @@
 {{define "content"}}
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">category</span><h2>{{ t "Products" }}</h2></header>
   <p class="hint">{{ t "All objects of the class" }} <code>shop_product</code> {{ t "with price, stock, categories and publication status. Create products in the Studio object tree and publish them from this overview." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="{{ t "Search (title, key, path) ..." }}" aria-label="{{ t "Search" }}">
+    <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (title, key, path) ..." }}" aria-label="{{ t "Search" }}">
     <label>{{ t "Show:" }}
-      <select id="published">
-        <option value="">alle</option>
+      <select id="published" data-studio-filter="{{ t "Show:" }}">
+        <option value="">{{ t "All" }}</option>
         <option value="true">{{ t "Only published" }}</option>
         <option value="false">{{ t "only drafts" }}</option>
       </select>
     </label>
     <button id="reload" type="button">{{ t "Refresh" }}</button>
   </div>
-  <div id="list" class="shop-list">{{ t "Loading products…" }}</div>
+  <div id="list" data-studio-list class="shop-list">{{ t "Loading products…" }}</div>
 </section>
 {{end}}

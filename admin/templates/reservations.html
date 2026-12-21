@@ -1,13 +1,14 @@
 {{define "content"}}
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">event</span><h2>{{ t "Reservations" }}</h2></header>
   <p class="hint">{{ t "Reservation requests for rental products (Class objects)" }}
   <code>shop_reservation</code>{{ t "). A request only reserves the period when the status changes to" }} <em>{{ t "Confirmed" }}</em>{{ t "If a request overlaps with a confirmed reservation, it cannot be confirmed." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="{{ t "Search (product, name, email) ..." }}" aria-label="{{ t "Search" }}">
+    <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (product, name, email) ..." }}" aria-label="{{ t "Search" }}">
     <label>{{ t "Status:" }}
-      <select id="status">
-        <option value="">alle</option>
+      <select id="status" data-studio-filter="{{ t "Status:" }}">
+        <option value="">{{ t "All" }}</option>
         <option value="requested">{{ t "Requested" }}</option>
         <option value="confirmed">{{ t "Confirmed" }}</option>
         <option value="paid">{{ t "Paid" }}</option>
@@ -18,7 +19,7 @@
     <button id="reload" type="button">{{ t "Refresh" }}</button>
   </div>
   <div id="summary" class="muted">&nbsp;</div>
-  <div id="list" class="shop-list">{{ t "Loading reservations…" }}</div>
+  <div id="list" data-studio-list class="shop-list">{{ t "Loading reservations…" }}</div>
 </section>
 {{template "reservation-dialog" .}}
 {{end}}

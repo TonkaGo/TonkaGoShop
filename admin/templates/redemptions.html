@@ -1,13 +1,14 @@
 {{define "content"}}
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">confirmation_number</span><h2>{{ t "Redemptions" }}</h2></header>
   <p class="hint">{{ t "Redemption ledger for discount codes (Class objects)" }}
   <code>shopredemption</code>{{ t "). Each successful redemption records the code, order and discount. This view is read-only." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="{{ t "Search (code, email, order) ..." }}" aria-label="{{ t "Search" }}">
+    <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (code, email, order) ..." }}" aria-label="{{ t "Search" }}">
     <button id="reload" type="button">{{ t "Refresh" }}</button>
   </div>
   <div id="summary" class="muted">&nbsp;</div>
-  <div id="list" class="shop-list" data-redemptions>{{ t "Loading redemptions…" }}</div>
+  <div id="list" data-studio-list class="shop-list" data-redemptions>{{ t "Loading redemptions…" }}</div>
 </section>
 {{end}}

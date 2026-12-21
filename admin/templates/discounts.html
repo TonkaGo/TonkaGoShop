@@ -1,4 +1,5 @@
 {{define "content"}}
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">percent</span><h2>{{ t "Discounts" }}</h2></header>
   <p class="hint">{{ t "Discount Rules from Class" }} <code>shop_discount</code>{{ t ". The cart and checkout apply active quantity, time and coupon discounts within their validity period." }} <code>shopredemption</code>
@@ -6,11 +7,11 @@
   <code>percent</code>, <code>min_quantity</code>, <code>valid_from</code>,
   <code>valid_to</code>, <code>code</code> und <code>active</code>.</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="{{ t "Search (code, key) ..." }}" aria-label="{{ t "Search" }}">
+    <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (code, key) ..." }}" aria-label="{{ t "Search" }}">
     <button id="reload" type="button">{{ t "Refresh" }}</button>
     <button id="create" type="button" class="primary">{{ t "Add discount" }}</button>
   </div>
-  <div id="list" class="shop-list">{{ t "Loading discounts…" }}</div>
+  <div id="list" data-studio-list class="shop-list">{{ t "Loading discounts…" }}</div>
 </section>
 {{template "settings-dialog" .}}
 {{end}}

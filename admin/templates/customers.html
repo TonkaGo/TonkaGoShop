@@ -1,14 +1,15 @@
 {{define "content"}}
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">people</span><h2>{{ t "Customers" }}</h2></header>
   <p class="hint">{{ t "Customers from the class created in the checkout" }}
   <code>shop_customer</code> {{ t "(folder" }} <code>/shop-kunden</code>{{ t "). Customer data comes from the original order form. Edit it here to correct the saved contact information." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="{{ t "Search (name, email) ..." }}" aria-label="{{ t "Search" }}">
+    <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (name, email) ..." }}" aria-label="{{ t "Search" }}">
     <button id="reload" type="button">{{ t "Refresh" }}</button>
   </div>
   <div id="summary" class="muted">&nbsp;</div>
-  <div id="list" class="shop-list">{{ t "Loading customers…" }}</div>
+  <div id="list" data-studio-list class="shop-list">{{ t "Loading customers…" }}</div>
 </section>
 {{template "settings-dialog" .}}
 {{end}}
