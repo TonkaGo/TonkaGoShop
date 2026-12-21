@@ -181,3 +181,13 @@ This deployment serves one shared shop catalog. To allow roles scoped to its web
 All nine lists use Studio search fields. Products, orders and reservations also use Studio filters. Products, customers, reservations, shipping, discounts, redemptions, payments and currencies use sortable Studio grids. Orders retain expandable details. Selection and sorting leave object IDs and server permissions unchanged.
 
 The [Studio iframe controls](https://github.com/TonkaGo/TonkaGoStudio/blob/main/docs/sdk-ui.md#controls-in-bundle-pages) load from the installed Studio build. Update Studio alongside this bundle to enable them. Older installations keep the HTML controls. No new permission or database migration is required.
+
+## Studio error messages
+
+The bundle ships Studio messages in `translations/studio.json`. Each English
+label maps to German, French, Italian and Spanish, in that order. Rebuild the
+host and run `tonkago translations install` to add missing entries. Existing
+Studio edits survive this command. Edit the bundle’s entries in Studio under
+Translations. Keep any named placeholders unchanged. The signed-in user’s
+language determines the message language. Technical diagnostics and external
+service responses can retain their original language.

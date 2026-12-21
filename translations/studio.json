@@ -634,5 +634,29 @@
     ") par pays. Les prix par pays dépassent les fourchettes de prix de base et de poids.",
     ") per paese. I prezzi dei paesi superano il prezzo base e le fasce di peso.",
     ") por país. Los precios de los países anulan el precio base y las bandas de peso."
+  ],
+  "Access denied.": [
+    "Keine Berechtigung.",
+    "Accès refusé.",
+    "Accesso negato.",
+    "Acceso denegado."
+  ],
+  "Could not load module.": [
+    "Modul konnte nicht geladen werden.",
+    "Chargement impossible (module).",
+    "Impossibile caricare modulo.",
+    "No se pudo cargar módulo."
+  ],
+  "Could not load template.": [
+    "Vorlage konnte nicht geladen werden.",
+    "Chargement impossible (modèle).",
+    "Impossibile caricare modello.",
+    "No se pudo cargar plantilla."
+  ],
+  "Could not render template.": [
+    "Vorlage konnte nicht angezeigt werden.",
+    "Affichage impossible (modèle).",
+    "Impossibile visualizzare modello.",
+    "No se pudo mostrar plantilla."
   ]
 }

@@ -32,14 +32,14 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 	// One shop installation owns a single shared catalog. Bind it to a
 	// trusted deployment setting, never a client-selected site.
 	if caller, ok := bundle.RequestAccess(r); ok && !caller.HasSiteKey("shop.manage", os.Getenv("TONKAGO_SHOP_SITE_KEY")) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		http.Error(w, bundle.Translator(r)("Access denied."), http.StatusForbidden)
 		return
 	}
 	path := r.URL.Path
 	if path == "/admin/plugins/shop/studio-module.js" {
 		data, err := fs.ReadFile(shopadmin.Files, "static/studio-module.js")
 		if err != nil {
-			http.Error(w, "failed to load shop studio module", http.StatusInternalServerError)
+			http.Error(w, bundle.Translator(r)("Could not load module."), http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
@@ -102,14 +102,14 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 		"templates/"+templateName,
 	)
 	if err != nil {
-		http.Error(w, "failed to load shop template", http.StatusInternalServerError)
+		http.Error(w, bundle.Translator(r)("Could not load template."), http.StatusInternalServerError)
 		return
 	}
 
 	var output bytes.Buffer
 	data := shopAdminPageData{Version: BundleManifest.Version, OrderDocumentID: orderDocumentID()}
 	if err := tmpl.ExecuteTemplate(&output, "layout.html", data); err != nil {
-		http.Error(w, "failed to render shop template", http.StatusInternalServerError)
+		http.Error(w, bundle.Translator(r)("Could not render template."), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
