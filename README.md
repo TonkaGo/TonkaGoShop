@@ -1,29 +1,29 @@
 # TonkaGoShop
 
-Shop-Bundle für [TonkaGo](https://github.com/TonkaGo/TonkaGoCore): Katalog,
-Warenkorb, Bestellungen und Vermietung. Produkte und Bestellungen sind normale
-Datenobjekte, der Shop hat keine eigene Datenbank.
+Shop bundle for [TonkaGo](https://github.com/TonkaGo/TonkaGoCore): catalog, cart,
+orders and rental. Products and orders are normal data objects; the shop has no
+database of its own.
 
-> **Stand 0.1.0, in Entwicklung.** Die Klassen musst du noch selbst anlegen, siehe
-> [Klassen anlegen](#2-klassen-anlegen). Online-Zahlung gibt es nicht, nur
-> Rechnung, Vorkasse und Raten.
+> **Version 0.1.0, in development.** You still have to create the classes
+> yourself, see [Create the classes](#2-create-the-classes). There is no online
+> payment, only invoice, prepayment and installments.
 
-## Funktionen
+## Features
 
-| Bereich | Inhalt |
+| Area | Content |
 |---|---|
-| **Katalog** | Kategorien, Varianten, verwandte Produkte, Sichtbarkeit nach Land und Kundengruppe |
-| **Warenkorb und Bestellung** | signierter Warenkorb, Formularschutz, Bestätigungsmail |
-| **Preise** | mehrere Währungen mit Kursen, Rabatte nach Menge, Zeitraum oder Code |
-| **Versand** | Staffeln nach Gewicht, Zielländer, Preise pro Land, Abholung |
-| **Vermietung** | Tages- und Wochenpreise, Verfügbarkeit, Reservierung |
-| **Verwaltung** | eigener Menüpunkt **Shop** mit Produkten, Bestellungen, Reservierungen, Kunden, Versand, Rabatten, Zahlungen, Währungen |
+| **Catalog** | categories, variants, related products, visibility by country and customer group |
+| **Cart and order** | signed cart, form protection, confirmation mail |
+| **Prices** | several currencies with exchange rates, discounts by quantity, period or code, limited number of redemptions per code |
+| **Shipping** | weight steps, destination countries, prices per country, pickup |
+| **Rental** | daily and weekly prices, availability, reservation requests that you confirm |
+| **Administration** | its own menu entry **Shop** with products, orders, reservations, customers, shipping, discounts, payments, currencies and redemptions |
 
-Alle Einzelheiten: [docs/FUNKTIONEN.md](docs/FUNKTIONEN.md).
+All details: [docs/features.md](docs/features.md).
 
-## Einbauen
+## Install
 
-### 1. Registrieren
+### 1. Register
 
 ```go
 import (
@@ -32,98 +32,136 @@ import (
 )
 
 tonkago.Run(os.Args[1:], os.Stdout,
-	tonkago.WithBundle(shopbundle.Bundle()),          // Verwaltung und Bricks
-	tonkago.WithControllers(shop.Registrations()),    // öffentliche Seiten
+	tonkago.WithBundle(shopbundle.Bundle()),          // administration and bricks
+	tonkago.WithControllers(shop.Registrations()),    // public pages
 )
 ```
 
-Danach das Image neu bauen.
+You need both lines. Without the bundle, the public forms cannot read
+unpublished objects, so order confirmations and redemption limits do not work.
 
-### 2. Klassen anlegen
+Then rebuild the image.
 
-Der Shop liest Datenobjekte mit festen Schlüsseln. Lege die benötigten Klassen im
-Studio an:
+### 2. Create the classes
 
-| Schlüssel | Inhalt |
+The shop reads data objects with fixed keys. Create the classes you need in the
+studio:
+
+| Key | Content |
 |---|---|
-| `shop_product` | Produkte |
-| `shop_category` | Kategorien |
-| `shop_order` | Bestellungen |
-| `shop_customer` | Kunden |
-| `shop_shipping`, `shop_payment` | Versand- und Zahlungsarten |
-| `shop_discount`, `shopredemption` | Rabatte und ihre Einlösungen |
-| `shop_currency` | Wechselkurse |
-| `shop_reservation`, `shop_reservation_contact` | Vermietung |
+| `shop_product` | products |
+| `shop_category` | categories |
+| `shop_order` | orders |
+| `shop_customer` | customers |
+| `shop_shipping`, `shop_payment` | shipping and payment methods |
+| `shop_discount`, `shopredemption` | discounts and their redemptions |
+| `shop_currency` | exchange rates |
+| `shop_reservation`, `shop_reservation_contact` | rental |
 
-Für den Anfang reicht `shop_product` mit diesen Feldern:
+To start, `shop_product` with these fields is enough:
 
-| Feld | Typ | Hinweis |
+| Field | Type | Note |
 |---|---|---|
-| `title` | Eingabe, lokalisiert, Pflicht | |
-| `description` | Textbereich | |
-| `price` | Zahl, Pflicht | in Rappen oder Cent: `2450` = 24.50 |
-| `stock` | Zahl, Pflicht | Lagerbestand |
-| `images` | Assets | |
-| `product_type` | Auswahl, Pflicht | `kauf` oder `vermietung` |
+| `title` | input, localized, required | |
+| `description` | textarea | |
+| `price` | number, required | in minor units (Rappen or cents): `2450` = 24.50 |
+| `stock` | number, required | stock on hand |
+| `images` | assets | |
+| `product_type` | select, required | `kauf` (sale) or `vermietung` (rental) |
 
-Im Katalog erscheinen nur veröffentlichte Produkte.
+Create the products in the object folder `/shop`. The product page and the
+checkout look for a product at `/shop/<key>`. Only published products appear in
+the catalog.
 
-Die Felder der Bestellung stehen im Testskript
-[scripts/e2e-shop.sh](scripts/e2e-shop.sh).
+The fields of the order and of the other classes are in the test script
+[scripts/e2e-shop.sh](scripts/e2e-shop.sh). The order class also needs the fields
+of the structured address, see [docs/contracts.md](docs/contracts.md#checkout).
 
-### 3. Templates übernehmen
+### 3. Take over the templates
 
 ```bash
-cp -r templates/site/* <projekt>/templates/site/
+cp -r templates/site/* <project>/templates/site/
 ```
 
-Danach im Studio je eine Seite mit `shop-catalog.html`, `shop-product.html`,
-`shop-cart.html`, `shop-checkout.html` und `shop-confirm.html` anlegen. Welche
-Werte jedes Template bekommt, steht in [docs/contracts.md](docs/contracts.md).
+Then create one page per template in the studio. The links in the templates
+expect these paths:
 
-### 4. Einstellungen
-
-| Variable | Bedeutung |
+| Path | Template |
 |---|---|
-| `TONKAGO_SHOP_CART_SECRET` | Schlüssel für Warenkorb und Bestätigung; in Produktion setzen: `openssl rand -hex 32` |
-| `TONKAGO_SHOP_SITE_URL` | Adresse der Website für Links in Mails |
-| `TONKAGO_SHOP_ORDER_DOCUMENT_ID` | ID des E-Mail-Dokuments für die Bestätigung |
-| `TONKAGO_SHOP_BCC` | Kopie jeder Bestellmail an den Betreiber |
-| `TONKAGO_SHOP_CURRENCY` | Standardwährung, sonst `CHF` |
+| `/shop` | `shop-catalog.html` |
+| `/shop/produkt` | `shop-product.html` |
+| `/warenkorb` | `shop-cart.html` |
+| `/bestellung` | `shop-checkout.html` |
+| `/bestaetigung` | `shop-confirm.html` |
+| `/vermietung` | `shop-rental.html`, only for rental |
 
-Für die Bestätigung ein [E-Mail-Dokument](https://github.com/TonkaGo/TonkaGoCore/blob/main/docs/emails.md)
-mit dem Template `site/emails/shop-order-confirm.html` anlegen und
-veröffentlichen.
+The confirmation page must have the key `bestaetigung` and lie next to the
+checkout page, because the link in the mail is built that way. If you use other
+paths elsewhere, change the links in your templates. Which values each template
+receives is described in [docs/contracts.md](docs/contracts.md).
 
-Wer den Shop verwalten darf, bekommt das Recht `shop.manage`.
+### 4. Settings
+
+| Variable | Meaning |
+|---|---|
+| `TONKAGO_SHOP_CART_SECRET` | key for cart and confirmation link; set it in production: `openssl rand -hex 32`. Without it, the shop uses `TONKAGO_SESSION_SECRET` |
+| `TONKAGO_SHOP_SITE_URL` | address of the website for links in mails, otherwise `http://localhost:8080` |
+| `TONKAGO_SHOP_ORDER_DOCUMENT_ID` | ID of the e-mail document for the confirmation; without it, no mail is sent |
+| `TONKAGO_SHOP_BCC` | copy of every order mail to the operator |
+| `TONKAGO_SHOP_CURRENCY` | default currency, otherwise `CHF` |
+| `TONKAGO_SHOP_TIMEZONE` | time zone in which a discount period starts and ends, otherwise `Europe/Zurich` |
+
+For the confirmation, create and publish an
+[e-mail document](https://github.com/TonkaGo/TonkaGoCore/blob/main/docs/emails.md)
+with the template `site/emails/shop-order-confirm.html`.
+
+People who manage the shop need the right `shop.manage`.
+
+## What to know when you process orders
+
+- **Customer terms wait for confirmation.** Anyone can type an e-mail address. An
+  order with a price, payment method or product that is meant for one customer
+  or group only therefore carries a warning in the payment note
+  (`ACHTUNG, Kundenkonditionen …`, "caution, customer terms"). Carry it out only
+  after the customer used the link in the mail; the warning then disappears.
+- **Reservation requests do not block the period.** Only the status
+  **Bestätigt** (confirmed) does. Check the requests in the administration.
+- **At most five mails per recipient and hour.** The order or reservation is still
+  stored when a mail is skipped.
 
 ## Bricks
 
-| Brick | Zeigt |
+| Brick | Shows |
 |---|---|
-| `shop-product-list` | veröffentlichte Produkte |
-| `shop-add-to-cart` | Formular zum Warenkorb |
-| `shop-cart` | Einstieg zum Warenkorb |
+| `shop-product-list` | published products |
+| `shop-add-to-cart` | form that adds to the cart |
+| `shop-cart` | link to the cart |
 
-Sie sind im Bundle enthalten. Zum Anpassen den Ordner aus `bricks/` ins Projekt
-kopieren: Ein Projekt-Brick mit gleichem Schlüssel hat Vorrang.
+They are included in the bundle. To adapt one, copy its folder from `bricks/` into
+the project: a project brick with the same key takes precedence.
 
-## Entwicklung
+## Verify a local installation
+
+Start with the [template contracts](docs/contracts.md). Check the catalog, product detail, cart and checkout pages using a test product. Confirm the currency, shipping destination and order total before submitting. Use a test payment provider and local SMTP capture. Compare the saved order with the confirmation email and check the order status in Studio.
+
+The standard TonkaGo demo includes AI, Newsletter and SEO. To run Shop, use a project that registers both the bundle and the storefront controllers described above.
+
+## Development
 
 ```bash
 gofmt -l . && go vet ./... && go test ./...
 ```
 
-| Ordner | Inhalt |
+| Folder | Content |
 |---|---|
-| `shop/` | Logik und öffentliche Seiten |
-| `admin/` | Verwaltung im Studio |
-| `templates/`, `bricks/` | Vorlagen zum Übernehmen |
-| `translations/` | Texte, deutsch und englisch |
+| `shop/` | logic and public pages |
+| `admin/` | administration in the studio |
+| `templates/`, `bricks/` | templates to take over |
+| `translations/` | texts, German and English |
 
-Das Bundle nutzt nur die öffentliche Bundle-Schnittstelle des Cores. Der geplante
-Ausbau steht in der [Roadmap](docs/roadmap.md).
+The bundle only uses the public bundle interface of the core. The planned
+extensions are in the [roadmap](docs/roadmap.md).
 
-## Lizenz
+## License
 
-**PolyForm Shield 1.0.0** – siehe [LICENSE](LICENSE). Kommerzielle Nutzung erlaubt, Konkurrenzprodukte untersagt. Der Name "TonkaGo" ist Marke, siehe [TRADEMARK.md](TRADEMARK.md).
+**PolyForm Shield 1.0.0**, see [LICENSE](LICENSE). Commercial use is allowed, competing products are not. The name "TonkaGo" is a trademark, see [TRADEMARK.md](TRADEMARK.md).
