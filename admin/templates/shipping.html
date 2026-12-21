@@ -1,20 +1,14 @@
 {{define "content"}}
 <section class="studio-card">
-  <header><span class="material-symbol" aria-hidden="true">local_shipping</span><h2>Versandarten</h2></header>
-  <p class="hint">Aktive Versandarten aus der Klasse <code>shop_shipping</code>.
-  Der Checkout rechnet die Versandkosten serverseitig nach: Grundpreis plus
-  optionaler Gewichte-Staffel (JSON-Feld <code>weight_grid</code>), Abholung
-  ohne Preis. Nur Objekte mit aktiviertem Schalter <code>active</code>
-  erscheinen im Checkout. Pro Methode lassen sich Zielländer
-  (<code>countries</code>, leer = alle) und Preise pro Land
-  (<code>country_prices</code>) definieren — der Länderpreis
-  überschreibt Grundpreis und Staffel für dieses Zielland.</p>
+  <header><span class="material-symbol" aria-hidden="true">local_shipping</span><h2>{{ t "Shipping methods" }}</h2></header>
+  <p class="hint">{{ t "Active consignment types from the class" }} <code>shop_shipping</code>{{ t ". Checkout calculates shipping on the server using the base price and optional weight bands (" }} <code>weight_grid</code>{{ t "), with free collection. Only objects with the following option enabled" }} <code>active</code>
+  {{ t "appear at checkout. Each method can specify destination countries (" }}<code>countries</code>{{ t ", leave blank for all) and prices (" }}<code>country_prices</code>{{ t ") per country. Country prices override the base price and weight bands." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="Suche (Titel, Schlüssel) &hellip;" aria-label="Suche">
-    <button id="reload" type="button">Aktualisieren</button>
-    <button id="create" type="button" class="primary">Versandart anlegen</button>
+    <input id="q" type="search" placeholder="{{ t "Search (title, key) ..." }}" aria-label="{{ t "Search" }}">
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
+    <button id="create" type="button" class="primary">{{ t "Add shipping method" }}</button>
   </div>
-  <div id="list" class="shop-list">Lade Versandarten &hellip;</div>
+  <div id="list" class="shop-list">{{ t "Loading shipping methods…" }}</div>
 </section>
 {{template "settings-dialog" .}}
 {{end}}
@@ -23,16 +17,16 @@
 <div id="settings-dialog" class="studio-modal-backdrop studio-modal-hidden" hidden>
   <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <header class="studio-modal-header">
-      <h2 id="dlg-title">Bearbeiten</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen"><span class="material-symbol" aria-hidden="true">close</span></button>
+      <h2 id="dlg-title">{{ t "Edit" }}</h2>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="{{ t "Close" }}"><span class="material-symbol" aria-hidden="true">close</span></button>
     </header>
     <div class="studio-modal-body modal-form">
       <p id="dlg-meta" class="muted"></p>
       <div id="dlg-body"></div>
     </div>
     <footer class="studio-modal-footer">
-      <button id="dlg-cancel" type="button">Abbrechen</button>
-      <button id="dlg-save" type="button" class="primary">Speichern</button>
+      <button id="dlg-cancel" type="button">{{ t "Cancel" }}</button>
+      <button id="dlg-save" type="button" class="primary">{{ t "Save" }}</button>
     </footer>
   </div>
 </div>

@@ -1,19 +1,14 @@
 {{define "content"}}
 <section class="studio-card">
-  <header><span class="material-symbol" aria-hidden="true">payment</span><h2>Zahlungsarten</h2></header>
-  <p class="hint">Welche Zahlungsarten der Checkout anbietet, steht in der
-  Klasse <code>shop_payment</code> — ein Objekt je Methode. Eingebaute
-  Anbieter: <strong>Rechnung</strong>, <strong>Vorauskasse</strong>,
-  <strong>Ratenzahlung</strong>. Pro Methode lässt sich festlegen, für wen
-  sie gilt: alle Kunden, nur ein Kunde (E-Mail) oder nur eine
-  Kundengruppe (z. B. Rechnung nur für Stammkunden, die Sie gut
-  kennen). Ohne Einträge gilt der Fallback: Rechnung für alle.</p>
+  <header><span class="material-symbol" aria-hidden="true">payment</span><h2>{{ t "Payment methods" }}</h2></header>
+  <p class="hint">{{ t "Which payment methods the checkout offers is in class" }} <code>shop_payment</code> {{ t "— one object per method. Built-in providers" }} <strong>{{ t "Invoice" }}</strong>, <strong>{{ t "Prepayment" }}</strong>,
+  <strong>{{ t "Payment in instalments" }}</strong>{{ t "Per method, you can specify to whom it applies: all customers, only one customer (email) or only one group of customers (e.g. invoice only for regular customers who know you well); without entries, the fallback applies: invoice for all." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="Suche (Anbieter, Schlüssel) &hellip;" aria-label="Suche">
-    <button id="reload" type="button">Aktualisieren</button>
-    <button id="create" type="button" class="primary">Zahlungsart anlegen</button>
+    <input id="q" type="search" placeholder="{{ t "Search (provider, key) ..." }}" aria-label="{{ t "Search" }}">
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
+    <button id="create" type="button" class="primary">{{ t "Add payment method" }}</button>
   </div>
-  <div id="list" class="shop-list">Lade Zahlungsarten &hellip;</div>
+  <div id="list" class="shop-list">{{ t "Loading payment methods…" }}</div>
 </section>
 {{template "settings-dialog" .}}
 {{end}}
@@ -22,16 +17,16 @@
 <div id="settings-dialog" class="studio-modal-backdrop studio-modal-hidden" hidden>
   <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <header class="studio-modal-header">
-      <h2 id="dlg-title">Bearbeiten</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen"><span class="material-symbol" aria-hidden="true">close</span></button>
+      <h2 id="dlg-title">{{ t "Edit" }}</h2>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="{{ t "Close" }}"><span class="material-symbol" aria-hidden="true">close</span></button>
     </header>
     <div class="studio-modal-body modal-form">
       <p id="dlg-meta" class="muted"></p>
       <div id="dlg-body"></div>
     </div>
     <footer class="studio-modal-footer">
-      <button id="dlg-cancel" type="button">Abbrechen</button>
-      <button id="dlg-save" type="button" class="primary">Speichern</button>
+      <button id="dlg-cancel" type="button">{{ t "Cancel" }}</button>
+      <button id="dlg-save" type="button" class="primary">{{ t "Save" }}</button>
     </footer>
   </div>
 </div>

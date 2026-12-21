@@ -1,23 +1,15 @@
 {{define "content"}}
 <section class="studio-card">
-  <header><span class="material-symbol" aria-hidden="true">currency_exchange</span><h2>Währungen & Wechselkurse</h2></header>
-  <p class="hint">Die Shop-Default-Währung kommt aus der Umgebung
-  (<code>TONKAGO_SHOP_CURRENCY</code>, Standard CHF). Produkte tragen
-  ihren Preis in der Default-Währung (<code>price</code>) und
-  optional je weiterer Währung (<code>price_eur</code>,
-  <code>price_usd</code> …). Fehlt ein Produktpreis in der
-  gewählten Währung, rechnet der Shop mit dem hier gespeicherten
-  Kurs um (kein Live-Abruf). Der Checkout friert die gewählte
-  Währung auf der Bestellung ein. <strong>Wichtig:</strong> Nur
-  <em>veröffentlichte</em> Kurse wirken im Shop — Entwurfskurse
-  ("unveröffentlicht angelegt") bitte im Studio veröffentlichen
-  (↗-Icon) oder hier nach dem Anlegen publizieren.</p>
+  <header><span class="material-symbol" aria-hidden="true">currency_exchange</span><h2>{{ t "Currency and exchange rates" }}</h2></header>
+  <p class="hint">{{ t "The shop-default currency comes from the area ()" }}<code>TONKAGO_SHOP_CURRENCY</code>{{ t ", default CHF). Products store a price in the default currency (" }}<code>price</code>{{ t ") and optionally in other currencies (" }}<code>price_eur</code>,
+  <code>price_usd</code> {{ t "…). If a price is missing, the shop uses the saved exchange rate." }} <strong>{{ t "Important:" }}</strong> {{ t "Only" }}
+  <em>{{ t "Published" }}</em> {{ t "Courses work in the shop — design courses (\"unpublished\") please publish in the studio (↗ icon) or publish here after creation." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="Suche (Von, Nach, Schlüssel) &hellip;" aria-label="Suche">
-    <button id="reload" type="button">Aktualisieren</button>
-    <button id="create" type="button" class="primary">Kurs anlegen</button>
+    <input id="q" type="search" placeholder="{{ t "Search (From, To, Key) ..." }}" aria-label="{{ t "Search" }}">
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
+    <button id="create" type="button" class="primary">{{ t "Add exchange rate" }}</button>
   </div>
-  <div id="list" class="shop-list">Lade Wechselkurse &hellip;</div>
+  <div id="list" class="shop-list">{{ t "Loading exchange rates…" }}</div>
 </section>
 {{template "settings-dialog" .}}
 {{end}}
@@ -26,16 +18,16 @@
 <div id="settings-dialog" class="studio-modal-backdrop studio-modal-hidden" hidden>
   <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <header class="studio-modal-header">
-      <h2 id="dlg-title">Bearbeiten</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen"><span class="material-symbol" aria-hidden="true">close</span></button>
+      <h2 id="dlg-title">{{ t "Edit" }}</h2>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="{{ t "Close" }}"><span class="material-symbol" aria-hidden="true">close</span></button>
     </header>
     <div class="studio-modal-body modal-form">
       <p id="dlg-meta" class="muted"></p>
       <div id="dlg-body"></div>
     </div>
     <footer class="studio-modal-footer">
-      <button id="dlg-cancel" type="button">Abbrechen</button>
-      <button id="dlg-save" type="button" class="primary">Speichern</button>
+      <button id="dlg-cancel" type="button">{{ t "Cancel" }}</button>
+      <button id="dlg-save" type="button" class="primary">{{ t "Save" }}</button>
     </footer>
   </div>
 </div>

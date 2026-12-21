@@ -1,16 +1,14 @@
 {{define "content"}}
 <section class="studio-card">
-  <header><span class="material-symbol" aria-hidden="true">people</span><h2>Kunden</h2></header>
-  <p class="hint">Im Checkout angelegte Kunden aus der Klasse
-  <code>shop_customer</code> (Ordner <code>/shop-kunden</code>). Die
-  Daten stammen aus dem eingefrorenen Bestellformular; hier können Sie
-  Korrekturen speichern. Kundenobjekte sind bewusst unveröffentlicht.</p>
+  <header><span class="material-symbol" aria-hidden="true">people</span><h2>{{ t "Customers" }}</h2></header>
+  <p class="hint">{{ t "Customers from the class created in the checkout" }}
+  <code>shop_customer</code> {{ t "(folder" }} <code>/shop-kunden</code>{{ t "). Customer data comes from the original order form. Edit it here to correct the saved contact information." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="Suche (Name, E-Mail) &hellip;" aria-label="Suche">
-    <button id="reload" type="button">Aktualisieren</button>
+    <input id="q" type="search" placeholder="{{ t "Search (name, email) ..." }}" aria-label="{{ t "Search" }}">
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
   </div>
   <div id="summary" class="muted">&nbsp;</div>
-  <div id="list" class="shop-list">Lade Kunden &hellip;</div>
+  <div id="list" class="shop-list">{{ t "Loading customers…" }}</div>
 </section>
 {{template "settings-dialog" .}}
 {{end}}
@@ -19,16 +17,16 @@
 <div id="settings-dialog" class="studio-modal-backdrop studio-modal-hidden" hidden>
   <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <header class="studio-modal-header">
-      <h2 id="dlg-title">Bearbeiten</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen"><span class="material-symbol" aria-hidden="true">close</span></button>
+      <h2 id="dlg-title">{{ t "Edit" }}</h2>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="{{ t "Close" }}"><span class="material-symbol" aria-hidden="true">close</span></button>
     </header>
     <div class="studio-modal-body modal-form">
       <p id="dlg-meta" class="muted"></p>
       <div id="dlg-body"></div>
     </div>
     <footer class="studio-modal-footer">
-      <button id="dlg-cancel" type="button">Abbrechen</button>
-      <button id="dlg-save" type="button" class="primary">Speichern</button>
+      <button id="dlg-cancel" type="button">{{ t "Cancel" }}</button>
+      <button id="dlg-save" type="button" class="primary">{{ t "Save" }}</button>
     </footer>
   </div>
 </div>

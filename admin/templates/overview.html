@@ -1,19 +1,12 @@
 {{define "content"}}
 <section class="studio-card">
-  <header><span class="material-symbol" aria-hidden="true">storefront</span><h2>&Uuml;bersicht</h2></header>
-  <p>Die Shop-Verwaltung arbeitet direkt mit den Objektklassen des Cores
-  (<code>shop_product</code>, <code>shop_order</code> und weitere). Es gibt keine
-  shop-eigenen Tabellen &ndash; alle Inhalte bleiben im Objektbaum und lassen sich
-  im Studio wie gewohnt bearbeiten.</p>
+  <header><span class="material-symbol" aria-hidden="true">storefront</span><h2>{{ t "Overview" }}</h2></header>
+  <p>{{ t "The shop administration works directly with the object classes of the core ()" }}<code>shop_product</code>, <code>shop_order</code> {{ t "and others). Shop data stays in the object tree and can be edited in Studio." }}</p>
   <ul class="steps">
-    <li>Navigieren Sie links zu <strong>Produkte</strong> f&uuml;r Preise, Bestand,
-    Kategorien und den Ver&ouml;ffentlichungsstatus.</li>
-    <li>Navigieren Sie zu <strong>Bestellungen</strong>, um die &uuml;ber das
-    Formular eingegangenen Bestellanfragen zu bearbeiten und ihren Status
-    fortzuschreiten &ndash; von <em>angefragt</em> &uuml;ber <em>best&auml;tigt</em> und
-    <em>bezahlt</em> bis <em>versandt</em>.</li>
-    <li>Preise, Kategorien, Varianten und Rabatte werden als Objekte gepflegt
-    (Klassen <code>shop_category</code>, <code>shop_variant</code>,
+    <li>{{ t "Navigate to the left" }} <strong>{{ t "Products" }}</strong> {{ t "for prices, stock, categories and publication status." }}</li>
+    <li>{{ t "Navigate them to" }} <strong>{{ t "Orders" }}</strong>{{ t ", to process the order requests received via the form and progress their status – from" }} <em>angefragt</em> {{ t "over" }} <em>{{ t "Confirmed" }}</em> {{ t "and" }}
+    <em>bezahlt</em> {{ t "until" }} <em>versandt</em>.</li>
+    <li>{{ t "Prices, categories, variants and discounts are maintained as objects (classes)" }} <code>shop_category</code>, <code>shop_variant</code>,
     <code>shop_discount</code>).</li>
   </ul>
 </section>

@@ -2,6 +2,7 @@ package tonkagoshop
 
 import (
 	"bytes"
+	"github.com/tonkago/tonkago/bundle"
 	"html/template"
 	"io/fs"
 	"net/http"
@@ -82,7 +83,15 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 		templateName = "redemptions.html"
 	}
 
-	tmpl, err := template.ParseFS(shopadmin.Files,
+	t := bundle.Translator(r)
+	lang := func() string {
+		if lang := r.Header.Get("X-Tonkago-Language"); lang != "" {
+			return lang
+		}
+		return "en"
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	tmpl, err := template.New("layout.html").Funcs(template.FuncMap{"t": t, "lang": lang}).ParseFS(shopadmin.Files,
 		"templates/layout.html",
 		"templates/"+templateName,
 	)

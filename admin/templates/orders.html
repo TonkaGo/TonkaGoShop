@@ -1,27 +1,24 @@
 {{define "content"}}
 <section class="studio-card">
-  <header><span class="material-symbol" aria-hidden="true">view_list</span><h2>Bestellungen</h2></header>
-  <p class="hint">Bestellanfragen aus dem Shop-Formular (Objekte der Klasse
-  <code>shop_order</code>). Jede Bestellung ist eine aufklappbare Gruppe:
-  Kopf mit Kunde, Status und Gesamtbetrag — aufgeklappt zeigt sie alle
-  Positionen des Warenkorbs. Der Status wird hier fortgeschrieben; die
-  Kundendaten stammen aus dem eingefrorenen Bestellformular.</p>
+  <header><span class="material-symbol" aria-hidden="true">view_list</span><h2>{{ t "Orders" }}</h2></header>
+  <p class="hint">{{ t "Order requests from the shop form (objects of the class)" }}
+  <code>shop_order</code>{{ t "). Expand an order to see the details below the customer, status and total." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="Suche (Produkt, Name, E-Mail) &hellip;" aria-label="Suche">
-    <label>Status:
+    <input id="q" type="search" placeholder="{{ t "Search (product, name, email) ..." }}" aria-label="{{ t "Search" }}">
+    <label>{{ t "Status:" }}
       <select id="status">
         <option value="">alle</option>
-        <option value="requested">Angefragt</option>
-        <option value="confirmed">Best&auml;tigt</option>
-        <option value="paid">Bezahlt</option>
-        <option value="shipped">Versandt</option>
-        <option value="cancelled">Abgebrochen</option>
+        <option value="requested">{{ t "Requested" }}</option>
+        <option value="confirmed">{{ t "Confirmed" }}</option>
+        <option value="paid">{{ t "Paid" }}</option>
+        <option value="shipped">{{ t "Shipped" }}</option>
+        <option value="cancelled">{{ t "Canceled" }}</option>
       </select>
     </label>
-    <button id="reload" type="button">Aktualisieren</button>
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
   </div>
   <div id="summary" class="muted">&nbsp;</div>
-  <div id="list" class="shop-list">Lade Bestellungen &hellip;</div>
+  <div id="list" class="shop-list">{{ t "Loading orders…" }}</div>
 </section>
 {{template "order-dialog" .}}
 {{end}}
@@ -30,31 +27,30 @@
 <div id="order-dialog" class="studio-modal-backdrop studio-modal-hidden" hidden>
   <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <header class="studio-modal-header">
-      <h2 id="dlg-title">Bestellung bearbeiten</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen"><span class="material-symbol" aria-hidden="true">close</span></button>
+      <h2 id="dlg-title">{{ t "Edit order" }}</h2>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="{{ t "Close" }}"><span class="material-symbol" aria-hidden="true">close</span></button>
     </header>
     <div class="studio-modal-body modal-form">
   <p id="dlg-meta" class="muted"></p>
   <div id="dlg-body"></div>
-  <label class="field"><span>Status</span>
+  <label class="field"><span>{{ t "Status" }}</span>
     <select id="dlg-status">
-      <option value="requested">Angefragt</option>
-      <option value="confirmed">Best&auml;tigt</option>
-      <option value="paid">Bezahlt</option>
-      <option value="shipped">Versandt</option>
-      <option value="cancelled">Abgebrochen</option>
+      <option value="requested">{{ t "Requested" }}</option>
+      <option value="confirmed">{{ t "Confirmed" }}</option>
+      <option value="paid">{{ t "Paid" }}</option>
+      <option value="shipped">{{ t "Shipped" }}</option>
+      <option value="cancelled">{{ t "Canceled" }}</option>
     </select>
   </label>
-  <label class="field"><span>Notiz</span> <input id="dlg-note" type="text"></label>
-  <label class="field"><span>Tracking-Code</span> <input id="dlg-tracking-code" type="text" placeholder="z. B. 99.00.123456.01"></label>
-  <label class="field"><span>Tracking-URL</span> <input id="dlg-tracking-url" type="url" placeholder="https://…"></label>
-  <p class="muted">Die Tracking-Mail geht ans Kunden-E-Mail-Feld der Bestellung
-  (E-Mail-Dokument aus <code>TONKAGO_SHOP_ORDER_DOCUMENT_ID</code>).</p>
+  <label class="field"><span>{{ t "Note:" }}</span> <input id="dlg-note" type="text"></label>
+  <label class="field"><span>{{ t "Tracking code" }}</span> <input id="dlg-tracking-code" type="text" placeholder="z. B. 99.00.123456.01"></label>
+  <label class="field"><span>{{ t "Tracking URL" }}</span> <input id="dlg-tracking-url" type="url" placeholder="https://…"></label>
+  <p class="muted">{{ t "The tracking mail is sent to the customer e-mail field of the order (e-mail document is sent)" }} <code>TONKAGO_SHOP_ORDER_DOCUMENT_ID</code>).</p>
     </div>
     <footer class="studio-modal-footer">
-      <button id="dlg-send-tracking" type="button">Tracking-Mail senden</button>
-      <button id="dlg-cancel" type="button">Abbrechen</button>
-      <button id="dlg-save" type="button" class="primary">Speichern</button>
+      <button id="dlg-send-tracking" type="button">{{ t "Send tracking mail" }}</button>
+      <button id="dlg-cancel" type="button">{{ t "Cancel" }}</button>
+      <button id="dlg-save" type="button" class="primary">{{ t "Save" }}</button>
     </footer>
   </div>
 </div>

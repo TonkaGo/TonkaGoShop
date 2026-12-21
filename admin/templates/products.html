@@ -1,21 +1,18 @@
 {{define "content"}}
 <section class="studio-card">
-  <header><span class="material-symbol" aria-hidden="true">category</span><h2>Produkte</h2></header>
-  <p class="hint">Alle Objekte der Klasse <code>shop_product</code> &ndash; mit Preis,
-  Bestand, Kategorien und Ver&ouml;ffentlichung. Neue Produkte legen Sie im Studio im
-  Objektbaum an; hier steuern Sie die Ver&ouml;ffentlichung schnell aus der
-  &Uuml;bersicht.</p>
+  <header><span class="material-symbol" aria-hidden="true">category</span><h2>{{ t "Products" }}</h2></header>
+  <p class="hint">{{ t "All objects of the class" }} <code>shop_product</code> {{ t "with price, stock, categories and publication status. Create products in the Studio object tree and publish them from this overview." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="Suche (Titel, Schl&uuml;ssel, Pfad) &hellip;" aria-label="Suche">
-    <label>Anzeigen:
+    <input id="q" type="search" placeholder="{{ t "Search (title, key, path) ..." }}" aria-label="{{ t "Search" }}">
+    <label>{{ t "Show:" }}
       <select id="published">
         <option value="">alle</option>
-        <option value="true">nur ver&ouml;ffentlicht</option>
-        <option value="false">nur Entw&uuml;rfe</option>
+        <option value="true">{{ t "Only published" }}</option>
+        <option value="false">{{ t "only drafts" }}</option>
       </select>
     </label>
-    <button id="reload" type="button">Aktualisieren</button>
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
   </div>
-  <div id="list" class="shop-list">Lade Produkte &hellip;</div>
+  <div id="list" class="shop-list">{{ t "Loading products…" }}</div>
 </section>
 {{end}}

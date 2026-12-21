@@ -1,16 +1,13 @@
 {{define "content"}}
 <section class="studio-card">
-  <header><span class="material-symbol" aria-hidden="true">confirmation_number</span><h2>Einlösungen</h2></header>
-  <p class="hint">Einlöse-Ledger für Rabattcodes (Objekte der Klasse
-  <code>shopredemption</code>): Jeder erfolgreiche Code-Einsatz schreibt
-  eine Zeile mit Code, Bestellung und Rabattpreis. Die Ansicht ist
-  schreibgeschützt &ndash; der Ledger wird nur vom Shop selbst geführt,
-  damit die Einlösungs-Buchhaltung nicht manipuliert wird.</p>
+  <header><span class="material-symbol" aria-hidden="true">confirmation_number</span><h2>{{ t "Redemptions" }}</h2></header>
+  <p class="hint">{{ t "Redemption ledger for discount codes (Class objects)" }}
+  <code>shopredemption</code>{{ t "). Each successful redemption records the code, order and discount. This view is read-only." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="Suche (Code, E-Mail, Bestellung) &hellip;" aria-label="Suche">
-    <button id="reload" type="button">Aktualisieren</button>
+    <input id="q" type="search" placeholder="{{ t "Search (code, email, order) ..." }}" aria-label="{{ t "Search" }}">
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
   </div>
   <div id="summary" class="muted">&nbsp;</div>
-  <div id="list" class="shop-list" data-redemptions>Lade Einlösungen &hellip;</div>
+  <div id="list" class="shop-list" data-redemptions>{{ t "Loading redemptions…" }}</div>
 </section>
 {{end}}

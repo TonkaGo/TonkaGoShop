@@ -1,26 +1,24 @@
 {{define "content"}}
 <section class="studio-card">
-  <header><span class="material-symbol" aria-hidden="true">event</span><h2>Reservierungen</h2></header>
-  <p class="hint">Reservierungsanfragen für Mietprodukte (Objekte der Klasse
-  <code>shop_reservation</code>). Eine Anfrage belegt den Zeitraum noch
-  nicht, das tut erst der Status <em>Best&auml;tigt</em>. Überschneidet sich eine Anfrage
-  mit einer bestätigten Reservierung, lässt sie sich nicht bestätigen.</p>
+  <header><span class="material-symbol" aria-hidden="true">event</span><h2>{{ t "Reservations" }}</h2></header>
+  <p class="hint">{{ t "Reservation requests for rental products (Class objects)" }}
+  <code>shop_reservation</code>{{ t "). A request only reserves the period when the status changes to" }} <em>{{ t "Confirmed" }}</em>{{ t "If a request overlaps with a confirmed reservation, it cannot be confirmed." }}</p>
   <div class="plugin-toolbar">
-    <input id="q" type="search" placeholder="Suche (Produkt, Name, E-Mail) &hellip;" aria-label="Suche">
-    <label>Status:
+    <input id="q" type="search" placeholder="{{ t "Search (product, name, email) ..." }}" aria-label="{{ t "Search" }}">
+    <label>{{ t "Status:" }}
       <select id="status">
         <option value="">alle</option>
-        <option value="requested">Angefragt</option>
-        <option value="confirmed">Best&auml;tigt</option>
-        <option value="paid">Bezahlt</option>
-        <option value="shipped">Versandt</option>
-        <option value="cancelled">Abgebrochen</option>
+        <option value="requested">{{ t "Requested" }}</option>
+        <option value="confirmed">{{ t "Confirmed" }}</option>
+        <option value="paid">{{ t "Paid" }}</option>
+        <option value="shipped">{{ t "Shipped" }}</option>
+        <option value="cancelled">{{ t "Canceled" }}</option>
       </select>
     </label>
-    <button id="reload" type="button">Aktualisieren</button>
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
   </div>
   <div id="summary" class="muted">&nbsp;</div>
-  <div id="list" class="shop-list">Lade Reservierungen &hellip;</div>
+  <div id="list" class="shop-list">{{ t "Loading reservations…" }}</div>
 </section>
 {{template "reservation-dialog" .}}
 {{end}}
@@ -29,26 +27,26 @@
 <div id="order-dialog" class="studio-modal-backdrop studio-modal-hidden" hidden>
   <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <header class="studio-modal-header">
-      <h2 id="dlg-title">Reservierung bearbeiten</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="Schließen"><span class="material-symbol" aria-hidden="true">close</span></button>
+      <h2 id="dlg-title">{{ t "Edit reservation" }}</h2>
+      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="{{ t "Close" }}"><span class="material-symbol" aria-hidden="true">close</span></button>
     </header>
     <div class="studio-modal-body modal-form">
   <p id="dlg-meta" class="muted"></p>
   <div id="dlg-body"></div>
-  <label class="field"><span>Status</span>
+  <label class="field"><span>{{ t "Status" }}</span>
     <select id="dlg-status">
-      <option value="requested">Angefragt</option>
-      <option value="confirmed">Best&auml;tigt</option>
-      <option value="paid">Bezahlt</option>
-      <option value="shipped">Versandt</option>
-      <option value="cancelled">Abgebrochen</option>
+      <option value="requested">{{ t "Requested" }}</option>
+      <option value="confirmed">{{ t "Confirmed" }}</option>
+      <option value="paid">{{ t "Paid" }}</option>
+      <option value="shipped">{{ t "Shipped" }}</option>
+      <option value="cancelled">{{ t "Canceled" }}</option>
     </select>
   </label>
-  <label class="field"><span>Notiz</span> <input id="dlg-note" type="text"></label>
+  <label class="field"><span>{{ t "Note:" }}</span> <input id="dlg-note" type="text"></label>
     </div>
     <footer class="studio-modal-footer">
-      <button id="dlg-cancel" type="button">Abbrechen</button>
-      <button id="dlg-save" type="button" class="primary">Speichern</button>
+      <button id="dlg-cancel" type="button">{{ t "Cancel" }}</button>
+      <button id="dlg-save" type="button" class="primary">{{ t "Save" }}</button>
     </footer>
   </div>
 </div>
