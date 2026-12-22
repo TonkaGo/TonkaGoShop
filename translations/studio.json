@@ -1,662 +1,358 @@
 {
-  ", to process the order requests received via the form and progress their status – from": [
-    ", um die über das Formular eingegangenen Bestellanfragen zu bearbeiten und ihren Status fortzuschreiten – von",
-    ", pour traiter les demandes de commande reçues par l'intermédiaire du formulaire et progresser leur statut –",
-    ", per elaborare le richieste d'ordine ricevute tramite il modulo e procedere al loro stato – da",
-    ", para procesar las solicitudes de pedido recibidas a través del formulario y avanzar su estatus - desde"
-  ],
-  "Active consignment types from the class": [
-    "Aktive Versandarten aus der Klasse",
-    "Types de colis actifs de la classe",
-    "Tipi di spedizione attivi della classe",
-    "Tipos de envío activos de la clase"
-  ],
-  "Add discount": [
-    "Rabatt anlegen",
-    "Ajouter une réduction",
-    "Aggiungi sconto",
-    "Añadir descuento"
-  ],
-  "Add exchange rate": [
-    "Kurs anlegen",
-    "Ajouter le taux de change",
-    "Aggiungere il tasso di cambio",
-    "Tasa de cambio"
-  ],
-  "Add payment method": [
-    "Zahlungsart anlegen",
-    "Ajouter le mode de paiement",
-    "Aggiungere il metodo di pagamento",
-    "Agregar método de pago"
-  ],
-  "Add shipping method": [
-    "Versandart anlegen",
-    "Ajouter la méthode d'expédition",
-    "Aggiungere il metodo di spedizione",
-    "Agregar método de envío"
-  ],
-  "All objects of the class": [
-    "Alle Objekte der Klasse",
-    "Tous les objets de la classe",
-    "Tutti gli oggetti della classe",
-    "Todos los objetos de la clase"
-  ],
-  "Cancel": [
-    "Abbrechen",
-    "Annuler",
-    "Annulla",
-    "Cancelar"
-  ],
-  "Canceled": [
-    "Abgebrochen",
-    "Annulé",
-    "Annullamento",
-    "Cancelado"
-  ],
-  "Close": [
-    "Schließen",
-    "Fermer",
-    "Chiudi",
-    "Cerrar"
-  ],
-  "Confirmed": [
-    "Bestätigt",
-    "Confirmé",
-    "Confermato",
-    "Confirmado"
-  ],
-  "Courses work in the shop — design courses (\"unpublished\") please publish in the studio (↗ icon) or publish here after creation.": [
-    "Kurse wirken im Shop — Entwurfskurse (\"unveröffentlicht angelegt\") bitte im Studio veröffentlichen (↗-Icon) oder hier nach dem Anlegen publizieren.",
-    "Cours de travail dans la boutique — cours de design (\"non publié\"), veuillez publier en studio (= icône) ou ici après la création.",
-    "Corsi di lavoro nel negozio — corsi di progettazione (\"non pubblicati\") si prega di pubblicare in studio (icona  ⁇ ) o pubblicare qui dopo la creazione.",
-    "Los cursos funcionan en la tienda — cursos de diseño (\"no publicados\") por favor publican en el estudio ( icono del elemento) o publican aquí después de la creación."
-  ],
-  "Currencies": [
-    "Währungen",
-    "Devises",
-    "Valute",
-    "Monedas"
-  ],
-  "Currency and exchange rates": [
-    "Währungen & Wechselkurse",
-    "Monnaie et taux de change",
-    "Valuta e tassi di cambio",
-    "Tipos de cambio y divisas"
-  ],
-  "Customers": [
-    "Kunden",
-    "Clients",
-    "Clienti",
-    "Clientes"
-  ],
-  "Customers from the class created in the checkout": [
-    "Im Checkout angelegte Kunden aus der Klasse",
-    "Les clients de la classe créée dans la caisse",
-    "Clienti della classe creata nel checkout",
-    "Clientes de la clase creada en el checkout"
-  ],
-  "Discount Rules from Class": [
-    "Rabattregeln aus der Klasse",
-    "Règles d'escompte de la classe",
-    "Regole di sconto dalla classe",
-    "Reglas de descuento de clase"
-  ],
-  "Discounts": [
-    "Rabatte",
-    "Remises",
-    "Sconti",
-    "Descuentos"
-  ],
-  "E-commerce bundle for TonkaGo": [
-    "E-Commerce-Bundle für TonkaGo",
-    "Paquet e-commerce pour TonkaGo",
-    "Fascio di e-commerce per TonkaGo",
-    "Paquete de comercio electrónico para TonkaGo"
-  ],
-  "Edit": [
-    "Bearbeiten",
-    "Modifier",
-    "Modifica",
-    "Editar"
-  ],
-  "Edit order": [
-    "Bestellung bearbeiten",
-    "Modifier l'ordre",
-    "Modifica ordine",
-    "Orden de edición"
-  ],
-  "Edit reservation": [
-    "Reservierung bearbeiten",
-    "Modifier la réservation",
-    "Modifica della prenotazione",
-    "Editar la reserva"
-  ],
-  "If a request overlaps with a confirmed reservation, it cannot be confirmed.": [
-    ". Überschneidet sich eine Anfrage mit einer bestätigten Reservierung, lässt sie sich nicht bestätigen.",
-    "Si une demande fait double emploi avec une réserve confirmée, elle ne peut être confirmée.",
-    "Se una richiesta si sovrappone con una prenotazione confermata, non può essere confermato.",
-    "Si una solicitud se solapa con una reserva confirmada, no puede ser confirmada."
-  ],
-  "Important:": [
-    "Wichtig:",
-    "Important:",
-    "Importante:",
-    "Importante:"
-  ],
-  "Invoice": [
-    "Rechnung",
-    "Facture",
-    "Fatturato",
-    "Factura"
-  ],
-  "Loading customers…": [
-    "Lade Kunden …",
-    "Chargement des clients...",
-    "Caricamento clienti...",
-    "Cargando clientes..."
-  ],
-  "Loading discounts…": [
-    "Lade Rabatte …",
-    "Chargement des rabais...",
-    "Caricamento di sconti...",
-    "Cargando descuentos..."
-  ],
-  "Loading exchange rates…": [
-    "Lade Wechselkurse …",
-    "Chargement des taux de change...",
-    "Caricamento dei tassi di cambio...",
-    "Cargando tipos de cambio..."
-  ],
-  "Loading orders…": [
-    "Lade Bestellungen …",
-    "Chargement des commandes...",
-    "Caricamento ordini...",
-    "Cargando pedidos..."
-  ],
-  "Loading payment methods…": [
-    "Lade Zahlungsarten …",
-    "Chargement des méthodes de paiement...",
-    "Caricamento dei metodi di pagamento...",
-    "Cargando métodos de pago..."
-  ],
-  "Loading products…": [
-    "Lade Produkte …",
-    "Chargement des produits...",
-    "Caricamento prodotti...",
-    "Cargando productos..."
-  ],
-  "Loading redemptions…": [
-    "Lade Einlösungen …",
-    "Chargement des rachats...",
-    "Caricamento delle redenzioni...",
-    "Cargando redencións..."
-  ],
-  "Loading reservations…": [
-    "Lade Reservierungen …",
-    "Chargement des réservations...",
-    "Caricamento in corso...",
-    "Cargando reservas..."
-  ],
-  "Loading shipping methods…": [
-    "Lade Versandarten …",
-    "Chargement des méthodes d'expédition...",
-    "Caricamento dei metodi di spedizione...",
-    "Cargando métodos de envío..."
-  ],
-  "Manage shop": [
-    "Shop verwalten",
-    "Gérer la boutique",
-    "Gestire il negozio",
-    "Gestionar tienda"
-  ],
-  "Navigate them to": [
-    "Navigieren Sie zu",
-    "Naviguez-les vers",
-    "Navigare per",
-    "Navigate a ellos"
-  ],
-  "Navigate to the left": [
-    "Navigieren Sie links zu",
-    "Naviguez vers la gauche",
-    "Navigare a sinistra",
-    "Navegue a la izquierda"
-  ],
-  "Note:": [
-    "Notiz",
-    "Remarque:",
-    "Nota:",
-    "Nota:"
-  ],
-  "Only": [
-    "Nur",
-    "Seulement",
-    "Solo",
-    "Sólo"
-  ],
-  "Only published": [
-    "nur veröffentlicht",
-    "Publié seulement",
-    "Solo pubblicato",
-    "Sólo publicado"
-  ],
-  "Order requests from the shop form (objects of the class)": [
-    "Bestellanfragen aus dem Shop-Formular (Objekte der Klasse",
-    "Demande de commande du formulaire d'achat (objets de la classe)",
-    "Richieste d'ordine dal modulo del negozio (oggetti della classe)",
-    "Solicitudes del formulario de compra (objetos de la clase)"
-  ],
-  "Orders": [
-    "Bestellungen",
-    "Commandes",
-    "Ordini",
-    "Pedidos"
-  ],
-  "Overview": [
-    "Übersicht",
-    "Vue générale",
-    "Panoramica",
-    "Resumen"
-  ],
-  "Paid": [
-    "Bezahlt",
-    "Payés",
-    "Pagato",
-    "Pagado"
-  ],
-  "Payment in instalments": [
-    "Ratenzahlung",
-    "Paiement échelonné",
-    "Pagamento in rate",
-    "Pago en cuotas"
-  ],
-  "Payment methods": [
-    "Zahlungsarten",
-    "Modes de paiement",
-    "Metodi di pagamento",
-    "Métodos de pago"
-  ],
-  "Payments": [
-    "Zahlungen",
-    "Paiements",
-    "Pagamenti",
-    "Pagos"
-  ],
-  "Per method, you can specify to whom it applies: all customers, only one customer (email) or only one group of customers (e.g. invoice only for regular customers who know you well); without entries, the fallback applies: invoice for all.": [
-    ". Pro Methode lässt sich festlegen, für wen sie gilt: alle Kunden, nur ein Kunde (E-Mail) oder nur eine Kundengruppe (z. B. Rechnung nur für Stammkunden, die Sie gut kennen). Ohne Einträge gilt der Fallback: Rechnung für alle.",
-    "Par méthode, vous pouvez spécifier à qui elle s'applique: tous les clients, un seul client (email) ou un seul groupe de clients (par exemple, facture uniquement pour les clients réguliers qui vous connaissent bien); sans entrées, la rétractation s'applique: facture pour tous.",
-    "Per metodo, è possibile specificare a chi si applica: tutti i clienti, solo un cliente (email) o solo un gruppo di clienti (ad esempio fattura solo per i clienti abituali che ti conoscono bene); senza iscrizioni, il fallback si applica: fattura per tutti.",
-    "Por método, puede especificar a quién se aplica: todos los clientes, sólo un cliente (email) o solo un grupo de clientes (por ejemplo, factura solamente para clientes regulares que le conocen bien); sin entradas, el inconveniente se aplica: factura para todos."
-  ],
-  "Prepayment": [
-    "Vorauskasse",
-    "Paiement anticipé",
-    "Pagamento anticipato",
-    "Pago anticipado"
-  ],
-  "Prices, categories, variants and discounts are maintained as objects (classes)": [
-    "Preise, Kategorien, Varianten und Rabatte werden als Objekte gepflegt (Klassen",
-    "Les prix, catégories, variantes et rabais sont maintenus en tant qu'objets (classes)",
-    "Prezzi, categorie, varianti e sconti vengono mantenuti come oggetti (classi)",
-    "Los precios, categorías, variantes y descuentos se mantienen como objetos (clases)"
-  ],
-  "Products": [
-    "Produkte",
-    "Produits",
-    "Prodotti",
-    "Productos"
-  ],
-  "Published": [
-    "veröffentlichte",
-    "Publié",
-    "Pubblicato",
-    "Publicado"
-  ],
-  "Redemption ledger for discount codes (Class objects)": [
-    "Einlöse-Ledger für Rabattcodes (Objekte der Klasse",
-    "Livre de rédemption pour codes de réduction (objets de classe)",
-    "Redemption ledger per codici sconto (Oggetti di Classe)",
-    "Redemption ledger para códigos de descuento (Objetos de clase)"
-  ],
-  "Redemptions": [
-    "Einlösungen",
-    "Utilisations",
-    "Utilizzi",
-    "Canjes"
-  ],
-  "Refresh": [
-    "Aktualisieren",
-    "Actualiser",
-    "Aggiorna",
-    "Actualizar"
-  ],
-  "Requested": [
-    "Angefragt",
-    "Demande",
-    "Richiesta",
-    "Solicitudes"
-  ],
-  "Reservation requests for rental products (Class objects)": [
-    "Reservierungsanfragen für Mietprodukte (Objekte der Klasse",
-    "Demandes de réservation de produits de location (objets de catégorie)",
-    "Richieste di prenotazione per i prodotti in affitto (Oggetti di Classe)",
-    "Solicitudes de reserva para productos de alquiler (objetos de clase)"
-  ],
-  "Reservations": [
-    "Reservierungen",
-    "Réservations",
-    "Prenotazioni",
-    "Reservas"
-  ],
-  "Save": [
-    "Speichern",
-    "Enregistrer",
-    "Salva",
-    "Guardar"
-  ],
-  "All": [
-    "Alle",
-    "Tous",
-    "Tutti",
-    "Todos"
-  ],
-  "Clear search": [
-    "Suche löschen",
-    "Effacer la recherche",
-    "Cancella ricerca",
-    "Borrar búsqueda"
-  ],
-  "Search": [
-    "Suche",
-    "Rechercher",
-    "Cerca",
-    "Buscar"
-  ],
-  "Search (From, To, Key) ...": [
-    "Suche (Von, Nach, Schlüssel) …",
-    "Recherche (de, vers, la clé) ...",
-    "Ricerca (da, a, chiave) ...",
-    "Búsqueda (De, a, clave) ..."
-  ],
-  "Search (code, email, order) ...": [
-    "Suche (Code, E-Mail, Bestellung) …",
-    "Recherche (code, email, commande) ...",
-    "Ricerca (codice, email, ordine) ...",
-    "Búsqueda (código, correo electrónico, orden) ..."
-  ],
-  "Search (code, key) ...": [
-    "Suche (Code, Schlüssel) …",
-    "Recherche (code, clé) ...",
-    "Ricerca (codice, chiave) ...",
-    "Búsqueda (código, clave) ..."
-  ],
-  "Search (name, email) ...": [
-    "Suche (Name, E-Mail) …",
-    "Recherche (nom, courriel) ...",
-    "Ricerca (nome, email) ...",
-    "Búsqueda (nombre, correo electrónico) ..."
-  ],
-  "Search (product, name, email) ...": [
-    "Suche (Produkt, Name, E-Mail) …",
-    "Recherche (produit, nom, courriel) ...",
-    "Ricerca (prodotto, nome, email) ...",
-    "Búsqueda (producto, nombre, email) ..."
-  ],
-  "Search (provider, key) ...": [
-    "Suche (Anbieter, Schlüssel) …",
-    "Recherche (fournisseur, clé) ...",
-    "Ricerca (provider, key) ...",
-    "Búsqueda (providente, clave) ..."
-  ],
-  "Search (title, key) ...": [
-    "Suche (Titel, Schlüssel) …",
-    "Recherche (titre, clé) ...",
-    "Ricerca (titolo, chiave) ...",
-    "Búsqueda (título, clave) ..."
-  ],
-  "Search (title, key, path) ...": [
-    "Suche (Titel, Schlüssel, Pfad) …",
-    "Recherche (titre, clé, chemin) ...",
-    "Ricerca (titolo, chiave, percorso) ...",
-    "Búsqueda (título, clave, camino) ..."
-  ],
-  "Send tracking mail": [
-    "Tracking-Mail senden",
-    "Envoyer le courrier de suivi",
-    "Invia la mail di tracciamento",
-    "Enviar correo de rastreo"
-  ],
-  "Shipped": [
-    "Versandt",
-    "Expédié",
-    "Spegnimento",
-    "Caminado"
-  ],
-  "Shipping methods": [
-    "Versandarten",
-    "Modes de livraison",
-    "Metodi di spedizione",
-    "Métodos de envío"
-  ],
-  "Shop": [
-    "Shop",
-    "Boutique",
-    "Negozio",
-    "Tienda"
-  ],
-  "Show:": [
-    "Anzeigen:",
-    "Afficher :",
-    "Mostra:",
-    "Mostrar:"
-  ],
-  "Status": [
-    "Status",
-    "Statut",
-    "Stato",
-    "Estado"
-  ],
-  "Status:": [
-    "Status:",
-    "Status:",
-    "Status:",
-    "Status:"
-  ],
-  "The shop administration works directly with the object classes of the core ()": [
-    "Die Shop-Verwaltung arbeitet direkt mit den Objektklassen des Cores (",
-    "L'administration du magasin fonctionne directement avec les classes d'objet du noyau ()",
-    "L'amministrazione del negozio funziona direttamente con le classi di oggetti del nucleo ()",
-    "La administración de la tienda trabaja directamente con las clases de objetos del núcleo ()"
-  ],
-  "The shop-default currency comes from the area ()": [
-    "Die Shop-Default-Währung kommt aus der Umgebung (",
-    "La monnaie par défaut de magasin vient de la zone ()",
-    "La valuta del negozio-default proviene dall'area ()",
-    "La moneda por defecto de la tienda viene de la zona ()"
-  ],
-  "The tracking mail is sent to the customer e-mail field of the order (e-mail document is sent)": [
-    "Die Tracking-Mail geht ans Kunden-E-Mail-Feld der Bestellung (E-Mail-Dokument aus",
-    "Le courrier de suivi est envoyé au champ e-mail client de la commande (le document e-mail est envoyé)",
-    "La posta di tracciamento viene inviata al campo e-mail del cliente dell'ordine (il documento e-mail è inviato)",
-    "El correo de seguimiento se envía al campo de e-mail del cliente de la orden (el documento de correo electrónico es enviado)"
-  ],
-  "Tracking URL": [
-    "Tracking-URL",
-    "URL de suivi",
-    "URL di tracciamento",
-    "Seguimiento de URL"
-  ],
-  "Tracking code": [
-    "Tracking-Code",
-    "Code de suivi",
-    "Codice di tracciamento",
-    "Código de seguimiento"
-  ],
-  "Which payment methods the checkout offers is in class": [
-    "Welche Zahlungsarten der Checkout anbietet, steht in der Klasse",
-    "Quelles méthodes de paiement les offres de caisse sont en classe",
-    "Quali metodi di pagamento le offerte di checkout è in classe",
-    "Que métodos de pago las ofertas de checkout es en clase"
-  ],
-  "and": [
-    "und",
-    "et",
-    "e",
-    "y"
-  ],
-  "for prices, stock, categories and publication status.": [
-    "für Preise, Bestand, Kategorien und den Veröffentlichungsstatus.",
-    "pour les prix, les stocks, les catégories et le statut de publication.",
-    "per i prezzi, le azioni, le categorie e lo stato di pubblicazione.",
-    "para precios, stock, categorías y estado de publicación."
-  ],
-  "only drafts": [
-    "nur Entwürfe",
-    "Uniquement les projets",
-    "solo bozze",
-    "sólo proyectos"
-  ],
-  "over": [
-    "über",
-    "au-delà",
-    "sopra.",
-    "sobre"
-  ],
-  "until": [
-    "bis",
-    "jusqu'à",
-    "fino a quando",
-    "hasta"
-  ],
-  ", default CHF). Products store a price in the default currency (": [
-    ", Standard CHF). Produkte tragen ihren Preis in der Default-Währung (",
-    ", par défaut CHF). Les produits stockent un prix dans la monnaie par défaut (",
-    ", CHF predefinito). I prodotti memorizzano un prezzo nella valuta predefinita (",
-    ", por defecto CHF). Los productos almacenan un precio en la moneda predeterminada ("
-  ],
-  ") and optionally in other currencies (": [
-    ") und optional je weiterer Währung (",
-    ") et facultativement dans d'autres monnaies (",
-    ") e facoltativamente in altre monete (",
-    ") y opcionalmente en otras monedas ("
-  ],
-  "…). If a price is missing, the shop uses the saved exchange rate.": [
-    "…). Fehlt ein Produktpreis in der gewählten Währung, rechnet der Shop mit dem hier gespeicherten Kurs um (kein Live-Abruf). Der Checkout friert die gewählte Währung auf der Bestellung ein.",
-    "...). Si un prix est manquant, le magasin utilise le taux de change enregistré.",
-    "...). Se manca un prezzo, il negozio utilizza il tasso di cambio salvato.",
-    "...). Si falta un precio, la tienda utiliza el tipo de cambio ahorrado."
-  ],
-  "(folder": [
-    "(Ordner",
-    "(dossier",
-    "(cartella)",
-    "(carpeta)"
-  ],
-  "). Customer data comes from the original order form. Edit it here to correct the saved contact information.": [
-    "). Die Daten stammen aus dem eingefrorenen Bestellformular; hier können Sie Korrekturen speichern. Kundenobjekte sind bewusst unveröffentlicht.",
-    "). Les données du client proviennent du formulaire de commande original. Modifiez-le ici pour corriger les coordonnées enregistrées.",
-    "). I dati del cliente provengono dal modulo d'ordine originale. Modificalo qui per correggere le informazioni di contatto salvate.",
-    "). Los datos del cliente provienen del formulario de pedido original. Editar aquí para corregir la información de contacto guardada."
-  ],
-  "with price, stock, categories and publication status. Create products in the Studio object tree and publish them from this overview.": [
-    "– mit Preis, Bestand, Kategorien und Veröffentlichung. Neue Produkte legen Sie im Studio im Objektbaum an; hier steuern Sie die Veröffentlichung schnell aus der Übersicht.",
-    "avec prix, stock, catégories et statut de publication. Créez des produits dans l'arbre d'objets Studio et publiez-les à partir de cette vue d'ensemble.",
-    "creare prodotti nell'albero oggetti Studio e pubblicarli da questa panoramica.",
-    "con precio, stock, categorías y estado de publicación. Crear productos en el árbol objeto Studio y publicarlos desde esta vista general."
-  ],
-  "— one object per method. Built-in providers": [
-    "— ein Objekt je Methode. Eingebaute Anbieter:",
-    "— un objet par méthode.",
-    "— un oggetto per metodo. Fornitori integrati",
-    "— un objeto por método. Proveedores incorporados"
-  ],
-  "and others). Shop data stays in the object tree and can be edited in Studio.": [
-    "und weitere). Es gibt keine shop-eigenen Tabellen – alle Inhalte bleiben im Objektbaum und lassen sich im Studio wie gewohnt bearbeiten.",
-    "Shop data reste dans l'arborescence des objets et peut être édité dans Studio.",
-    "e altri). I dati del negozio rimangono nell'albero dell'oggetto e possono essere modificati in Studio.",
-    "Los datos de la tienda se quedan en el árbol del objeto y pueden ser editados en Studio."
-  ],
-  "). A request only reserves the period when the status changes to": [
-    "). Eine Anfrage belegt den Zeitraum noch nicht, das tut erst der Status",
-    ") . Une demande ne réserve que la période pendant laquelle le statut change de",
-    "). Una richiesta si riserva solo il periodo in cui lo stato cambia",
-    "). Una solicitud sólo se reserva el período cuando el estado cambia a"
-  ],
-  "). Each successful redemption records the code, order and discount. This view is read-only.": [
-    "): Jeder erfolgreiche Code-Einsatz schreibt eine Zeile mit Code, Bestellung und Rabattpreis. Die Ansicht ist schreibgeschützt – der Ledger wird nur vom Shop selbst geführt, damit die Einlösungs-Buchhaltung nicht manipuliert wird.",
-    "). Chaque rachat réussi enregistre le code, l'ordre et la réduction. Cette vue est en lecture seule.",
-    "). Ogni redenzione di successo registra il codice, l'ordine e lo sconto.",
-    "). Cada redención exitosa registra el código, orden y descuento. Esta vista es sólo lectura."
-  ],
-  "). Expand an order to see the details below the customer, status and total.": [
-    "). Jede Bestellung ist eine aufklappbare Gruppe: Kopf mit Kunde, Status und Gesamtbetrag — aufgeklappt zeigt sie alle Positionen des Warenkorbs. Der Status wird hier fortgeschrieben; die Kundendaten stammen aus dem eingefrorenen Bestellformular.",
-    "). Élargir une commande pour voir les détails ci-dessous le client, statut et total.",
-    "). Espandi un ordine per vedere i dettagli sotto il cliente, stato e totale.",
-    "). Ampliar una orden para ver los detalles debajo del cliente, estado y total."
-  ],
-  ". The cart and checkout apply active quantity, time and coupon discounts within their validity period.": [
-    ": Mengenrabatte, Zeitrabatte und Rabattcodes. Der Warenkorb und die Kasse wenden nur aktive Regeln mit gültigem Zeitraum an; Rabattcodes werden beim Einlösen gegen den Ledger",
-    ". Le panier et la caisse appliquent la quantité active, le temps et les réductions de coupons dans leur période de validité.",
-    ". Il carrello e il checkout applicano la quantità attiva, il tempo e gli sconti coupon entro il loro periodo di validità.",
-    ". El carrito y el checkout aplican descuentos activos en cantidad, tiempo y cupones dentro de su período de validez."
-  ],
-  "before applying it. The class contains these fields": [
-    "geprüft. Die Klasse trägt die Felder",
-    "avant de l'appliquer. La classe contient ces champs",
-    "prima di applicarlo. La classe contiene questi campi",
-    "antes de aplicarlo. La clase contiene estos campos"
-  ],
-  ". Checkout calculates shipping on the server using the base price and optional weight bands (": [
-    ". Der Checkout rechnet die Versandkosten serverseitig nach: Grundpreis plus optionaler Gewichte-Staffel (JSON-Feld",
-    ". La caisse calcule l'expédition sur le serveur en utilisant le prix de base et les bandes de poids optionnelles (",
-    ". Il checkout calcola la spedizione sul server utilizzando il prezzo base e le fasce di peso opzionali (",
-    ". El checkout calcula el envío en el servidor utilizando el precio base y las bandas de peso opcionales ("
-  ],
-  "), with free collection. Only objects with the following option enabled": [
-    "), Abholung ohne Preis. Nur Objekte mit aktiviertem Schalter",
-    "), avec collection gratuite. Seuls les objets avec l'option suivante activée",
-    "), con raccolta gratuita. Solo oggetti con la seguente opzione abilitata",
-    "), con colección gratuita. Sólo los objetos con la siguiente opción habilitada"
-  ],
-  "appear at checkout. Each method can specify destination countries (": [
-    "erscheinen im Checkout. Pro Methode lassen sich Zielländer (",
-    "chaque méthode peut spécifier les pays de destination (",
-    "ogni metodo può specificare i paesi di destinazione (",
-    "Cada método puede especificar los países de destino ("
-  ],
-  ", leave blank for all) and prices (": [
-    ", leer = alle) und Preise pro Land (",
-    ", laisser en blanc pour tous) et les prix (",
-    ", lasciare vuoto per tutti) e prezzi (",
-    ", dejar en blanco para todos) y precios ("
-  ],
-  ") per country. Country prices override the base price and weight bands.": [
-    ") definieren — der Länderpreis überschreibt Grundpreis und Staffel für dieses Zielland.",
-    ") par pays. Les prix par pays dépassent les fourchettes de prix de base et de poids.",
-    ") per paese. I prezzi dei paesi superano il prezzo base e le fasce di peso.",
-    ") por país. Los precios de los países anulan el precio base y las bandas de peso."
-  ],
-  "Access denied.": [
-    "Keine Berechtigung.",
-    "Accès refusé.",
-    "Accesso negato.",
-    "Acceso denegado."
-  ],
-  "Could not load module.": [
-    "Modul konnte nicht geladen werden.",
-    "Chargement impossible (module).",
-    "Impossibile caricare modulo.",
-    "No se pudo cargar módulo."
-  ],
-  "Could not load template.": [
-    "Vorlage konnte nicht geladen werden.",
-    "Chargement impossible (modèle).",
-    "Impossibile caricare modello.",
-    "No se pudo cargar plantilla."
-  ],
-  "Could not render template.": [
-    "Vorlage konnte nicht angezeigt werden.",
-    "Affichage impossible (modèle).",
-    "Impossibile visualizzare modello.",
-    "No se pudo mostrar plantilla."
-  ]
+  "%s is not part of the shop but lies below it. Move it first.": ["%s gehört nicht zum Shop, liegt aber darunter. Bitte zuerst verschieben.", "%s ne fait pas partie de la boutique mais se trouve en dessous. Déplacez-le d'abord.", "%s non fa parte dello shop ma si trova al suo interno. Spostalo prima.", "%s no pertenece a la tienda, pero está debajo de ella. Muévelo primero."],
+  "(folder": ["(Ordner", "(dossier", "(cartella)", "(carpeta)"],
+  "(invalid JSON)": ["(ungültiges JSON)", "(JSON non valide)", "(JSON non valido)", "(JSON no válido)"],
+  ") and optionally in other currencies (": [") und optional je weiterer Währung (", ") et facultativement dans d'autres monnaies (", ") e facoltativamente in altre monete (", ") y opcionalmente en otras monedas ("],
+  ") per country. Country prices override the base price and weight bands.": [") definieren — der Länderpreis überschreibt Grundpreis und Staffel für dieses Zielland.", ") par pays. Les prix par pays dépassent les fourchettes de prix de base et de poids.", ") per paese. I prezzi dei paesi superano il prezzo base e le fasce di peso.", ") por país. Los precios de los países anulan el precio base y las bandas de peso."],
+  "), with free collection. Only objects with the following option enabled": ["), Abholung ohne Preis. Nur Objekte mit aktiviertem Schalter", "), avec collection gratuite. Seuls les objets avec l'option suivante activée", "), con raccolta gratuita. Solo oggetti con la seguente opzione abilitata", "), con colección gratuita. Sólo los objetos con la siguiente opción habilitada"],
+  "). A request only reserves the period when the status changes to": ["). Eine Anfrage belegt den Zeitraum noch nicht, das tut erst der Status", ") . Une demande ne réserve que la période pendant laquelle le statut change de", "). Una richiesta si riserva solo il periodo in cui lo stato cambia", "). Una solicitud sólo se reserva el período cuando el estado cambia a"],
+  "). Customer data comes from the original order form. Edit it here to correct the saved contact information.": ["). Die Daten stammen aus dem eingefrorenen Bestellformular; hier können Sie Korrekturen speichern. Kundenobjekte sind bewusst unveröffentlicht.", "). Les données du client proviennent du formulaire de commande original. Modifiez-le ici pour corriger les coordonnées enregistrées.", "). I dati del cliente provengono dal modulo d'ordine originale. Modificalo qui per correggere le informazioni di contatto salvate.", "). Los datos del cliente provienen del formulario de pedido original. Editar aquí para corregir la información de contacto guardada."],
+  "). Each successful redemption records the code, order and discount. This view is read-only.": ["): Jeder erfolgreiche Code-Einsatz schreibt eine Zeile mit Code, Bestellung und Rabattpreis. Die Ansicht ist schreibgeschützt – der Ledger wird nur vom Shop selbst geführt, damit die Einlösungs-Buchhaltung nicht manipuliert wird.", "). Chaque rachat réussi enregistre le code, l'ordre et la réduction. Cette vue est en lecture seule.", "). Ogni redenzione di successo registra il codice, l'ordine e lo sconto.", "). Cada redención exitosa registra el código, orden y descuento. Esta vista es sólo lectura."],
+  ", default CHF). Products store a price in the default currency (": [", Standard CHF). Produkte tragen ihren Preis in der Default-Währung (", ", par défaut CHF). Les produits stockent un prix dans la monnaie par défaut (", ", CHF predefinito). I prodotti memorizzano un prezzo nella valuta predefinita (", ", por defecto CHF). Los productos almacenan un precio en la moneda predeterminada ("],
+  ", leave blank for all) and prices (": [", leer = alle) und Preise pro Land (", ", laisser en blanc pour tous) et les prix (", ", lasciare vuoto per tutti) e prezzi (", ", dejar en blanco para todos) y precios ("],
+  ". Checkout calculates shipping on the server using the base price and optional weight bands (": [". Der Checkout rechnet die Versandkosten serverseitig nach: Grundpreis plus optionaler Gewichte-Staffel (JSON-Feld", ". La caisse calcule l'expédition sur le serveur en utilisant le prix de base et les bandes de poids optionnelles (", ". Il checkout calcola la spedizione sul server utilizzando il prezzo base e le fasce di peso opzionali (", ". El checkout calcula el envío en el servidor utilizando el precio base y las bandas de peso opcionales ("],
+  ". The cart and checkout apply active quantity, time and coupon discounts within their validity period.": [": Mengenrabatte, Zeitrabatte und Rabattcodes. Der Warenkorb und die Kasse wenden nur aktive Regeln mit gültigem Zeitraum an; Rabattcodes werden beim Einlösen gegen den Ledger", ". Le panier et la caisse appliquent la quantité active, le temps et les réductions de coupons dans leur période de validité.", ". Il carrello e il checkout applicano la quantità attiva, il tempo e gli sconti coupon entro il loro periodo di validità.", ". El carrito y el checkout aplican descuentos activos en cantidad, tiempo y cupones dentro de su período de validez."],
+  "Access denied.": ["Keine Berechtigung.", "Accès refusé.", "Accesso negato.", "Acceso denegado."],
+  "Active": ["Aktiv", "Actif", "Attivo", "Activo"],
+  "Active at checkout": ["Aktiv im Checkout", "Actif à la caisse", "Attivo al checkout", "Activo en el checkout"],
+  "Active consignment types from the class": ["Aktive Versandarten aus der Klasse", "Types de colis actifs de la classe", "Tipi di spedizione attivi della classe", "Tipos de envío activos de la clase"],
+  "Add country": ["Land hinzufügen", "Ajouter un pays", "Aggiungi paese", "Añadir país"],
+  "Add discount": ["Rabatt anlegen", "Ajouter une réduction", "Aggiungi sconto", "Añadir descuento"],
+  "Add exchange rate": ["Kurs anlegen", "Ajouter le taux de change", "Aggiungere il tasso di cambio", "Tasa de cambio"],
+  "Add payment method": ["Zahlungsart anlegen", "Ajouter le mode de paiement", "Aggiungere il metodo di pagamento", "Agregar método de pago"],
+  "Add shipping method": ["Versandart anlegen", "Ajouter la méthode d'expédition", "Aggiungere il metodo di spedizione", "Agregar método de envío"],
+  "Add tax rate": ["Steuersatz hinzufügen", "Ajouter un taux", "Aggiungi aliquota", "Añadir tipo impositivo"],
+  "Address": ["Adresse", "Adresse", "Indirizzo", "Dirección"],
+  "All": ["Alle", "Tous", "Tutti", "Todos"],
+  "All countries": ["Alle Länder", "Tous les pays", "Tutti i paesi", "Todos los países"],
+  "All customers": ["Alle Kunden", "Tous les clients", "Tutti i clienti", "Todos los clientes"],
+  "All objects of the class": ["Alle Objekte der Klasse", "Tous les objets de la classe", "Tutti gli oggetti della classe", "Todos los objetos de la clase"],
+  "All products are in stock.": ["Alle Produkte sind an Lager.", "Tous les produits sont en stock.", "Tutti i prodotti sono disponibili.", "Todos los productos están disponibles."],
+  "Amount": ["Betrag", "Montant", "Importo", "Importe"],
+  "Applies to": ["Gilt für", "S'applique à", "Valido per", "Se aplica a"],
+  "At a glance": ["Auf einen Blick", "En un coup d'œil", "In sintesi", "De un vistazo"],
+  "Available": ["Verfügbar", "Disponible", "Disponibile", "Disponible"],
+  "Available quantity of “{name}”:": ["Verfügbare Menge von «{name}»:", "Quantité disponible de « {name} » :", "Quantità disponibile di «{name}»:", "Cantidad disponible de «{name}»:"],
+  "Base price (cents)": ["Grundpreis (Rappen)", "Prix de base (centimes)", "Prezzo base (centesimi)", "Precio base (céntimos)"],
+  "Billing address": ["Rechnungsadresse", "Adresse de facturation", "Indirizzo di fatturazione", "Dirección de facturación"],
+  "CHF→EUR 1.10 means: 1 CHF = 1.10 EUR.": ["CHF→EUR 1.10 bedeutet: 1 CHF = 1.10 EUR.", "CHF→EUR 1.10 signifie : 1 CHF = 1.10 EUR.", "CHF→EUR 1.10 significa: 1 CHF = 1.10 EUR.", "CHF→EUR 1.10 significa: 1 CHF = 1.10 EUR."],
+  "Cancel": ["Abbrechen", "Annuler", "Annulla", "Cancelar"],
+  "Canceled": ["Abgebrochen", "Annulé", "Annullamento", "Cancelado"],
+  "Cart": ["Warenkorb", "Panier", "Carrello", "Carrito"],
+  "Catalog": ["Katalog", "Catalogue", "Catalogo", "Catálogo"],
+  "Categories": ["Kategorien", "Catégories", "Categorie", "Categorías"],
+  "Change the available quantity": ["Verfügbare Menge ändern", "Modifier la quantité disponible", "Modifica la quantità disponibile", "Cambiar la cantidad disponible"],
+  "Checkout": ["Kasse", "Commande", "Cassa", "Finalizar compra"],
+  "Choose country": ["Land wählen", "Choisir un pays", "Scegli un paese", "Elegir país"],
+  "City": ["Ort", "Ville", "Località", "Localidad"],
+  "Classes installed": ["Klassen installiert", "Classes installées", "Classi installate", "Clases instaladas"],
+  "Clear search": ["Suche löschen", "Effacer la recherche", "Cancella ricerca", "Borrar búsqueda"],
+  "Close": ["Schließen", "Fermer", "Chiudi", "Cerrar"],
+  "Code": ["Code", "Code", "Codice", "Código"],
+  "Confirmed": ["Bestätigt", "Confirmé", "Confermato", "Confirmado"],
+  "Could not change the publication status: {error}": ["Veröffentlichungsstatus nicht geändert: {error}", "Impossible de modifier le statut de publication : {error}", "Impossibile modificare lo stato di pubblicazione: {error}", "No se pudo cambiar el estado de publicación: {error}"],
+  "Could not load customers: {error}": ["Kunden konnten nicht geladen werden: {error}", "Impossible de charger les clients : {error}", "Impossibile caricare i clienti: {error}", "No se pudieron cargar los clientes: {error}"],
+  "Could not load discounts: {error}": ["Rabatte konnten nicht geladen werden: {error}", "Impossible de charger les remises : {error}", "Impossibile caricare gli sconti: {error}", "No se pudieron cargar los descuentos: {error}"],
+  "Could not load exchange rates: {error}": ["Wechselkurse konnten nicht geladen werden: {error}", "Impossible de charger les taux de change : {error}", "Impossibile caricare i tassi di cambio: {error}", "No se pudieron cargar los tipos de cambio: {error}"],
+  "Could not load orders: {error}": ["Bestellungen konnten nicht geladen werden: {error}", "Impossible de charger les commandes : {error}", "Impossibile caricare gli ordini: {error}", "No se pudieron cargar los pedidos: {error}"],
+  "Could not load payment methods: {error}": ["Zahlungsarten konnten nicht geladen werden: {error}", "Impossible de charger les modes de paiement : {error}", "Impossibile caricare i metodi di pagamento: {error}", "No se pudieron cargar los métodos de pago: {error}"],
+  "Could not load products: {error}": ["Produkte konnten nicht geladen werden: {error}", "Impossible de charger les produits : {error}", "Impossibile caricare i prodotti: {error}", "No se pudieron cargar los productos: {error}"],
+  "Could not load redemptions: {error}": ["Einlösungen konnten nicht geladen werden: {error}", "Impossible de charger les utilisations : {error}", "Impossibile caricare i riscatti: {error}", "No se pudieron cargar los canjes: {error}"],
+  "Could not load reservations: {error}": ["Reservierungen konnten nicht geladen werden: {error}", "Impossible de charger les réservations : {error}", "Impossibile caricare le prenotazioni: {error}", "No se pudieron cargar las reservas: {error}"],
+  "Could not load shipping methods: {error}": ["Versandarten konnten nicht geladen werden: {error}", "Impossible de charger les modes d'expédition : {error}", "Impossibile caricare i metodi di spedizione: {error}", "No se pudieron cargar los métodos de envío: {error}"],
+  "Could not load tax rates: {error}": ["Steuersätze konnten nicht geladen werden: {error}", "Impossible de charger les taux : {error}", "Impossibile caricare le aliquote: {error}", "No se pudieron cargar los tipos: {error}"],
+  "Could not load template.": ["Vorlage konnte nicht geladen werden.", "Chargement impossible (modèle).", "Impossibile caricare modello.", "No se pudo cargar plantilla."],
+  "Could not load the overview: {error}": ["Übersicht konnte nicht geladen werden: {error}", "Impossible de charger l'aperçu : {error}", "Impossibile caricare la panoramica: {error}", "No se pudo cargar el resumen: {error}"],
+  "Could not load the session: {error}": ["Sitzung konnte nicht geladen werden: {error}", "Impossible de charger la session : {error}", "Impossibile caricare la sessione: {error}", "No se pudo cargar la sesión: {error}"],
+  "Could not render template.": ["Vorlage konnte nicht angezeigt werden.", "Affichage impossible (modèle).", "Impossibile visualizzare modello.", "No se pudo mostrar plantilla."],
+  "Could not send tracking: {error}": ["Sendungsverfolgung konnte nicht gesendet werden: {error}", "Impossible d'envoyer le suivi : {error}", "Impossibile inviare il tracciamento: {error}", "No se pudo enviar el seguimiento: {error}"],
+  "Countries": ["Länder", "Pays", "Paesi", "Países"],
+  "Country": ["Land", "Pays", "Paese", "País"],
+  "Courses work in the shop — design courses (\"unpublished\") please publish in the studio (↗ icon) or publish here after creation.": ["Kurse wirken im Shop — Entwurfskurse (\"unveröffentlicht angelegt\") bitte im Studio veröffentlichen (↗-Icon) oder hier nach dem Anlegen publizieren.", "Cours de travail dans la boutique — cours de design (\"non publié\"), veuillez publier en studio (= icône) ou ici après la création.", "Corsi di lavoro nel negozio — corsi di progettazione (\"non pubblicati\") si prega di pubblicare in studio (icona  ⁇ ) o pubblicare qui dopo la creazione.", "Los cursos funcionan en la tienda — cursos de diseño (\"no publicados\") por favor publican en el estudio ( icono del elemento) o publican aquí después de la creación."],
+  "Created unpublished — only published rates take effect in the shop (↗ icon → Publish). The inverse rate is derived automatically.": ["Wird unveröffentlicht angelegt — nur veröffentlichte Kurse wirken im Shop (↗-Icon → Veröffentlichen). Die Umkehrung wird automatisch abgeleitet.", "Créé non publié — seuls les taux publiés s'appliquent dans la boutique (icône ↗ → Publier). Le taux inverse est calculé automatiquement.", "Creato non pubblicato — solo i tassi pubblicati hanno effetto nel negozio (icona ↗ → Pubblica). Il tasso inverso è calcolato automaticamente.", "Se crea sin publicar — solo los tipos publicados se aplican en la tienda (icono ↗ → Publicar). El tipo inverso se calcula automáticamente."],
+  "Created unpublished; the checkout only uses active shipping methods.": ["Wird unveröffentlicht angelegt; der Checkout nutzt nur aktive Versandarten.", "Créé non publié ; la caisse n'utilise que les modes d'expédition actifs.", "Creato non pubblicato; il checkout usa solo i metodi di spedizione attivi.", "Se crea sin publicar; el checkout solo usa métodos de envío activos."],
+  "Created unpublished; the switch makes it active. With “One customer only” or “One customer group only” it applies to these buyers only.": ["Wird unveröffentlicht angelegt; aktiv wird sie über den Schalter. Mit «Nur ein Kunde» oder «Nur eine Kundengruppe» gilt sie nur für diese Käufer.", "Créé non publié ; l'interrupteur l'active. Avec « Un seul client » ou « Un seul groupe de clients », il ne vaut que pour ces acheteurs.", "Creato non pubblicato; l'interruttore lo attiva. Con «Solo un cliente» o «Solo un gruppo di clienti» vale solo per questi acquirenti.", "Se crea sin publicar; el interruptor lo activa. Con «Solo un cliente» o «Solo un grupo de clientes» solo vale para esos compradores."],
+  "Created unpublished; the switch makes the discount active.": ["Wird unveröffentlicht angelegt; aktiv wird der Rabatt über den Schalter.", "Créé non publié ; l'interrupteur active la remise.", "Creato non pubblicato; l'interruttore attiva lo sconto.", "Se crea sin publicar; el interruptor activa el descuento."],
+  "Currencies": ["Währungen", "Devises", "Valute", "Monedas"],
+  "Currency": ["Währung", "Devise", "Valuta", "Moneda"],
+  "Currency and exchange rates": ["Währungen & Wechselkurse", "Monnaie et taux de change", "Valuta e tassi di cambio", "Tipos de cambio y divisas"],
+  "Customer": ["Kunde", "Client", "Cliente", "Cliente"],
+  "Customer e-mail (only for “One customer only”)": ["Kunden-E-Mail (nur bei «Nur ein Kunde»)", "E-mail du client (seulement pour « Un seul client »)", "E-mail del cliente (solo per «Solo un cliente»)", "Correo del cliente (solo para «Solo un cliente»)"],
+  "Customer group": ["Kundengruppe", "Groupe de clients", "Gruppo di clienti", "Grupo de clientes"],
+  "Customer group (only for “One customer group only”)": ["Kundengruppe (nur bei «Nur eine Kundengruppe»)", "Groupe de clients (seulement pour « Un seul groupe de clients »)", "Gruppo di clienti (solo per «Solo un gruppo di clienti»)", "Grupo de clientes (solo para «Solo un grupo de clientes»)"],
+  "Customer saved.": ["Kunde gespeichert.", "Client enregistré.", "Cliente salvato.", "Cliente guardado."],
+  "Customer: {email}": ["Kunde: {email}", "Client : {email}", "Cliente: {email}", "Cliente: {email}"],
+  "Customers": ["Kunden", "Clients", "Clienti", "Clientes"],
+  "Customers from the class created in the checkout": ["Im Checkout angelegte Kunden aus der Klasse", "Les clients de la classe créée dans la caisse", "Clienti della classe creata nel checkout", "Clientes de la clase creada en el checkout"],
+  "Days": ["Tage", "Jours", "Giorni", "Días"],
+  "Delete": ["Löschen", "Supprimer", "Elimina", "Eliminar"],
+  "Delete all shop pages and mail documents?": ["Alle Shop-Seiten und Mail-Dokumente löschen?", "Supprimer toutes les pages et documents e-mail de la boutique ?", "Eliminare tutte le pagine e i documenti e-mail del negozio?", "¿Eliminar todas las páginas y documentos de correo de la tienda?"],
+  "Delete discount “{name}”?": ["Rabatt «{name}» löschen?", "Supprimer la remise « {name} » ?", "Eliminare lo sconto «{name}»?", "¿Eliminar el descuento «{name}»?"],
+  "Delete exchange rate “{name}”?": ["Wechselkurs «{name}» löschen?", "Supprimer le taux de change « {name} » ?", "Eliminare il tasso di cambio «{name}»?", "¿Eliminar el tipo de cambio «{name}»?"],
+  "Delete payment method “{name}”?": ["Zahlungsart «{name}» löschen?", "Supprimer le mode de paiement « {name} » ?", "Eliminare il metodo di pagamento «{name}»?", "¿Eliminar el método de pago «{name}»?"],
+  "Delete shipping method “{name}”?": ["Versandart «{name}» löschen?", "Supprimer le mode d'expédition « {name} » ?", "Eliminare il metodo di spedizione «{name}»?", "¿Eliminar el método de envío «{name}»?"],
+  "Delete tax rate “{name}”?": ["Steuersatz «{name}» löschen?", "Supprimer le taux « {name} » ?", "Eliminare l'aliquota «{name}»?", "¿Eliminar el tipo «{name}»?"],
+  "Deleting failed: {error}": ["Löschen fehlgeschlagen: {error}", "Échec de la suppression : {error}", "Eliminazione non riuscita: {error}", "Error al eliminar: {error}"],
+  "Destination countries": ["Zielländer", "Pays de destination", "Paesi di destinazione", "Países de destino"],
+  "Destination countries (comma-separated, empty = all)": ["Zielländer (kommagetrennt, leer = alle)", "Pays de destination (séparés par des virgules, vide = tous)", "Paesi di destinazione (separati da virgole, vuoto = tutti)", "Países de destino (separados por comas, vacío = todos)"],
+  "Discount": ["Rabatt", "Remise", "Sconto", "Descuento"],
+  "Discount Rules from Class": ["Rabattregeln aus der Klasse", "Règles d'escompte de la classe", "Regole di sconto dalla classe", "Reglas de descuento de clase"],
+  "Discount code": ["Rabattcode", "Code de réduction", "Codice sconto", "Código de descuento"],
+  "Discount deleted.": ["Rabatt gelöscht.", "Remise supprimée.", "Sconto eliminato.", "Descuento eliminado."],
+  "Discount saved.": ["Rabatt gespeichert.", "Remise enregistrée.", "Sconto salvato.", "Descuento guardado."],
+  "Discount “{key}” created.": ["Rabatt «{key}» angelegt.", "Remise « {key} » créée.", "Sconto «{key}» creato.", "Descuento «{key}» creado."],
+  "Discounts": ["Rabatte", "Remises", "Sconti", "Descuentos"],
+  "Display label": ["Anzeigename", "Libellé affiché", "Etichetta visualizzata", "Etiqueta visible"],
+  "Draft": ["Entwurf", "Brouillon", "Bozza", "Borrador"],
+  "E-commerce bundle for TonkaGo": ["E-Commerce-Bundle für TonkaGo", "Paquet e-commerce pour TonkaGo", "Fascio di e-commerce per TonkaGo", "Paquete de comercio electrónico para TonkaGo"],
+  "Edit": ["Bearbeiten", "Modifier", "Modifica", "Editar"],
+  "Edit customer": ["Kunde bearbeiten", "Modifier le client", "Modifica cliente", "Editar cliente"],
+  "Edit discount": ["Rabatt bearbeiten", "Modifier la remise", "Modifica sconto", "Editar descuento"],
+  "Edit exchange rate": ["Wechselkurs bearbeiten", "Modifier le taux de change", "Modifica tasso di cambio", "Editar tipo de cambio"],
+  "Edit order": ["Bestellung bearbeiten", "Modifier l'ordre", "Modifica ordine", "Orden de edición"],
+  "Edit payment method": ["Zahlungsart bearbeiten", "Modifier le mode de paiement", "Modifica metodo di pagamento", "Editar método de pago"],
+  "Edit reservation": ["Reservierung bearbeiten", "Modifier la réservation", "Modifica della prenotazione", "Editar la reserva"],
+  "Edit shipping method": ["Versandart bearbeiten", "Modifier le mode d'expédition", "Modifica metodo di spedizione", "Editar método de envío"],
+  "Edit tax rate": ["Steuersatz bearbeiten", "Modifier le taux", "Modifica aliquota", "Editar tipo impositivo"],
+  "Email": ["E-Mail", "E-mail", "E-mail", "Correo electrónico"],
+  "Empty = default label of the provider.": ["Leer = Standardname des Anbieters.", "Vide = libellé par défaut du fournisseur.", "Vuoto = etichetta predefinita del fornitore.", "Vacío = etiqueta predeterminada del proveedor."],
+  "Exchange rate": ["Wechselkurs", "Taux de change", "Tasso di cambio", "Tipo de cambio"],
+  "Exchange rate deleted.": ["Wechselkurs gelöscht.", "Taux de change supprimé.", "Tasso di cambio eliminato.", "Tipo de cambio eliminado."],
+  "Exchange rate saved.": ["Wechselkurs gespeichert.", "Taux de change enregistré.", "Tasso di cambio salvato.", "Tipo de cambio guardado."],
+  "Exchange rate “{key}” created.": ["Wechselkurs «{key}» angelegt.", "Taux de change « {key} » créé.", "Tasso di cambio «{key}» creato.", "Tipo de cambio «{key}» creado."],
+  "From": ["Von", "De", "Da", "Desde"],
+  "From (currency)": ["Von (Währung)", "De (devise)", "Da (valuta)", "De (moneda)"],
+  "Group": ["Gruppe", "Groupe", "Gruppo", "Grupo"],
+  "Group: {group}": ["Gruppe: {group}", "Groupe : {group}", "Gruppo: {group}", "Grupo: {group}"],
+  "House number": ["Hausnummer", "Numéro", "Numero civico", "Número"],
+  "ISO codes, e.g. CH, DE, AT — also editable with the country selector in Studio.": ["ISO-Codes, z. B. CH, DE, AT — im Studio auch mit der Länderauswahl pflegbar.", "Codes ISO, p. ex. CH, DE, AT — aussi modifiables avec le sélecteur de pays dans Studio.", "Codici ISO, ad es. CH, DE, AT — modificabili anche con il selettore dei paesi in Studio.", "Códigos ISO, p. ej. CH, DE, AT — también editables con el selector de países en Studio."],
+  "ISO codes, e.g. CH, DE, AT.": ["ISO-Codes, z. B. CH, DE, AT.", "Codes ISO, p. ex. CH, DE, AT.", "Codici ISO, ad es. CH, DE, AT.", "Códigos ISO, p. ej. CH, DE, AT."],
+  "If a request overlaps with a confirmed reservation, it cannot be confirmed.": [". Überschneidet sich eine Anfrage mit einer bestätigten Reservierung, lässt sie sich nicht bestätigen.", "Si une demande fait double emploi avec une réserve confirmée, elle ne peut être confirmée.", "Se una richiesta si sovrappone con una prenotazione confermata, non può essere confermato.", "Si una solicitud se solapa con una reserva confirmada, no puede ser confirmada."],
+  "Important:": ["Wichtig:", "Important:", "Importante:", "Importante:"],
+  "Inactive": ["Inaktiv", "Inactif", "Inattivo", "Inactivo"],
+  "Incomplete": ["Unvollständig", "Incomplet", "Incompleto", "Incompleto"],
+  "Install": ["Installieren", "Installer", "Installa", "Instalar"],
+  "Install creates the classes, folders, pages and mail documents of the shop. Existing content stays as it is, so you can run it again after an update.": ["Installieren legt Klassen, Ordner, Seiten und Mail-Dokumente des Shops an. Vorhandene Inhalte bleiben unverändert, die Einrichtung kann nach einem Update erneut laufen.", "L'installation crée les classes, dossiers, pages et documents e-mail de la boutique. Le contenu existant reste inchangé, vous pouvez la relancer après une mise à jour.", "L'installazione crea classi, cartelle, pagine e documenti e-mail del negozio. I contenuti esistenti restano invariati, quindi puoi ripeterla dopo un aggiornamento.", "La instalación crea las clases, carpetas, páginas y documentos de correo de la tienda. El contenido existente no cambia, puedes repetirla tras una actualización."],
+  "Invoice": ["Rechnung", "Facture", "Fattura", "Factura"],
+  "Items ({count})": ["Positionen ({count})", "Articles ({count})", "Articoli ({count})", "Artículos ({count})"],
+  "Key": ["Schlüssel", "Clé", "Chiave", "Clave"],
+  "Kind": ["Art", "Genre", "Tipo", "Clase"],
+  "Latest orders": ["Neueste Bestellungen", "Dernières commandes", "Ultimi ordini", "Últimos pedidos"],
+  "Loading customers…": ["Lade Kunden …", "Chargement des clients...", "Caricamento clienti...", "Cargando clientes..."],
+  "Loading discounts…": ["Lade Rabatte …", "Chargement des rabais...", "Caricamento di sconti...", "Cargando descuentos..."],
+  "Loading exchange rates…": ["Lade Wechselkurse …", "Chargement des taux de change...", "Caricamento dei tassi di cambio...", "Cargando tipos de cambio..."],
+  "Loading orders…": ["Lade Bestellungen …", "Chargement des commandes...", "Caricamento ordini...", "Cargando pedidos..."],
+  "Loading payment methods…": ["Lade Zahlungsarten …", "Chargement des méthodes de paiement...", "Caricamento dei metodi di pagamento...", "Cargando métodos de pago..."],
+  "Loading products…": ["Lade Produkte …", "Chargement des produits...", "Caricamento prodotti...", "Cargando productos..."],
+  "Loading redemptions…": ["Lade Einlösungen …", "Chargement des rachats...", "Caricamento delle redenzioni...", "Cargando redencións..."],
+  "Loading reservations…": ["Lade Reservierungen …", "Chargement des réservations...", "Caricamento in corso...", "Cargando reservas..."],
+  "Loading shipping methods…": ["Lade Versandarten …", "Chargement des méthodes d'expédition...", "Caricamento dei metodi di spedizione...", "Cargando métodos de envío..."],
+  "Loading…": ["Wird geladen …", "Chargement…", "Caricamento…", "Cargando…"],
+  "Low stock": ["Geringer Bestand", "Stock faible", "Scorte basse", "Pocas existencias"],
+  "Lower-case letters, digits and hyphens — e.g. shipping-standard.": ["Kleinbuchstaben, Ziffern und Bindestriche — z. B. versand-standard.", "Minuscules, chiffres et traits d'union — p. ex. envoi-standard.", "Lettere minuscole, cifre e trattini — ad es. spedizione-standard.", "Minúsculas, cifras y guiones — p. ej. envio-estandar."],
+  "Maintained in the group field of the customer object (shop_customer).": ["Wird im Feld Gruppe am Kundenobjekt (shop_customer) gepflegt.", "Géré dans le champ Groupe de l'objet client (shop_customer).", "Si gestisce nel campo Gruppo dell'oggetto cliente (shop_customer).", "Se gestiona en el campo Grupo del objeto cliente (shop_customer)."],
+  "Manage shop": ["Shop verwalten", "Gérer la boutique", "Gestire il negozio", "Gestionar tienda"],
+  "Minimum quantity": ["Mindestmenge", "Quantité minimale", "Quantità minima", "Cantidad mínima"],
+  "Name": ["Name", "Nom", "Nome", "Nombre"],
+  "No countries found.": ["Keine Länder gefunden.", "Aucun pays trouvé.", "Nessun paese trovato.", "No se encontraron países."],
+  "No customers found.": ["Keine Kunden gefunden.", "Aucun client trouvé.", "Nessun cliente trovato.", "No se encontraron clientes."],
+  "No discounts found.": ["Keine Rabatte gefunden.", "Aucune remise trouvée.", "Nessuno sconto trovato.", "No se encontraron descuentos."],
+  "No e-mail document configured (TONKAGO_SHOP_ORDER_DOCUMENT_ID) or no customer e-mail on the order.": ["Kein E-Mail-Dokument eingerichtet (TONKAGO_SHOP_ORDER_DOCUMENT_ID) oder keine Kunden-E-Mail auf der Bestellung.", "Aucun document e-mail configuré (TONKAGO_SHOP_ORDER_DOCUMENT_ID) ou aucun e-mail client sur la commande.", "Nessun documento e-mail configurato (TONKAGO_SHOP_ORDER_DOCUMENT_ID) o nessuna e-mail del cliente nell'ordine.", "No hay documento de correo configurado (TONKAGO_SHOP_ORDER_DOCUMENT_ID) o el pedido no tiene correo del cliente."],
+  "No exchange rates found.": ["Keine Wechselkurse gefunden.", "Aucun taux de change trouvé.", "Nessun tasso di cambio trovato.", "No se encontraron tipos de cambio."],
+  "No exchange rates yet — products without a price in the chosen currency are not offered. Add e.g. CHF→EUR.": ["Noch keine Wechselkurse angelegt — Produkte ohne Preis in der gewählten Währung werden dann nicht angeboten. Lege z. B. CHF→EUR an.", "Aucun taux de change — les produits sans prix dans la devise choisie ne sont pas proposés. Ajoutez p. ex. CHF→EUR.", "Nessun tasso di cambio — i prodotti senza prezzo nella valuta scelta non vengono offerti. Aggiungi ad es. CHF→EUR.", "Aún no hay tipos de cambio — los productos sin precio en la moneda elegida no se ofrecen. Añade p. ej. CHF→EUR."],
+  "No items.": ["Keine Positionen.", "Aucun article.", "Nessun articolo.", "No hay artículos."],
+  "No orders found.": ["Keine Bestellungen gefunden.", "Aucune commande trouvée.", "Nessun ordine trovato.", "No se encontraron pedidos."],
+  "No orders yet.": ["Noch keine Bestellungen.", "Aucune commande.", "Ancora nessun ordine.", "Aún no hay pedidos."],
+  "No payment methods found.": ["Keine Zahlungsarten gefunden.", "Aucun mode de paiement trouvé.", "Nessun metodo di pagamento trovato.", "No se encontraron métodos de pago."],
+  "No payment methods yet — without entries the shop offers {invoice} to everyone. Add e.g. prepayment (all) and invoice (regular customers only).": ["Noch keine Zahlungsarten angelegt — ohne Einträge bietet der Shop {invoice} für alle an. Lege z. B. Vorauskasse (alle) und Rechnung (nur Stammkunden) an.", "Aucun mode de paiement — sans entrée, la boutique propose {invoice} à tous. Ajoutez p. ex. le paiement anticipé (tous) et la facture (clients réguliers).", "Nessun metodo di pagamento — senza voci il negozio offre {invoice} a tutti. Aggiungi ad es. il pagamento anticipato (tutti) e la fattura (solo clienti abituali).", "Aún no hay métodos de pago — sin entradas la tienda ofrece {invoice} a todos. Añade p. ej. pago anticipado (todos) y factura (solo clientes habituales)."],
+  "No products found.": ["Keine Produkte gefunden.", "Aucun produit trouvé.", "Nessun prodotto trovato.", "No se encontraron productos."],
+  "No redemptions found.": ["Keine Einlösungen gefunden.", "Aucune utilisation trouvée.", "Nessun riscatto trovato.", "No se encontraron canjes."],
+  "No reservations found.": ["Keine Reservierungen gefunden.", "Aucune réservation trouvée.", "Nessuna prenotazione trovata.", "No se encontraron reservas."],
+  "No shipping methods found.": ["Keine Versandarten gefunden.", "Aucun mode d'expédition trouvé.", "Nessun metodo di spedizione trovato.", "No se encontraron métodos de envío."],
+  "No tax rates yet. The shop shows no tax.": ["Noch keine Steuersätze. Der Shop weist keine Steuer aus.", "Aucun taux. La boutique n'affiche pas de taxe.", "Nessuna aliquota. Il negozio non mostra imposte.", "Aún no hay tipos. La tienda no muestra impuestos."],
+  "Not installed": ["Nicht installiert", "Non installé", "Non installato", "No instalado"],
+  "Note": ["Hinweis", "Remarque", "Nota", "Nota"],
+  "Note (internal)": ["Hinweis (intern)", "Remarque (interne)", "Nota (interna)", "Nota (interna)"],
+  "Note:": ["Notiz", "Remarque:", "Nota:", "Nota:"],
+  "One customer group only": ["Nur eine Kundengruppe", "Un seul groupe de clients", "Solo un gruppo di clienti", "Solo un grupo de clientes"],
+  "One customer only": ["Nur ein Kunde", "Un seul client", "Solo un cliente", "Solo un cliente"],
+  "Only": ["Nur", "Seulement", "Solo", "Sólo"],
+  "Only published": ["nur veröffentlicht", "Publié seulement", "Solo pubblicato", "Sólo publicado"],
+  "Open customer in Studio": ["Kunde im Studio öffnen", "Ouvrir le client dans Studio", "Apri il cliente in Studio", "Abrir el cliente en Studio"],
+  "Open discount in Studio": ["Rabatt im Studio öffnen", "Ouvrir la remise dans Studio", "Apri lo sconto in Studio", "Abrir el descuento en Studio"],
+  "Open exchange rate in Studio": ["Wechselkurs im Studio öffnen", "Ouvrir le taux de change dans Studio", "Apri il tasso di cambio in Studio", "Abrir el tipo de cambio en Studio"],
+  "Open in Studio": ["Im Studio öffnen", "Ouvrir dans le Studio", "Apri nello Studio", "Abrir en el Studio"],
+  "Open object in Studio": ["Objekt im Studio öffnen", "Ouvrir l'objet dans Studio", "Apri l'oggetto in Studio", "Abrir el objeto en Studio"],
+  "Open order in Studio": ["Bestellung im Studio öffnen", "Ouvrir la commande dans Studio", "Apri l'ordine in Studio", "Abrir el pedido en Studio"],
+  "Open payment method in Studio": ["Zahlungsart im Studio öffnen", "Ouvrir le mode de paiement dans Studio", "Apri il metodo di pagamento in Studio", "Abrir el método de pago en Studio"],
+  "Open product in Studio": ["Produkt im Studio öffnen", "Ouvrir le produit dans Studio", "Apri il prodotto in Studio", "Abrir el producto en Studio"],
+  "Open redemption in Studio": ["Einlösung im Studio öffnen", "Ouvrir l'utilisation dans Studio", "Apri il riscatto in Studio", "Abrir el canje en Studio"],
+  "Open reservation in Studio": ["Reservierung im Studio öffnen", "Ouvrir la réservation dans Studio", "Apri la prenotazione in Studio", "Abrir la reserva en Studio"],
+  "Open shipping method in Studio": ["Versandart im Studio öffnen", "Ouvrir le mode d'expédition dans Studio", "Apri il metodo di spedizione in Studio", "Abrir el método de envío en Studio"],
+  "Order": ["Bestellung", "Commande", "Ordine", "Pedido"],
+  "Order mail": ["Bestellmail", "E-mail de commande", "E-mail d'ordine", "Correo del pedido"],
+  "Order {key} set to “{status}”.": ["Bestellung {key} auf «{status}» gesetzt.", "Commande {key} passée à « {status} ».", "Ordine {key} impostato su «{status}».", "Pedido {key} cambiado a «{status}»."],
+  "Orders": ["Bestellungen", "Commandes", "Ordini", "Pedidos"],
+  "Orders from the shop. Expand an order to see customer, status and total in detail.": ["Bestellungen aus dem Shop. Klappe eine Bestellung auf, um Kunde, Status und Betrag im Detail zu sehen.", "Commandes de la boutique. Développez une commande pour voir le client, le statut et le montant en détail.", "Ordini del negozio. Espandi un ordine per vedere cliente, stato e importo in dettaglio.", "Pedidos de la tienda. Despliega un pedido para ver cliente, estado e importe en detalle."],
+  "Orders in 30 days": ["Bestellungen in 30 Tagen", "Commandes sur 30 jours", "Ordini in 30 giorni", "Pedidos en 30 días"],
+  "Orders to process": ["Offene Bestellungen", "Commandes à traiter", "Ordini da elaborare", "Pedidos por tramitar"],
+  "Overrides the base price and weight bands for this destination country.": ["Überschreibt Grundpreis und Staffel für dieses Zielland.", "Remplace le prix de base et les tranches pour ce pays de destination.", "Sostituisce prezzo base e fasce per questo paese di destinazione.", "Sustituye el precio base y los tramos para este país de destino."],
+  "Overview": ["Übersicht", "Aperçu", "Panoramica", "Resumen"],
+  "P.O. box (optional)": ["Postfach (optional)", "Case postale (facultatif)", "Casella postale (facoltativo)", "Apartado postal (opcional)"],
+  "Page": ["Seite", "Page", "Pagina", "Página"],
+  "Paid": ["Bezahlt", "Payés", "Pagato", "Pagado"],
+  "Payment": ["Zahlung", "Paiement", "Pagamento", "Pago"],
+  "Payment in instalments": ["Ratenzahlung", "Paiement échelonné", "Pagamento in rate", "Pago en cuotas"],
+  "Payment method": ["Zahlungsart", "Mode de paiement", "Metodo di pagamento", "Método de pago"],
+  "Payment method deleted.": ["Zahlungsart gelöscht.", "Mode de paiement supprimé.", "Metodo di pagamento eliminato.", "Método de pago eliminado."],
+  "Payment method saved.": ["Zahlungsart gespeichert.", "Mode de paiement enregistré.", "Metodo di pagamento salvato.", "Método de pago guardado."],
+  "Payment method “{key}” created.": ["Zahlungsart «{key}» angelegt.", "Mode de paiement « {key} » créé.", "Metodo di pagamento «{key}» creato.", "Método de pago «{key}» creado."],
+  "Payment methods": ["Zahlungsarten", "Modes de paiement", "Metodi di pagamento", "Métodos de pago"],
+  "Payments": ["Zahlungen", "Paiements", "Pagamenti", "Pagos"],
+  "Per method, you can specify to whom it applies: all customers, only one customer (email) or only one group of customers (e.g. invoice only for regular customers who know you well); without entries, the fallback applies: invoice for all.": [". Pro Methode lässt sich festlegen, für wen sie gilt: alle Kunden, nur ein Kunde (E-Mail) oder nur eine Kundengruppe (z. B. Rechnung nur für Stammkunden, die Sie gut kennen). Ohne Einträge gilt der Fallback: Rechnung für alle.", "Par méthode, vous pouvez spécifier à qui elle s'applique: tous les clients, un seul client (email) ou un seul groupe de clients (par exemple, facture uniquement pour les clients réguliers qui vous connaissent bien); sans entrées, la rétractation s'applique: facture pour tous.", "Per metodo, è possibile specificare a chi si applica: tutti i clienti, solo un cliente (email) o solo un gruppo di clienti (ad esempio fattura solo per i clienti abituali che ti conoscono bene); senza iscrizioni, il fallback si applica: fattura per tutti.", "Por método, puede especificar a quién se aplica: todos los clientes, sólo un cliente (email) o solo un grupo de clientes (por ejemplo, factura solamente para clientes regulares que le conocen bien); sin entradas, el inconveniente se aplica: factura para todos."],
+  "Percent": ["Prozent", "Pour cent", "Percentuale", "Porcentaje"],
+  "Percent (1-100)": ["Prozent (1-100)", "Pour cent (1-100)", "Percentuale (1-100)", "Porcentaje (1-100)"],
+  "Period": ["Zeitraum", "Période", "Periodo", "Periodo"],
+  "Pickup": ["Abholung", "Retrait", "Ritiro", "Recogida"],
+  "Pickup (no shipping)": ["Abholung (ohne Versand)", "Retrait (sans expédition)", "Ritiro (senza spedizione)", "Recogida (sin envío)"],
+  "Please check the input.": ["Bitte die Eingabe prüfen.", "Veuillez vérifier la saisie.", "Controlla i dati inseriti.", "Comprueba los datos."],
+  "Please wait…": ["Bitte warten …", "Veuillez patienter…", "Attendere…", "Espera…"],
+  "Postcode": ["PLZ", "Code postal", "CAP", "Código postal"],
+  "Prepayment": ["Vorauskasse", "Paiement anticipé", "Pagamento anticipato", "Pago anticipado"],
+  "Price": ["Preis", "Prix", "Prezzo", "Precio"],
+  "Price (cents)": ["Preis (Rappen)", "Prix (centimes)", "Prezzo (centesimi)", "Precio (céntimos)"],
+  "Price in cents": ["Preis in Rappen", "Prix en centimes", "Prezzo in centesimi", "Precio en céntimos"],
+  "Prices include the tax. The shop shows the share in the cart, order and invoice. A rate applies to its countries, or to all when none is chosen.": ["Die Preise enthalten die Steuer. Der Shop zeigt den Anteil in Warenkorb, Bestellung und Rechnung. Ein Satz gilt für seine Länder, ohne Auswahl für alle.", "Les prix incluent la taxe. La boutique affiche sa part dans le panier, la commande et la facture. Un taux s'applique à ses pays, ou à tous si aucun n'est choisi.", "I prezzi includono l'imposta. Il negozio ne mostra la quota nel carrello, nell'ordine e nella fattura. Un'aliquota vale per i suoi paesi o per tutti se non ne è scelto nessuno.", "Los precios incluyen el impuesto. La tienda muestra su parte en el carrito, el pedido y la factura. Un tipo se aplica a sus países, o a todos si no se elige ninguno."],
+  "Prices per country": ["Preise pro Land", "Prix par pays", "Prezzi per paese", "Precios por país"],
+  "Product": ["Produkt", "Produit", "Prodotto", "Producto"],
+  "Product published.": ["Produkt veröffentlicht.", "Produit publié.", "Prodotto pubblicato.", "Producto publicado."],
+  "Product unpublished.": ["Produkt zurückgezogen.", "Produit dépublié.", "Prodotto ritirato.", "Producto retirado."],
+  "Products": ["Produkte", "Produits", "Prodotti", "Productos"],
+  "Provider": ["Anbieter", "Fournisseur", "Fornitore", "Proveedor"],
+  "Publish": ["Veröffentlichen", "Publier", "Pubblica", "Publicar"],
+  "Publish the new rate afterwards, then it applies.": ["Den neuen Satz danach veröffentlichen, erst dann gilt er.", "Publiez ensuite le nouveau taux pour qu'il s'applique.", "Pubblica poi la nuova aliquota perché sia valida.", "Publica después el nuevo tipo para que se aplique."],
+  "Published": ["veröffentlicht", "publiés", "pubblicati", "publicados"],
+  "Purchase": ["Kauf", "Achat", "Acquisto", "Compra"],
+  "Quantity": ["Menge", "Quantité", "Quantità", "Cantidad"],
+  "Quantity discount": ["Mengenrabatt", "Remise sur quantité", "Sconto quantità", "Descuento por cantidad"],
+  "Rate": ["Kurs", "Taux", "Tasso", "Tasa"],
+  "Rate (multiplier)": ["Kurs (Multiplikator)", "Taux (multiplicateur)", "Tasso (moltiplicatore)", "Tasa (multiplicador)"],
+  "Rate in percent": ["Satz in Prozent", "Taux en pour cent", "Aliquota in percentuale", "Tipo en porcentaje"],
+  "Redemption ledger for discount codes (Class objects)": ["Einlöse-Ledger für Rabattcodes (Objekte der Klasse", "Livre de rédemption pour codes de réduction (objets de classe)", "Redemption ledger per codici sconto (Oggetti di Classe)", "Redemption ledger para códigos de descuento (Objetos de clase)"],
+  "Redemptions": ["Einlösungen", "Utilisations", "Utilizzi", "Canjes"],
+  "Reduced rate": ["Reduzierter Satz", "Taux réduit", "Aliquota ridotta", "Tipo reducido"],
+  "Refresh": ["Aktualisieren", "Actualiser", "Aggiorna", "Actualizar"],
+  "Refunded": ["Erstattet", "Remboursée", "Rimborsato", "Reembolsado"],
+  "Remove": ["Entfernen", "Retirer", "Rimuovi", "Quitar"],
+  "Remove pages": ["Seiten entfernen", "Supprimer les pages", "Rimuovi pagine", "Eliminar páginas"],
+  "Remove pages deletes only the shop pages and mail documents. Objects, classes and bricks stay. Delete them yourself in the Studio if you no longer need them, before you remove the bundle from the project.": ["«Seiten entfernen» löscht nur die Shop-Seiten und E-Mail-Dokumente. Objekte, Klassen und Bricks bleiben erhalten. Lösche sie bei Bedarf selbst im Studio, bevor du das Bundle aus dem Projekt entfernst.", "« Supprimer les pages » supprime uniquement les pages et les documents e-mail de la boutique. Les objets, les classes et les bricks restent. Supprimez-les vous-même dans le Studio si nécessaire, avant de retirer le bundle du projet.", "«Rimuovi pagine» elimina solo le pagine e i documenti e-mail del negozio. Oggetti, classi e brick restano. Se non servono più, eliminali tu nello Studio prima di togliere il bundle dal progetto.", "«Eliminar páginas» borra solo las páginas y los documentos de correo de la tienda. Los objetos, las clases y los bricks se conservan. Si ya no los necesitas, elimínalos tú en el Studio antes de quitar el bundle del proyecto."],
+  "Rental": ["Vermietung", "Location", "Noleggio", "Alquiler"],
+  "Requested": ["Angefragt", "Demandée", "Richiesto", "Solicitado"],
+  "Reservation": ["Reservierung", "Réservation", "Prenotazione", "Reserva"],
+  "Reservation requests for rental products (Class objects)": ["Reservierungsanfragen für Mietprodukte (Objekte der Klasse", "Demandes de réservation de produits de location (objets de catégorie)", "Richieste di prenotazione per i prodotti in affitto (Oggetti di Classe)", "Solicitudes de reserva para productos de alquiler (objetos de clase)"],
+  "Reservation {key} set to “{status}”.": ["Reservierung {key} auf «{status}» gesetzt.", "Réservation {key} passée à « {status} ».", "Prenotazione {key} impostata su «{status}».", "Reserva {key} cambiada a «{status}»."],
+  "Reservations": ["Reservierungen", "Réservations", "Prenotazioni", "Reservas"],
+  "Revenue in 30 days": ["Umsatz in 30 Tagen", "Chiffre d'affaires sur 30 jours", "Fatturato in 30 giorni", "Ingresos en 30 días"],
+  "Save": ["Speichern", "Enregistrer", "Salva", "Guardar"],
+  "Saving failed: {error}": ["Speichern fehlgeschlagen: {error}", "Échec de l'enregistrement : {error}", "Salvataggio non riuscito: {error}", "Error al guardar: {error}"],
+  "Search": ["Suche", "Rechercher", "Cerca", "Buscar"],
+  "Search (From, To, Key) ...": ["Suche (Von, Nach, Schlüssel) …", "Recherche (de, vers, la clé) ...", "Ricerca (da, a, chiave) ...", "Búsqueda (De, a, clave) ..."],
+  "Search (code, email, order) ...": ["Suche (Code, E-Mail, Bestellung) …", "Recherche (code, email, commande) ...", "Ricerca (codice, email, ordine) ...", "Búsqueda (código, correo electrónico, orden) ..."],
+  "Search (code, key) ...": ["Suche (Code, Schlüssel) …", "Recherche (code, clé) ...", "Ricerca (codice, chiave) ...", "Búsqueda (código, clave) ..."],
+  "Search (name, email) ...": ["Suche (Name, E-Mail) …", "Recherche (nom, courriel) ...", "Ricerca (nome, email) ...", "Búsqueda (nombre, correo electrónico) ..."],
+  "Search (product, name, email) ...": ["Suche (Produkt, Name, E-Mail) …", "Recherche (produit, nom, courriel) ...", "Ricerca (prodotto, nome, email) ...", "Búsqueda (producto, nombre, email) ..."],
+  "Search (provider, key) ...": ["Suche (Anbieter, Schlüssel) …", "Recherche (fournisseur, clé) ...", "Ricerca (provider, key) ...", "Búsqueda (providente, clave) ..."],
+  "Search (title, key) ...": ["Suche (Titel, Schlüssel) …", "Recherche (titre, clé) ...", "Ricerca (titolo, chiave) ...", "Búsqueda (título, clave) ..."],
+  "Search (title, key, path) ...": ["Suche (Titel, Schlüssel, Pfad) …", "Recherche (titre, clé, chemin) ...", "Ricerca (titolo, chiave, percorso) ...", "Búsqueda (título, clave, camino) ..."],
+  "Search country…": ["Land suchen…", "Rechercher un pays…", "Cerca un paese…", "Buscar país…"],
+  "Select country": ["Land auswählen", "Sélectionner un pays", "Seleziona paese", "Seleccionar país"],
+  "Send tracking mail": ["Tracking-Mail senden", "Envoyer le courrier de suivi", "Invia la mail di tracciamento", "Enviar correo de rastreo"],
+  "Service": ["Dienstleistung", "Service", "Servizio", "Servicio"],
+  "Setup": ["Einrichtung", "Configuration", "Configurazione", "Configuración"],
+  "Shipped": ["Versendet", "Expédiée", "Spedito", "Enviado"],
+  "Shipping": ["Versand", "Livraison", "Spedizione", "Envío"],
+  "Shipping address": ["Lieferadresse", "Adresse de livraison", "Indirizzo di consegna", "Dirección de envío"],
+  "Shipping method": ["Versandart", "Mode d'expédition", "Metodo di spedizione", "Método de envío"],
+  "Shipping method deleted.": ["Versandart gelöscht.", "Mode d'expédition supprimé.", "Metodo di spedizione eliminato.", "Método de envío eliminado."],
+  "Shipping method saved.": ["Versandart gespeichert.", "Mode d'expédition enregistré.", "Metodo di spedizione salvato.", "Método de envío guardado."],
+  "Shipping method “{key}” created.": ["Versandart «{key}» angelegt.", "Mode d'expédition « {key} » créé.", "Metodo di spedizione «{key}» creato.", "Método de envío «{key}» creado."],
+  "Shipping methods": ["Versandarten", "Modes de livraison", "Metodi di spedizione", "Métodos de envío"],
+  "Shop": ["Shop", "Boutique", "Negozio", "Tienda"],
+  "Show:": ["Anzeigen:", "Afficher :", "Mostra:", "Mostrar:"],
+  "Shown at checkout.": ["Wird im Checkout angezeigt.", "Affiché à la caisse.", "Mostrato al checkout.", "Se muestra en el checkout."],
+  "Standard rate": ["Normalsatz", "Taux normal", "Aliquota ordinaria", "Tipo general"],
+  "Status": ["Status", "Statut", "Stato", "Estado"],
+  "Status mail": ["Statusmail", "E-mail de statut", "E-mail di stato", "Correo de estado"],
+  "Status:": ["Status:", "Status:", "Status:", "Status:"],
+  "Stock": ["Bestand", "Stock", "Scorte", "Existencias"],
+  "Stock saved.": ["Bestand gespeichert.", "Stock enregistré.", "Scorte salvate.", "Existencias guardadas."],
+  "Street": ["Strasse", "Rue", "Via", "Calle"],
+  "Tax": ["Steuer", "Taxe", "Imposta", "Impuesto"],
+  "Tax rate created.": ["Steuersatz erstellt.", "Taux créé.", "Aliquota creata.", "Tipo impositivo creado."],
+  "Tax rate saved.": ["Steuersatz gespeichert.", "Taux enregistré.", "Aliquota salvata.", "Tipo impositivo guardado."],
+  "Taxes": ["Steuern", "Taxes", "Imposte", "Impuestos"],
+  "The TonkaGo version is too old for this bundle.": ["Die TonkaGo-Version ist zu alt für dieses Bundle.", "La version de TonkaGo est trop ancienne pour ce bundle.", "La versione di TonkaGo è troppo vecchia per questo bundle.", "La versión de TonkaGo es demasiado antigua para este bundle."],
+  "The bundle is not registered.": ["Das Bundle ist nicht registriert.", "Le bundle n'est pas enregistré.", "Il bundle non è registrato.", "El bundle no está registrado."],
+  "The checkout finds the customer or group by the e-mail address entered.": ["Der Checkout ermittelt Kunde oder Gruppe über die eingegebene E-Mail.", "La caisse identifie le client ou le groupe par l'e-mail saisi.", "Il checkout riconosce cliente o gruppo dall'e-mail inserita.", "El checkout identifica al cliente o grupo por el correo introducido."],
+  "The entry no longer exists.": ["Der Eintrag existiert nicht mehr.", "L'entrée n'existe plus.", "La voce non esiste più.", "La entrada ya no existe."],
+  "The entry was changed in the meantime or is in use.": ["Der Eintrag wurde inzwischen geändert oder wird verwendet.", "L'entrée a été modifiée entre-temps ou est utilisée.", "La voce è stata modificata nel frattempo o è in uso.", "La entrada se ha modificado entretanto o está en uso."],
+  "The page %q below %s already exists. Rename it and start the setup again.": ["Die Seite %q unter %s existiert bereits. Umbenennen und die Einrichtung erneut starten.", "La page %q sous %s existe déjà. Renommez-la et relancez la configuration.", "La pagina %q sotto %s esiste già. Rinominala e riavvia la configurazione.", "La página %q bajo %s ya existe. Cámbiale el nombre y repite la configuración."],
+  "The page %s has other pages below it or is still in use. Move or change them first.": ["Unter der Seite %s liegen andere Seiten oder sie wird noch verwendet. Diese zuerst verschieben oder ändern.", "La page %s contient d'autres pages ou est encore utilisée. Déplacez-les ou modifiez-les d'abord.", "La pagina %s contiene altre pagine o è ancora in uso. Prima spostale o modificale.", "La página %s contiene otras páginas o sigue en uso. Muévelas o cámbialas primero."],
+  "The period is already booked: {key} ({from} – {to}).": ["Der Zeitraum ist schon belegt: {key} ({from} – {to}).", "La période est déjà réservée : {key} ({from} – {to}).", "Il periodo è già occupato: {key} ({from} – {to}).", "El periodo ya está reservado: {key} ({from} – {to})."],
+  "The request failed. See the error log.": ["Die Anfrage ist fehlgeschlagen. Details im Fehlerprotokoll.", "La requête a échoué. Voir le journal des erreurs.", "La richiesta non è riuscita. Vedi il registro errori.", "La solicitud ha fallado. Consulta el registro de errores."],
+  "The shop is installed.": ["Der Shop ist installiert.", "La boutique est installée.", "Il negozio è installato.", "La tienda está instalada."],
+  "The shop pages are removed.": ["Die Shop-Seiten sind entfernt.", "Les pages de la boutique sont supprimées.", "Le pagine del negozio sono state rimosse.", "Las páginas de la tienda se han eliminado."],
+  "The shop-default currency comes from the area ()": ["Die Shop-Default-Währung kommt aus der Umgebung (", "La monnaie par défaut de magasin vient de la zone ()", "La valuta del negozio-default proviene dall'area ()", "La moneda por defecto de la tienda viene de la zona ()"],
+  "The tracking mail is sent to the customer e-mail field of the order (e-mail document is sent)": ["Die Tracking-Mail geht ans Kunden-E-Mail-Feld der Bestellung (E-Mail-Dokument aus", "Le courrier de suivi est envoyé au champ e-mail client de la commande (le document e-mail est envoyé)", "La posta di tracciamento viene inviata al campo e-mail del cliente dell'ordine (il documento e-mail è inviato)", "El correo de seguimiento se envía al campo de e-mail del cliente de la orden (el documento de correo electrónico es enviado)"],
+  "The website %q has no page yet. Create a home page first.": ["Die Website %q hat noch keine Seite. Zuerst eine Startseite anlegen.", "Le site %q n'a pas encore de page. Créez d'abord une page d'accueil.", "Il sito %q non ha ancora pagine. Crea prima una pagina iniziale.", "El sitio %q aún no tiene páginas. Crea primero una página de inicio."],
+  "Time": ["Zeitpunkt", "Date et heure", "Data e ora", "Fecha y hora"],
+  "Title": ["Titel", "Titre", "Titolo", "Título"],
+  "To": ["Bis", "À", "A", "Hasta"],
+  "To (currency)": ["Nach (Währung)", "Vers (devise)", "A (valuta)", "A (moneda)"],
+  "Total": ["Gesamt", "Total", "Totale", "Total"],
+  "Tracking URL": ["Tracking-URL", "URL de suivi", "URL di tracciamento", "Seguimiento de URL"],
+  "Tracking code": ["Tracking-Code", "Code de suivi", "Codice di tracciamento", "Código de seguimiento"],
+  "Tracking saved{code}. Check the e-mail in the Studio log.": ["Sendungsverfolgung gespeichert{code}. Prüfe die E-Mail im Studio-Log.", "Suivi enregistré{code}. Vérifiez l'e-mail dans le journal de Studio.", "Tracciamento salvato{code}. Controlla l'e-mail nel log di Studio.", "Seguimiento guardado{code}. Comprueba el correo en el registro de Studio."],
+  "Type": ["Typ", "Type", "Tipo", "Tipo"],
+  "Uninstall": ["Deinstallieren", "Désinstaller", "Disinstalla", "Desinstalar"],
+  "Unit price": ["Stückpreis", "Prix unitaire", "Prezzo unitario", "Precio unitario"],
+  "Unlimited": ["Unbegrenzt", "Illimité", "Illimitato", "Ilimitado"],
+  "Unpublish": ["Zurückziehen", "Dépublier", "Ritira", "Retirar"],
+  "Valid from": ["Gültig ab", "Valable dès", "Valido dal", "Válido desde"],
+  "Valid until": ["Gültig bis", "Valable jusqu'au", "Valido fino al", "Válido hasta"],
+  "Visibility": ["Sichtbarkeit", "Visibilité", "Visibilità", "Visibilidad"],
+  "Weight bands": ["Gewichtsstaffel", "Tranches de poids", "Fasce di peso", "Tramos de peso"],
+  "Weight bands (JSON)": ["Gewichtsstaffel (JSON)", "Tranches de poids (JSON)", "Fasce di peso (JSON)", "Tramos de peso (JSON)"],
+  "Which payment methods the checkout offers is in class": ["Welche Zahlungsarten der Checkout anbietet, steht in der Klasse", "Quelles méthodes de paiement les offres de caisse sont en classe", "Quali metodi di pagamento le offerte di checkout è in classe", "Que métodos de pago las ofertas de checkout es en clase"],
+  "active": ["aktiv", "actif", "attivo", "activo"],
+  "all": ["alle", "tous", "tutti", "todos"],
+  "and": ["und", "et", "e", "y"],
+  "appear at checkout. Each method can specify destination countries (": ["erscheinen im Checkout. Pro Methode lassen sich Zielländer (", "chaque méthode peut spécifier les pays de destination (", "ogni metodo può specificare i paesi di destinazione (", "Cada método puede especificar los países de destino ("],
+  "before applying it. The class contains these fields": ["geprüft. Die Klasse trägt die Felder", "avant de l'appliquer. La classe contient ces champs", "prima di applicarlo. La classe contiene questi campi", "antes de aplicarlo. La clase contiene estos campos"],
+  "e.g.": ["z. B.", "p. ex.", "ad es.", "p. ej."],
+  "e.g. chf-eur.": ["z. B. chf-eur.", "p. ex. chf-eur.", "ad es. chf-eur.", "p. ej. chf-eur."],
+  "e.g. de-standard.": ["z. B. de-standard.", "p. ex. de-standard.", "ad es. de-standard.", "p. ej. de-standard."],
+  "e.g. discount-christmas.": ["z. B. rabatt-weihnachten.", "p. ex. remise-noel.", "ad es. sconto-natale.", "p. ej. descuento-navidad."],
+  "e.g. prepayment-all or invoice-regulars.": ["z. B. vorauskasse-alle oder rechnung-stammkunden.", "p. ex. acompte-tous ou facture-habitues.", "ad es. anticipo-tutti o fattura-abituali.", "p. ej. anticipo-todos o factura-habituales."],
+  "e.g. regulars — discounts and payment methods can target the group.": ["z. B. stammkunden — Rabatte und Zahlungsarten können auf die Gruppe zielen.", "p. ex. habitues — les remises et modes de paiement peuvent cibler le groupe.", "ad es. abituali — sconti e metodi di pagamento possono riguardare il gruppo.", "p. ej. habituales — los descuentos y métodos de pago pueden dirigirse al grupo."],
+  "inactive": ["inaktiv", "inactif", "inattivo", "inactivo"],
+  "missing": ["fehlt", "manquant", "mancante", "falta"],
+  "no": ["nein", "non", "no", "no"],
+  "only customer {email}": ["nur Kunde {email}", "seulement le client {email}", "solo il cliente {email}", "solo el cliente {email}"],
+  "only drafts": ["nur Entwürfe", "Uniquement les projets", "solo bozze", "sólo proyectos"],
+  "only group {group}": ["nur Gruppe {group}", "seulement le groupe {group}", "solo il gruppo {group}", "solo el grupo {group}"],
+  "only {countries}": ["nur {countries}", "seulement {countries}", "solo {countries}", "solo {countries}"],
+  "published": ["veröffentlicht", "publié", "pubblicato", "publicado"],
+  "up to {weight} kg: {price}": ["bis {weight} kg: {price}", "jusqu'à {weight} kg : {price}", "fino a {weight} kg: {price}", "hasta {weight} kg: {price}"],
+  "with price, stock, categories and publication status. Create products in the Studio object tree and publish them from this overview.": ["– mit Preis, Bestand, Kategorien und Veröffentlichung. Neue Produkte legen Sie im Studio im Objektbaum an; hier steuern Sie die Veröffentlichung schnell aus der Übersicht.", "avec prix, stock, catégories et statut de publication. Créez des produits dans l'arbre d'objets Studio et publiez-les à partir de cette vue d'ensemble.", "creare prodotti nell'albero oggetti Studio e pubblicarli da questa panoramica.", "con precio, stock, categorías y estado de publicación. Crear productos en el árbol objeto Studio y publicarlos desde esta vista general."],
+  "yes": ["ja", "oui", "sì", "sí"],
+  "{count} customer(s)": ["{count} Kunde(n)", "{count} client(s)", "{count} cliente/i", "{count} cliente(s)"],
+  "{count} items": ["{count} Positionen", "{count} articles", "{count} articoli", "{count} artículos"],
+  "{count} order(s)": ["{count} Bestellung(en)", "{count} commande(s)", "{count} ordine/i", "{count} pedido(s)"],
+  "{count} redemption(s)": ["{count} Einlösung(en)", "{count} utilisation(s)", "{count} riscatto/i", "{count} canje(s)"],
+  "{count} reservation(s)": ["{count} Reservierung(en)", "{count} réservation(s)", "{count} prenotazione/i", "{count} reserva(s)"],
+  "{count} shop objects stored.": ["{count} Shop-Objekte gespeichert.", "{count} objets de la boutique enregistrés.", "{count} oggetti del negozio salvati.", "{count} objetos de la tienda guardados."],
+  "– please choose –": ["– bitte wählen –", "– veuillez choisir –", "– seleziona –", "– elige –"],
+  "— one object per method. Built-in providers": ["— ein Objekt je Methode. Eingebaute Anbieter:", "— un objet par méthode.", "— un oggetto per metodo. Fornitori integrati", "— un objeto por método. Proveedores incorporados"],
+  "…). If a price is missing, the shop uses the saved exchange rate.": ["…). Fehlt ein Produktpreis in der gewählten Währung, rechnet der Shop mit dem hier gespeicherten Kurs um (kein Live-Abruf). Der Checkout friert die gewählte Währung auf der Bestellung ein.", "...). Si un prix est manquant, le magasin utilise le taux de change enregistré.", "...). Se manca un prezzo, il negozio utilizza il tasso di cambio salvato.", "...). Si falta un precio, la tienda utiliza el tipo de cambio ahorrado."]
 }

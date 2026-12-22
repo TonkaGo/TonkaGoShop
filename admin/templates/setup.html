@@ -1,0 +1,15 @@
+{{define "content"}}
+<div id="setup">
+  <section class="studio-card">
+    <header><span class="material-symbol" aria-hidden="true">settings</span><h2>{{ t "Setup" }}</h2></header>
+    <p>{{ t "Install creates the classes, folders, pages and mail documents of the shop. Existing content stays as it is, so you can run it again after an update." }}</p>
+    <div id="setup-status">{{ t "Loading…" }}</div>
+    <div class="plugin-toolbar"><button id="setup-install" type="button" class="primary" disabled>{{ t "Install" }}</button></div>
+  </section>
+  <section class="studio-card" id="setup-remove" hidden>
+    <header><span class="material-symbol" aria-hidden="true">delete</span><h2>{{ t "Uninstall" }}</h2></header>
+    <p>{{ t "Remove pages deletes only the shop pages and mail documents. Objects, classes and bricks stay. Delete them yourself in the Studio if you no longer need them, before you remove the bundle from the project." }}</p>
+    <div class="plugin-toolbar"><button id="setup-pages" type="button">{{ t "Remove pages" }}</button></div>
+  </section>
+</div>
+{{end}}

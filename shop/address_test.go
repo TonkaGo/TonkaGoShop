@@ -130,9 +130,8 @@ func TestCheckoutLegacyAddressStillWorks(t *testing.T) {
 	objects := &objectsFake{products: map[string]*site.Object{
 		"/shop/bohne-250g": testProduct(),
 	}}
-	values := structuredCheckoutValues()
 	// Legacy-only submission: single textarea, no structured parts.
-	values = url.Values{
+	values := url.Values{
 		"product": {"bohne-250g"}, "quantity": {"1"}, "name": {"Maria"},
 		"email": {"maria@example.test"}, "address": {"Musterstrasse 1, 8000 Zürich"},
 	}

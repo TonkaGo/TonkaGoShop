@@ -5,6 +5,8 @@ import (
 	"io/fs"
 
 	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"github.com/TonkaGo/TonkaGoCore/site"
+	"github.com/TonkaGo/TonkaGoShop/shop"
 )
 
 // Bundle bricks ship inside the binary (bricks/<key>/brick.json +
@@ -23,3 +25,6 @@ func (shopBundle) Bricks() bundle.BrickSource {
 	}
 	return bundle.BrickSource{FS: sub, Root: "."}
 }
+
+// BrickControllers implements bundle.BrickControllerProvider.
+func (shopBundle) BrickControllers() map[string]site.BrickController { return shop.BrickControllers() }

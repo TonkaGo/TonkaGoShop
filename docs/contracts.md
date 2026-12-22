@@ -1,6 +1,6 @@
 # TonkaGoShop — Template contracts
 
-Controllers registered through `shop.Registrations` expose storefront data under `.Controller`. The core form pipeline supplies tokens, values, errors and flash messages through `.Form`. Preserve these contracts when replacing a template.
+The controllers of the bundle expose storefront data under `.Controller`. The core form pipeline supplies tokens, values, errors and flash messages through `.Form`. Preserve these contracts when replacing a template.
 
 Prices combine an `int64` amount in minor units (for example, cents) with a currency. Use `Price.String()` for formatted output such as `CHF 24.50`.
 
@@ -10,10 +10,12 @@ Prices combine an `int64` amount in minor units (for example, cents) with a curr
 |---|---|---|
 | `.Controller.Products` | `[]ProductView` | Published products with price view |
 | `.Controller.Categories` | `[]CategoryView` | Category tree (`Key`, `Title`, `Children` recursive) |
-| `.Controller.Category` | `string` | Active category filter (`?category=`) |
+| `.Controller.Category` | `string` | Active category filter (`?category=`), includes subcategories |
+| `.Controller.Search` / `.Sort` / `.Total` / `.Pages` | | Search (`?q=`), order, number of hits, pager |
+| `.Controller.Links` | `Links` | Addresses of the shop pages in this language: `Catalog`, `Product`, `Cart`, `Checkout`, `Confirm`, `Invoice`, `Rental`. On all pages. |
 | `.Controller.Currency` | `string` | Display currency (ENV `TONKAGO_SHOP_CURRENCY`, Default CHF) |
 
-`ProductView`: `Object` (`site.Object` with `Key`/`Path`/`Data`), `Price` (`PriceView`), `Variants` (`[]site.Object`, child objects).
+`ProductView`: `Object` (`site.Object` with `Key`/`Path`/`Data`), `Price` (`PriceView`), `Variants` (`[]site.Object`, child objects), `Image` (address), `Limited` and `Available` (stock), `From` (sold through variants), `Type`.
 
 `PriceView`: `Price`/`Original` (`Price{Amount, Currency}`), `Applied` ([]string discount steps), `Format` (finished rendered string).
 
@@ -23,13 +25,19 @@ Prices combine an `int64` amount in minor units (for example, cents) with a curr
 |---|---|---|
 | `.Controller.Product` | `*site.Object` (nil = not found) | The product (`Data.title` localized dissolved, `Data.description`, `Data.product_type` `kauf`/`vermietung`) |
 | `.Controller.Price` | `PriceView` | Price including catalogue discounts (quantity 1) |
-| `.Controller.Variants` | `[]site.Object` | Child objects under the product path |
+| `.Controller.Variants` / `.Choices` | | Child objects and the variants to choose with price and stock |
+| `.Controller.Images` | | Addresses of the pictures |
+| `.Controller.Limited` / `.Available` / `.SoldOut` | | Stock |
+| `.Controller.Rental` / `.Service` | `bool` | Kind of product |
+| `.Controller.Volume` / `.TaxLines` | | Volume discounts and included tax |
 | `.Controller.Related` | `[]ProductView` | “Appropriate” (max. 3; Editorial `related` first, otherwise co-ocurrence from confirmed orders) |
 | `.Controller.Currency` | `string` | Indicating currency |
 
 Rental products (`vermietung`) do not show a shopping cart button, but the link to the availability page (`../vermietung?product=<key>`).
 
 ## Shopping cart (`site/documents/shop-cart.html`)
+
+`.Controller.CheckoutURL` is the complete address of the checkout with the cart. `.State`, `.Code` and `.TaxLines` hold the token, the discount code and the tax.
 
 Form (POST, `action` = `add`/`remove`/`clear`, fields `cart` (signed), `product`, `quantity`, `code`) against `cartForm`; redirect back to the page with `?cart=<token>`.
 
@@ -56,6 +64,7 @@ Form POST against `checkoutForm` (CSRF of the pipeline. `product`, `quantity`, `
 | `.Controller.Cart` | `CartView` | As above (empty = single product) |
 | `.Controller.Product` / `.Controller.Price` | Like product detail | Only in the single product case |
 | `.Controller.ShippingMethods` | `[]ShippingMethod` | Selection with already weighted `BasePrice` |
+| `.Controller.Countries` / `.PaymentMethods` / `.TotalAmount` / `.TaxLines` | | Destinations, payment methods, total with shipping, tax |
 | `.Controller.PaymentLabel` / `.Controller.PaymentKey` | `string` | Active provider (default: invoice/`invoice`) |
 | `.Controller.Currency` | `string` | Currency |
 
@@ -70,10 +79,11 @@ GET shows the order (signature token from the mail), POST confirmed. No write ac
 | `.Controller.Valid` | `bool` | Tokens are valid |
 | `.Controller.Already` | `bool` | Already confirmed |
 | `.Controller.OrderID` / `.Controller.Token` | | Further in the form |
-| `.Controller.Payload` | `confirmPayload` | Frozen snapshot (signed): product/quantity/price/unit_price/discounts/code/currency/name/email/address/billing_address/shipping_method/shipping_price/payment/payment_note |
-| `.Controller.Order` | `*site.Object` | Only for published orders (fallback) |
+| `.Controller.View` | `OrderView` | Order as texts in the language of the page: `Number`, `Date`, `Status`, `Items`, `Total`, `Taxes`, addresses, payment, tracking |
+| `.Controller.CanConfirm` | `bool` | The link comes from the mail and the order is open |
+| `.Controller.InvoiceURL` | `string` | Invoice, empty for cancelled orders |
 
-The POST patches on `status=confirmed`; the payload wins against form fields (manipulation-proof).
+The POST changes only the status to `confirmed`. The invoice (`site/documents/shop-invoice.html`) shows the same `OrderView` with the fields `seller` and `payment_info` of the page.
 
 ## Rental (`site/documents/shop-rental.html`)
 
@@ -110,15 +120,17 @@ The template is a **Full HTML document** (the core runs email templates directly
 | `OrderID` | Order number |
 | `ConfirmLink` | **Absolute** confirmation link (signed; email URLs must be absolute — `TONKAGO_SHOP_SITE_URL` or `http://localhost:8080`) |
 
-Document ID via ENV `TONKAGO_SHOP_ORDER_DOCUMENT_ID`. A language can have its own document: `TONKAGO_SHOP_ORDER_DOCUMENT_ID_FR` applies to orders from French pages. The texts of the template follow the language of the email document. Set the subject in each document, operator copy via `TONKAGO_SHOP_BCC`.
+The mail document of the setup is used, in the language of the order. `TONKAGO_SHOP_ORDER_DOCUMENT_ID` or `TONKAGO_SHOP_ORDER_DOCUMENT_ID_FR` select another one. The operator gets a copy with `TONKAGO_SHOP_BCC`.
+
+The status mail (`site/emails/shop-order-status.html`) receives `Name`, `Number`, `Status` (`paid`, `shipped`, `cancelled`, `refunded`), `StatusText`, `TrackingCode`, `Tracking`, `Total`, `Items` and `OrderLink`.
 
 ## Bricks
 
 Shop bricks (in the bundle under `bricks/`, key `shop-*`; a project folder `bricks/<key>` in `TONKAGO_BRICKS_DIR` overwrites them) use the existing core brick mechanisms:
 
 - `shop-product-list`: `.Doc.Object.List "shop_product"` (published), fields as object `Data`; title via `.Localized "title"`, price field `price` (minor units) is formatted in the template.
-- `shop-add-to-cart`: Form POST to `../warenkorb` (cart form of the shop page) with hidden fields — needs a shop page in the same directory as the cart page.
-- `shop-cart`: Link to the shopping cart with number of pieces from `.Doc.Object` is not possible (token is signed) — the brick shows the entry point and is purely creative.
+- `shop-add-to-cart`: Form that sends a product to the cart page of the same language.
+- `shop-cart`: Link to the cart page of the same language.
 
 Bricks are **purely representing**: No new writing path, no price acceptance from the client. Product data comes exclusively via the core object API of the published objects.
 

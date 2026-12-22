@@ -32,6 +32,35 @@ type ShippingMethod struct {
 	// (minor units); keys are upper-case alpha-2 codes. A country
 	// price wins over the weight grid/base price.
 	CountryPrices map[string]int64
+	// FreeFrom makes the shipment free from this goods total (0 = never).
+	FreeFrom int64
+	Delivery string // delivery time, shown as entered
+	// Fee is the price for the cart at hand.
+	Fee       int64
+	FeeFormat string
+}
+
+// shippingFor lists the methods for a destination with their fee for the
+// cart. A method with prices in another currency cannot be added to the
+// goods total, so it does not exist for this cart.
+func shippingFor(objects site.ObjectReader, cart CartView, currency, country string) []ShippingMethod {
+	if !cart.NeedsShipping {
+		return nil
+	}
+	weight := cartWeight(objects, cart)
+	methods := []ShippingMethod{}
+	for _, method := range loadShippingMethods(objects) {
+		if method.Currency != "" && method.Currency != currency || !method.ShipsTo(country) {
+			continue
+		}
+		method.Fee = method.PriceForCountry(country, weight)
+		if method.FreeFrom > 0 && cart.Total >= method.FreeFrom {
+			method.Fee = 0
+		}
+		method.FeeFormat = Price{Amount: method.Fee, Currency: currency}.String()
+		methods = append(methods, method)
+	}
+	return methods
 }
 
 // WeightStep prices shipments up to MaxWeight kilograms.
@@ -141,6 +170,8 @@ func loadShippingMethods(objects site.ObjectReader) []ShippingMethod {
 			}
 		}
 		method.Countries = countryListField(data, "countries")
+		method.FreeFrom = int64Field(data, "free_from", 0)
+		method.Delivery = stringField(data, "delivery_time", "")
 		method.CountryPrices = countryPricesField(data)
 		methods = append(methods, method)
 	}
@@ -251,6 +282,10 @@ func float64FieldFloat(data map[string]any, key string, fallback float64) float6
 	switch value := raw.(type) {
 	case float64:
 		return value
+	case json.Number:
+		if parsed, err := value.Float64(); err == nil {
+			return parsed
+		}
 	case string:
 		var parsed float64
 		if _, err := fmt.Sscan(value, &parsed); err == nil {
@@ -325,6 +360,11 @@ func createCustomer(ctx context.Context, objects site.FormObjects, input *checko
 		"name":    input.Name,
 		"email":   input.Email,
 		"address": input.Address,
+	}
+	for key, value := range map[string]string{"company": input.Company, "phone": input.Phone} {
+		if value != "" {
+			data[key] = value
+		}
 	}
 	for key, value := range input.Delivery.data("address") {
 		data[key] = value

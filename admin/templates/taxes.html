@@ -1,0 +1,13 @@
+{{define "content"}}
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">account_balance</span><h2>{{ t "Taxes" }}</h2></header>
+  <p class="hint">{{ t "Prices include the tax. The shop shows the share in the cart, order and invoice. A rate applies to its countries, or to all when none is chosen." }}</p>
+  <div class="plugin-toolbar">
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
+    <button id="create" type="button" class="primary">{{ t "Add tax rate" }}</button>
+  </div>
+  <div id="list" data-studio-list class="shop-list">{{ t "Loading…" }}</div>
+</section>
+{{template "settings-dialog" .}}
+{{end}}

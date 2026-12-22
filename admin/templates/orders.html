@@ -2,8 +2,7 @@
   <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">view_list</span><h2>{{ t "Orders" }}</h2></header>
-  <p class="hint">{{ t "Order requests from the shop form (objects of the class)" }}
-  <code>shop_order</code>{{ t "). Expand an order to see the details below the customer, status and total." }}</p>
+  <p class="hint">{{ t "Orders from the shop. Expand an order to see customer, status and total in detail." }}</p>
   <div class="plugin-toolbar">
     <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (product, name, email) ..." }}" aria-label="{{ t "Search" }}">
     <label>{{ t "Status:" }}
@@ -44,7 +43,7 @@
     </select>
   </label>
   <label class="field"><span>{{ t "Note:" }}</span> <input id="dlg-note" type="text"></label>
-  <label class="field"><span>{{ t "Tracking code" }}</span> <input id="dlg-tracking-code" type="text" placeholder="z. B. 99.00.123456.01"></label>
+  <label class="field"><span>{{ t "Tracking code" }}</span> <input id="dlg-tracking-code" type="text" placeholder="{{ t "e.g." }} 99.00.123456.01"></label>
   <label class="field"><span>{{ t "Tracking URL" }}</span> <input id="dlg-tracking-url" type="url" placeholder="https://…"></label>
   <p class="muted">{{ t "The tracking mail is sent to the customer e-mail field of the order (e-mail document is sent)" }} <code>TONKAGO_SHOP_ORDER_DOCUMENT_ID</code>).</p>
     </div>

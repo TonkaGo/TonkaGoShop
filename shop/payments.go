@@ -49,6 +49,7 @@ var paymentProviders = map[string]PaymentProvider{
 	"invoice":     invoiceProvider{},
 	"prepay":      prepayProvider{},
 	"installment": installmentProvider{},
+	"pickup":      pickupProvider{},
 }
 
 type invoiceProvider struct{}
@@ -75,6 +76,26 @@ func (prepayProvider) Key() string   { return "prepay" }
 func (prepayProvider) Label() string { return "Prepayment" }
 func (prepayProvider) Charge(amount Price) (string, error) {
 	return fmt.Sprintf("Prepayment of %s: please transfer only after our payment request.", amount.String()), nil
+}
+
+// pickupProvider is paid at the counter, so it needs a pickup.
+type pickupProvider struct{}
+
+func (pickupProvider) Key() string   { return "pickup" }
+func (pickupProvider) Label() string { return "Payment on pickup" }
+func (pickupProvider) Charge(amount Price) (string, error) {
+	return fmt.Sprintf("Please pay %s when you pick up the order.", amount.String()), nil
+}
+
+// methodsForShipping leaves out the payment on pickup for shipments.
+func methodsForShipping(methods []PaymentMethod, pickup bool) []PaymentMethod {
+	kept := make([]PaymentMethod, 0, len(methods))
+	for _, method := range methods {
+		if method.Key != "pickup" || pickup {
+			kept = append(kept, method)
+		}
+	}
+	return kept
 }
 
 type installmentProvider struct{}

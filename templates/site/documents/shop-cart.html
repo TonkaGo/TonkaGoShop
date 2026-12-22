@@ -1,51 +1,47 @@
 {{ define "content" }}
-<section class="shop-section">
-  <h1>{{ .Doc.Translation.T "shop.cart.title" }}</h1>
-  {{ if .Form.Flash }}<p class="shop-note"><strong>{{ .Form.Flash }}</strong></p>{{ end }}
+<link rel="stylesheet" href="/b/shop/shop.css">
+<script src="/b/shop/shop.js" defer></script>
+<section class="shop-section" data-shop-state="{{ .Controller.State }}" data-shop-pieces="{{ .Controller.Cart.Count }}">
+  <h1>{{ $.Doc.Translation.Translate "Cart" "shop" }}</h1>
+  {{ if .Form.Flash }}<p class="shop-note" role="status">{{ .Form.Flash }}</p>{{ end }}
+{{ if .Controller.Missing }}<p class="shop-note">{{ $.Doc.Translation.Translate "No longer available:" "shop" }} {{ range $i, $m := .Controller.Missing }}{{ if $i }}, {{ end }}{{ $m }}{{ end }}</p>{{ end }}
+
   {{ if .Controller.Cart.Empty }}
-    <p>{{ $.Doc.Translation.Translate "Your cart is empty." "shop" }} <a href="/shop">{{ $.Doc.Translation.Translate "Go to the catalog" "shop" }}</a></p>
-    <form method="post" action="warenkorb">
-      <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
-      <input type="hidden" name="action" value="add">
-      <p><label>{{ $.Doc.Translation.Translate "Product key" "shop" }} <input name="product" required></label>
-      <label>{{ $.Doc.Translation.Translate "Quantity" "shop" }} <input type="number" name="quantity" min="1" max="99" value="1"></label>
-      <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Add to cart" "shop" }}</button></p>
-    </form>
+    <p>{{ $.Doc.Translation.Translate "Your cart is empty." "shop" }}</p>
+    <p><a class="shop-button" href="{{ .Controller.Links.Catalog }}">{{ $.Doc.Translation.Translate "Go to the catalog" "shop" }}</a></p>
   {{ else }}
-    <table class="shop-cart-table">
-      <thead><tr><th>{{ $.Doc.Translation.Translate "Product" "shop" }}</th><th>{{ $.Doc.Translation.Translate "Quantity" "shop" }}</th><th>{{ $.Doc.Translation.Translate "Unit price" "shop" }}</th><th>{{ $.Doc.Translation.Translate "Amount" "shop" }}</th><th></th></tr></thead>
-      <tbody>
-        {{ range .Controller.Cart.Positions }}
-          <tr>
-            <td><strong>{{ .Title }}</strong> <small>({{ .Product }})</small>
-              {{ if .Discounts }}<br><em>{{ .Discounts }}</em>{{ end }}</td>
-            <td>{{ .Quantity }}</td>
-            <td>{{ .PriceFormat }}</td>
-            <td>{{ .LineFormat }}</td>
-            <td>
-              <form method="post" action="warenkorb">
-                <input type="hidden" name="_csrf" value="{{ $.Form.Token }}">
-                <input type="hidden" name="cart" value="{{ $.Controller.Cart.Token }}">
-                <input type="hidden" name="action" value="remove">
-                <input type="hidden" name="product" value="{{ .Product }}">
-                <button type="submit" {{ if $.Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Remove" "shop" }}</button>
-              </form>
-            </td>
-          </tr>
-        {{ end }}
-      </tbody>
-      <tfoot><tr><th colspan="3">{{ $.Doc.Translation.Translate "Total" "shop" }}{{ if .Controller.Cart.Discounts }} ({{ .Controller.Cart.Discounts }}){{ end }}</th><th>{{ .Controller.Cart.TotalFormat }}</th><th></th></tr></tfoot>
-    </table>
-    {{ if .Controller.Missing }}<p class="shop-note">{{ $.Doc.Translation.Translate "No longer available:" "shop" }} {{ range $i, $m := .Controller.Missing }}{{ if $i }}, {{ end }}{{ $m }}{{ end }}</p>{{ end }}
-    <p>
-      <a href="bestellung?cart={{ .Controller.Cart.Token }}">{{ $.Doc.Translation.Translate "Go to checkout" "shop" }}</a>
-      <form method="post" action="warenkorb" style="display:inline">
-        <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
-        <input type="hidden" name="cart" value="{{ .Controller.Cart.Token }}">
-        <input type="hidden" name="action" value="clear">
-        <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Empty cart" "shop" }}</button>
+  <div class="shop-columns">
+    <ul class="shop-lines-list">
+      {{ range .Controller.Cart.Positions }}
+      <li class="shop-line">
+        <span class="shop-line-image">{{ if .Image }}<img src="{{ .Image }}" alt="">{{ end }}</span>
+        <div class="shop-line-text"><strong>{{ .Title }}</strong><span class="shop-muted">{{ .PriceFormat }}</span>{{ if .Discounts }}<em>{{ .Discounts }}</em>{{ end }}
+          {{ if .Short }}<span class="shop-stock is-out">{{ $.Doc.Translation.Translate "Only {count} left" "shop" (dict "count" .Available) }}</span>{{ end }}</div>
+        <form method="post" class="shop-quantity">
+          <input type="hidden" name="_csrf" value="{{ $.Form.Token }}"><input type="hidden" name="cart" value="{{ $.Controller.Cart.Token }}">
+          <input type="hidden" name="code" value="{{ $.Controller.Code }}"><input type="hidden" name="product" value="{{ .Product }}">
+          <label><span class="shop-hidden">{{ $.Doc.Translation.Translate "Quantity" "shop" }}: {{ .Title }}</span><input type="number" name="quantity" min="0" max="99" value="{{ .Quantity }}" data-shop-submit></label>
+          <button type="submit" name="action" value="update" class="shop-link" {{ if $.Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Update" "shop" }}</button>
+          <button type="submit" name="action" value="remove" class="shop-link" formnovalidate {{ if $.Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Remove" "shop" }}</button>
+        </form>
+        <strong class="shop-line-total">{{ .LineFormat }}</strong>
+      </li>
+      {{ end }}
+    </ul>
+    <aside class="shop-summary">
+      <dl><div class="is-total"><dt>{{ $.Doc.Translation.Translate "Subtotal" "shop" }}</dt><dd>{{ .Controller.Cart.TotalFormat }}</dd></div>{{ range .Controller.TaxLines }}<div class="shop-muted"><dt>{{ $.Doc.Translation.Translate "incl. {rate} % VAT" "shop" (dict "rate" .Rate) }}</dt><dd>{{ .Format }}</dd></div>{{ end }}</dl>
+      {{ if .Controller.Cart.NeedsShipping }}<p class="shop-muted">{{ $.Doc.Translation.Translate "Shipping is added at the checkout." "shop" }}</p>{{ end }}
+      <form method="post" class="shop-code">
+        <input type="hidden" name="_csrf" value="{{ .Form.Token }}"><input type="hidden" name="cart" value="{{ .Controller.Cart.Token }}"><input type="hidden" name="action" value="code">
+        <label class="shop-field"><span>{{ $.Doc.Translation.Translate "Discount code" "shop" }}</span><input name="code" maxlength="50" autocomplete="off" value="{{ .Controller.Code }}"></label>
+        <button type="submit" class="shop-button is-quiet" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Redeem" "shop" }}</button>
       </form>
-    </p>
+      <a class="shop-button is-wide" href="{{ .Controller.CheckoutURL }}">{{ $.Doc.Translation.Translate "Go to checkout" "shop" }}</a>
+      <p><a href="{{ .Controller.Links.Catalog }}">{{ $.Doc.Translation.Translate "Continue shopping" "shop" }}</a></p>
+      <form method="post"><input type="hidden" name="_csrf" value="{{ .Form.Token }}"><input type="hidden" name="cart" value="{{ .Controller.Cart.Token }}"><input type="hidden" name="action" value="clear">
+        <button type="submit" class="shop-link" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Empty cart" "shop" }}</button></form>
+    </aside>
+  </div>
   {{ end }}
 </section>
 {{ end }}

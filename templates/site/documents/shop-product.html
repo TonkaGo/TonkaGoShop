@@ -1,48 +1,65 @@
 {{ define "content" }}
+<link rel="stylesheet" href="/b/shop/shop.css">
+<script src="/b/shop/shop.js" defer></script>
 <section class="shop-section">
-  <h1>{{ $.Doc.Translation.Translate "Product" "shop" }}</h1>
-  {{ if .Controller.Product }}
-    {{ $product := .Controller.Product }}
-    <h2>{{ if $product.Data.title }}{{ $product.Data.title }}{{ else }}{{ $product.Key }}{{ end }}</h2>
-    {{ if .Controller.Price.Format }}
-      <p><strong>{{ .Controller.Price.Format }}</strong>
-      {{ if .Controller.Price.Applied }} <em>({{ $.Doc.Translation.Translate "instead of {price}" "shop" (dict "price" .Controller.Price.Original.Format) }})</em>{{ end }}</p>
-    {{ end }}
-    {{ if $product.Data.description }}<p>{{ $product.Data.description }}</p>{{ end }}
-    {{ if .Controller.Variants }}
-      <h3>{{ $.Doc.Translation.Translate "Variants" "shop" }}</h3>
-      <ul class="shop-variants">
-        {{ range .Controller.Variants }}
-          <li>
-            <strong>{{ if .Data.title }}{{ .Data.title }}{{ else }}{{ .Key }}{{ end }}</strong>
-            {{ if .Data.sku }} <small>({{ .Data.sku }})</small>{{ end }}
-          </li>
-        {{ end }}
-      </ul>
-    {{ end }}
-    {{ if eq $product.Data.product_type "vermietung" }}
-      <p><a href="../vermietung?product={{ $product.Key }}">{{ $.Doc.Translation.Translate "Check availability and reserve" "shop" }}</a></p>
-    {{ else }}
-      <form method="post" action="../warenkorb">
-        <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
-        <input type="hidden" name="action" value="add">
-        <input type="hidden" name="product" value="{{ $product.Key }}">
-        <label>{{ $.Doc.Translation.Translate "Quantity" "shop" }} <input type="number" name="quantity" min="1" max="99" value="1"></label>
-        <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Add to cart" "shop" }}</button>
-      </form>
-      <p><a href="../bestellung?product={{ $product.Key }}">{{ $.Doc.Translation.Translate "Order now" "shop" }}</a> · <a href="../warenkorb">{{ $.Doc.Translation.Translate "Cart" "shop" }}</a></p>
-    {{ end }}
-    {{ if .Controller.Related }}
-      <h3>{{ $.Doc.Translation.Translate "Related products" "shop" }}</h3>
-      <ul class="shop-related">
-        {{ range .Controller.Related }}
-          <li><a href="?product={{ .Object.Key }}">{{ if .Object.Data.title }}{{ .Object.Data.title }}{{ else }}{{ .Object.Key }}{{ end }}</a>
-            {{ if .Price.Format }} — {{ .Price.Format }}{{ end }}</li>
-        {{ end }}
-      </ul>
-    {{ end }}
-  {{ else }}
-    <p>{{ $.Doc.Translation.Translate "Product not found." "shop" }} <a href="/shop">{{ $.Doc.Translation.Translate "Back to the catalog" "shop" }}</a></p>
+{{ if .Controller.Product }}
+  {{ $product := .Controller.Product }}{{ $title := $product.Key }}{{ if $product.Data.title }}{{ $title = $product.Data.title }}{{ end }}
+  <p class="shop-back"><a href="{{ .Controller.Links.Catalog }}">{{ $.Doc.Translation.Translate "Back to the catalog" "shop" }}</a></p>
+  <div class="shop-product">
+    <div class="shop-gallery">
+      {{ range $i, $image := .Controller.Images }}<img src="{{ $image }}" alt="{{ if eq $i 0 }}{{ $title }}{{ end }}"{{ if $i }} loading="lazy"{{ end }}>{{ else }}<span class="shop-card-image"></span>{{ end }}
+    </div>
+    <div class="shop-buy">
+      <h1>{{ $title }}</h1>
+      {{ if $product.Data.teaser }}<p class="shop-lead">{{ $product.Data.teaser }}</p>{{ end }}
+      {{ if .Controller.Price.Format }}<p class="shop-price is-large">{{ .Controller.Price.Format }}{{ if .Controller.Rental }} <small>{{ $.Doc.Translation.Translate "per day" "shop" }}</small>{{ end }}{{ if .Controller.Price.Before }} <s>{{ .Controller.Price.Before }}</s>{{ end }}</p>
+      {{ range .Controller.TaxLines }}<p class="shop-muted">{{ $.Doc.Translation.Translate "incl. {rate} % VAT" "shop" (dict "rate" .Rate) }}{{ if not $.Controller.Service }}{{ if not $.Controller.Rental }}, {{ $.Doc.Translation.Translate "plus shipping" "shop" }}{{ end }}{{ end }}</p>{{ end }}{{ end }}
+      {{ range .Controller.Volume }}<p class="shop-note">{{ $.Doc.Translation.Translate "From {quantity} pieces: {percent} % off" "shop" (dict "quantity" .MinQty "percent" .Percent) }}</p>{{ end }}
+      {{ if .Controller.SoldOut }}<p class="shop-stock is-out">{{ $.Doc.Translation.Translate "Sold out" "shop" }}</p>
+      {{ else if .Controller.Limited }}<p class="shop-stock{{ if le .Controller.Available 5 }} is-low{{ end }}">{{ $.Doc.Translation.Translate "{count} available" "shop" (dict "count" .Controller.Available) }}</p>{{ end }}
+      {{ if $product.Data.delivery_time }}<p class="shop-muted">{{ $.Doc.Translation.Translate "Delivery time" "shop" }}: {{ $product.Data.delivery_time }}</p>{{ end }}
+      {{ if .Form.Flash }}<p class="shop-note" role="status">{{ .Form.Flash }}</p>{{ end }}
+
+      {{ if .Controller.Rental }}
+        <p><a class="shop-button" href="{{ .Controller.Links.Rental }}?product={{ $product.Key }}">{{ $.Doc.Translation.Translate "Check availability and reserve" "shop" }}</a></p>
+      {{ else if not .Controller.SoldOut }}
+        <form method="post" class="shop-add">
+          <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
+          <input type="hidden" name="cart" value="{{ .Form.Values.Get "cart" }}" data-shop-token>
+          {{ if .Controller.Choices }}
+            <fieldset class="shop-variants"><legend>{{ $.Doc.Translation.Translate "Variant" "shop" }}</legend>
+              {{ range .Controller.Choices }}<label class="shop-choice"><input type="radio" name="product" value="{{ .Slug }}" required{{ if .SoldOut }} disabled{{ end }}><span>{{ .Title }}{{ if .Format }} · {{ .Format }}{{ end }}{{ if .SoldOut }} · {{ $.Doc.Translation.Translate "Sold out" "shop" }}{{ end }}</span></label>{{ end }}
+            </fieldset>
+          {{ else }}<input type="hidden" name="product" value="{{ .Controller.Slug }}">{{ end }}
+          <label class="shop-field is-short"><span>{{ if .Controller.Service }}{{ $.Doc.Translation.Translate "People" "shop" }}{{ else }}{{ $.Doc.Translation.Translate "Quantity" "shop" }}{{ end }}</span><input type="number" name="quantity" min="1" max="{{ if .Controller.Limited }}{{ min .Controller.Available 99 }}{{ else }}99{{ end }}" value="1" required></label>
+          <button type="submit" class="shop-button" {{ if .Form.Preview }}disabled{{ end }}>{{ if .Controller.Service }}{{ $.Doc.Translation.Translate "Book now" "shop" }}{{ else }}{{ $.Doc.Translation.Translate "Add to cart" "shop" }}{{ end }}</button>
+          {{ with index $.Form.Errors "product" }}<span class="shop-error" id="error-product">{{ . }}</span>{{ end }}
+        </form>
+      {{ end }}
+      {{ if $product.Data.sku }}<p class="shop-muted">{{ $.Doc.Translation.Translate "Article number" "shop" }}: {{ $product.Data.sku }}</p>{{ end }}
+    </div>
+  </div>
+  {{ if $product.Data.description }}<div class="shop-text"><h2>{{ $.Doc.Translation.Translate "Description" "shop" }}</h2><p class="shop-lines">{{ $product.Data.description }}</p></div>{{ end }}
+  {{ if $product.Data.details }}<div class="shop-text"><h2>{{ $.Doc.Translation.Translate "Details" "shop" }}</h2><p class="shop-lines">{{ $product.Data.details }}</p></div>{{ end }}
+  {{ if .Controller.Related }}
+    <h2>{{ $.Doc.Translation.Translate "Related products" "shop" }}</h2>
+    <ul class="shop-grid">{{ range .Controller.Related }}{{ template "shop-card" (dict "View" . "Page" $) }}{{ end }}</ul>
   {{ end }}
+{{ else }}
+  <h1>{{ $.Doc.Translation.Translate "Product not found." "shop" }}</h1>
+  <p><a href="{{ .Controller.Links.Catalog }}">{{ $.Doc.Translation.Translate "Back to the catalog" "shop" }}</a></p>
+{{ end }}
 </section>
 {{ end }}
+{{ define "shop-card" }}
+{{ $ := .Page }}{{ with .View }}
+<li class="shop-card">
+  <a href="{{ $.Controller.Links.Product }}?product={{ .Object.Key }}">
+    <span class="shop-card-image">{{ if .Image }}<img src="{{ .Image }}" alt="" loading="lazy">{{ end }}{{ if .Price.Applied }}<span class="shop-badge">{{ $.Doc.Translation.Translate "Sale" "shop" }}</span>{{ end }}</span>
+    <strong>{{ if .Object.Data.title }}{{ .Object.Data.title }}{{ else }}{{ .Object.Key }}{{ end }}</strong>
+    {{ if .Object.Data.teaser }}<span class="shop-muted">{{ .Object.Data.teaser }}</span>{{ end }}
+    {{ if .Price.Format }}<span class="shop-price">{{ if .From }}{{ $.Doc.Translation.Translate "from" "shop" }} {{ end }}{{ .Price.Format }}{{ if eq .Type "vermietung" }} <small>{{ $.Doc.Translation.Translate "per day" "shop" }}</small>{{ end }}{{ if .Price.Before }} <s>{{ .Price.Before }}</s>{{ end }}</span>{{ end }}
+    {{ if .Limited }}{{ if eq .Available 0 }}<span class="shop-stock is-out">{{ $.Doc.Translation.Translate "Sold out" "shop" }}</span>{{ else if le .Available 5 }}<span class="shop-stock is-low">{{ $.Doc.Translation.Translate "Only {count} left" "shop" (dict "count" .Available) }}</span>{{ end }}{{ end }}
+  </a>
+</li>
+{{ end }}{{ end }}

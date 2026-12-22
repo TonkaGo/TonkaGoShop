@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"sort"
@@ -36,7 +37,6 @@ func isRentalWindowTooLong(err error) bool {
 }
 
 const (
-	classCartItem = "shop_cart_item"
 	// cartEnv holds the HMAC key for cart tokens and order
 	// confirmation tokens (falls back to the session secret).
 	cartEnv = "TONKAGO_SHOP_CART_SECRET"
@@ -67,6 +67,13 @@ type CartPosition struct {
 	Discounts   string
 	PriceFormat string
 	LineFormat  string
+	Image       string
+	// Limited positions have a stock; Short ones ask for more than Available.
+	Limited, Short bool
+	Available      int64
+	TaxCategory    string
+	NoShipping     bool // a service, nothing to send
+	data           map[string]any
 }
 
 // CartView is the rendered cart state for templates.
@@ -78,6 +85,10 @@ type CartView struct {
 	Discounts   string // joined applied steps over all lines
 	Token       string // signed token carrying product+quantity
 	Empty       bool
+	Count       int  // pieces in the cart
+	Short       bool // at least one position is short
+	// NeedsShipping is false when the cart only holds services.
+	NeedsShipping bool
 }
 
 // cartSecret resolves the HMAC key: dedicated env first, then the
@@ -244,6 +255,11 @@ func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, cod
 	}
 	discounts := loadDiscounts(objects)
 	rates := exchangeRates(objects)
+	levels, err := loadStock(context.Background(), objects)
+	if err != nil {
+		// The order checks the stock again under a lock.
+		slog.Warn("shop stock is not readable", "error", err)
+	}
 	var missing []string
 	steps := map[string]bool{}
 	for _, line := range lines {
@@ -270,9 +286,14 @@ func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, cod
 			continue
 		}
 		resolved, applied := resolvePriceFor(base, int64(line.Quantity), code, email, group, discounts)
+		if hasVariants(objects, product) {
+			// The visitor has to choose one of the variants.
+			missing = append(missing, line.Product)
+			continue
+		}
 		position := CartPosition{
 			Product:     line.Product,
-			Title:       displayTitle(*product),
+			Title:       positionTitle(objects, product),
 			Quantity:    line.Quantity,
 			UnitPrice:   resolved.Amount,
 			LineTotal:   resolved.Amount * int64(line.Quantity),
@@ -281,6 +302,14 @@ func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, cod
 			PriceFormat: resolved.String(),
 			LineFormat:  Price{Amount: resolved.Amount * int64(line.Quantity), Currency: resolved.Currency}.String(),
 		}
+		position.data = product.Data
+		position.TaxCategory = stringField(product.Data, "tax_category", taxStandard)
+		position.NoShipping = stringField(product.Data, "product_type", "") == typeService
+		position.Available, position.Limited = levels.available(line.Product, product.Data)
+		position.Short = position.Limited && position.Available < int64(line.Quantity)
+		view.Short = view.Short || position.Short
+		view.NeedsShipping = view.NeedsShipping || !position.NoShipping
+		view.Count += line.Quantity
 		for _, step := range applied {
 			steps[step] = true
 		}
@@ -299,6 +328,42 @@ func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, cod
 		view.Discounts = strings.Join(keys, ", ")
 	}
 	return view, missing
+}
+
+// hasVariants reports whether a product is sold through its variants, the
+// product objects below it.
+func hasVariants(objects site.ObjectReader, product *site.Object) bool {
+	return len(productVariants(objects, product)) > 0
+}
+
+func productVariants(objects site.ObjectReader, product *site.Object) []site.Object {
+	if product.Path == "" {
+		return nil
+	}
+	page, err := objects.List(context.Background(), site.ObjectFilter{ClassKey: classProduct, ParentID: &product.ID, PerPage: 100})
+	if err != nil {
+		return nil
+	}
+	variants := []site.Object{}
+	for _, object := range page.Items {
+		if parentPath(object.Path) == product.Path {
+			variants = append(variants, object)
+		}
+	}
+	return variants
+}
+
+// positionTitle names a variant together with its product.
+func positionTitle(objects site.ObjectReader, product *site.Object) string {
+	title := displayTitle(*product)
+	parent := parentPath(product.Path)
+	if parent == productsFolder || !strings.HasPrefix(parent, productsFolder+"/") {
+		return title
+	}
+	if base, err := objects.ByPath(context.Background(), parent); err == nil && base != nil && displayTitle(*base) != title {
+		return displayTitle(*base) + ", " + title
+	}
+	return title
 }
 
 // repriceCartCurrency is repriceCartCurrencyCountry without an
@@ -351,57 +416,15 @@ func verifyConfirmToken(orderID int64, token string) bool {
 	return expected != "" && hmac.Equal([]byte(expected), []byte(strings.TrimSpace(token)))
 }
 
-// confirmPayload is the minimal order snapshot carried (signed) in
-// the confirmation link, so the confirm page can render and the
-// POST can patch the unpublished order without a public read.
+// confirmPayload is the content of the confirmation links that were mailed
+// before v0.2.0-beta.4. New links hold no personal data (orderToken).
 type confirmPayload struct {
-	OrderID        int64  `json:"order"`
-	Product        string `json:"product"`
-	Quantity       string `json:"quantity"`
-	Price          string `json:"price"`
-	UnitPrice      string `json:"unit_price"`
-	Discounts      string `json:"discounts"`
-	Code           string `json:"code"`
-	Currency       string `json:"currency"`
-	Name           string `json:"name"`
-	Email          string `json:"email"`
-	Address        string `json:"address"`
-	BillingAddress string `json:"billing_address"`
-	AddrStreet     string `json:"addr_street,omitempty"`
-	AddrHouse      string `json:"addr_house,omitempty"`
-	AddrBox        string `json:"addr_box,omitempty"`
-	AddrZip        string `json:"addr_zip,omitempty"`
-	AddrCity       string `json:"addr_city,omitempty"`
-	AddrCountry    string `json:"addr_country,omitempty"`
-	BillStreet     string `json:"bill_street,omitempty"`
-	BillHouse      string `json:"bill_house,omitempty"`
-	BillBox        string `json:"bill_box,omitempty"`
-	BillZip        string `json:"bill_zip,omitempty"`
-	BillCity       string `json:"bill_city,omitempty"`
-	BillCountry    string `json:"bill_country,omitempty"`
-	ShippingMethod string `json:"shipping_method"`
-	ShippingPrice  string `json:"shipping_price"`
-	Payment        string `json:"payment"`
-	PaymentNote    string `json:"payment_note"`
-	// CartItems carries the frozen positions snapshot inside the
-	// signed payload; the confirm form must not trust client values.
-	CartItems string `json:"cart_items,omitempty"`
+	OrderID int64 `json:"order"`
 	// IssuedAt (unix seconds) expires the link.
 	IssuedAt int64 `json:"issued_at"`
 }
 
-// encodeConfirmPayload signs the payload into the link token:
-// base64url(json).hexhmac, same scheme as the cart token.
-func encodeConfirmPayload(payload confirmPayload) string {
-	payload.IssuedAt = time.Now().Unix()
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		return ""
-	}
-	encoded := base64.RawURLEncoding.EncodeToString(raw)
-	return encoded + "." + signPayload("shop-confirm:"+encoded)
-}
-
+// decodeConfirmPayload reads a confirmation link from before v0.2.0-beta.4.
 func decodeConfirmPayload(token string) (confirmPayload, bool) {
 	parts := strings.SplitN(strings.TrimSpace(token), ".", 2)
 	// An empty signature must never verify (empty secret would make
@@ -429,43 +452,9 @@ func decodeConfirmPayload(token string) (confirmPayload, bool) {
 	return payload, true
 }
 
-// confirmLink builds the confirmation URL for the mail. Mail
-// links must be absolute (the core rejects relative URLs in email
-// bodies), so the site base comes from TONKAGO_SHOP_SITE_URL when
-// set and falls back to http://localhost:8080 for local setups.
-// The confirm page lives beside the checkout page
-// (".../shop/bestaetigung").
-func confirmLink(requestPath string, orderID int64, input *checkoutInput) string {
-	path := strings.TrimRight(requestPath, "/")
-	if index := strings.LastIndex(path, "/"); index >= 0 {
-		path = path[:index]
-	}
-	path += "/bestaetigung"
-	token := confirmToken(orderID)
-	if input != nil {
-		token = encodeConfirmPayload(confirmPayload{
-			OrderID: orderID, Product: input.Slug, Quantity: strconv.Itoa(input.Quantity),
-			Price: input.Price, UnitPrice: input.UnitPrice, Discounts: input.Discounts,
-			Code: input.Code, Currency: input.Currency, Name: input.Name,
-			Email: input.Email, Address: input.Address,
-			BillingAddress: input.BillingAddress,
-			AddrStreet:     input.Delivery.Street, AddrHouse: input.Delivery.HouseNumber,
-			AddrBox: input.Delivery.PostalBox, AddrZip: input.Delivery.Zip,
-			AddrCity: input.Delivery.City, AddrCountry: input.Delivery.Country,
-			BillStreet: input.Billing.Street, BillHouse: input.Billing.HouseNumber,
-			BillBox: input.Billing.PostalBox, BillZip: input.Billing.Zip,
-			BillCity: input.Billing.City, BillCountry: input.Billing.Country,
-			ShippingMethod: input.ShippingMethod,
-			ShippingPrice:  strconv.FormatInt(input.ShippingAmount, 10),
-			Payment:        input.Payment,
-			PaymentNote:    input.PaymentNote,
-			CartItems:      input.PositionsJSON,
-		})
-	}
-	query := "?order=" + strconv.FormatInt(orderID, 10) + "&token=" + token
-	siteURL := strings.TrimRight(strings.TrimSpace(os.Getenv("TONKAGO_SHOP_SITE_URL")), "/")
-	if siteURL == "" {
-		siteURL = "http://localhost:8080"
-	}
-	return siteURL + path + query
+// confirmLink is the address in the order mail.
+func confirmLink(ctx context.Context, siteKey, language, requestPath string, orderID int64) string {
+	// Shops from before the page lookup have it beside the checkout.
+	fallback := parentPath(strings.TrimRight(requestPath, "/")) + "/bestaetigung"
+	return absoluteLink(ctx, templateConfirm, siteKey, language, fallback) + orderQuery(orderID, orderToken(linkConfirm, orderID, time.Now()))
 }

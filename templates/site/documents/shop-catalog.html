@@ -1,35 +1,55 @@
 {{ define "content" }}
+<link rel="stylesheet" href="/b/shop/shop.css">
+<script src="/b/shop/shop.js" defer></script>
 <section class="shop-section">
-  <h1>{{ $.Doc.Translation.Translate "Shop" "shop" }}</h1>
+  <div class="shop-head"><h1>{{ if .Document.Title }}{{ .Document.Title }}{{ else }}{{ $.Doc.Translation.Translate "Shop" "shop" }}{{ end }}</h1>
+    {{ with .Controller.Links.Cart }}<a class="shop-cart-link" href="{{ . }}" data-shop-cart>{{ $.Doc.Translation.Translate "Cart" "shop" }} <span data-shop-count hidden></span></a>{{ end }}</div>
+  {{ .Doc.Editable.Wysiwyg "intro" }}
   {{ if .Controller.Categories }}
-    <nav class="shop-categories">
-      <a href="/shop" {{ if not .Controller.Category }}class="active"{{ end }}>{{ $.Doc.Translation.Translate "All" "shop" }}</a>
-      {{ range .Controller.Categories }}
-        {{ template "category-link" (dict "Category" . "Active" $.Controller.Category) }}
-      {{ end }}
+    <nav class="shop-categories" aria-label="{{ $.Doc.Translation.Translate "Categories" "shop" }}">
+      <a href="{{ .Controller.Links.Catalog }}" {{ if not .Controller.Category }}aria-current="page"{{ end }}>{{ $.Doc.Translation.Translate "All" "shop" }}</a>
+      {{ range .Controller.Categories }}{{ template "category-link" (dict "Category" . "Active" $.Controller.Category "Catalog" $.Controller.Links.Catalog) }}{{ end }}
     </nav>
   {{ end }}
+  <form class="shop-filter" method="get" role="search">
+    {{ with .Controller.Category }}<input type="hidden" name="category" value="{{ . }}">{{ end }}
+    <label class="shop-field"><span>{{ $.Doc.Translation.Translate "Search" "shop" }}</span><input type="search" name="q" maxlength="100" value="{{ .Controller.Search }}"></label>
+    <label class="shop-field"><span>{{ $.Doc.Translation.Translate "Sort by" "shop" }}</span><select name="sort" data-shop-submit>
+      <option value="">{{ $.Doc.Translation.Translate "Name" "shop" }}</option>
+      <option value="price"{{ if eq .Controller.Sort "price" }} selected{{ end }}>{{ $.Doc.Translation.Translate "Lowest price" "shop" }}</option>
+      <option value="-price"{{ if eq .Controller.Sort "-price" }} selected{{ end }}>{{ $.Doc.Translation.Translate "Highest price" "shop" }}</option>
+      <option value="new"{{ if eq .Controller.Sort "new" }} selected{{ end }}>{{ $.Doc.Translation.Translate "Newest" "shop" }}</option>
+    </select></label>
+    {{ if gt (len .Controller.Currencies) 1 }}<label class="shop-field"><span>{{ $.Doc.Translation.Translate "Currency" "shop" }}</span><select name="currency" data-shop-submit>
+      {{ range .Controller.Currencies }}<option{{ if eq . $.Controller.Currency }} selected{{ end }}>{{ . }}</option>{{ end }}
+    </select></label>{{ end }}
+    <button type="submit" class="shop-button is-quiet">{{ $.Doc.Translation.Translate "Apply" "shop" }}</button>
+  </form>
   {{ if .Controller.Products }}
-    <ul class="shop-catalog">
-      {{ range .Controller.Products }}
-        <li>
-          <strong>{{ if .Object.Data.title }}{{ .Object.Data.title }}{{ else }}{{ .Object.Key }}{{ end }}</strong>
-          {{ if .Price.Format }} — {{ .Price.Format }}
-            {{ if .Price.Applied }} <em>({{ $.Doc.Translation.Translate "instead of {price}" "shop" (dict "price" .Price.Original.Format) }})</em>{{ end }}
-          {{ end }}
-          <a href="/shop/produkt?product={{ .Object.Key }}">{{ $.Doc.Translation.Translate "Details and order" "shop" }}</a>
-        </li>
-      {{ end }}
-    </ul>
+    <ul class="shop-grid">{{ range .Controller.Products }}{{ template "shop-card" (dict "View" . "Page" $) }}{{ end }}</ul>
+    {{ if gt (len .Controller.Pages) 1 }}<nav class="shop-pages" aria-label="{{ $.Doc.Translation.Translate "Pages" "shop" }}">{{ range .Controller.Pages }}<a href="{{ .URL }}"{{ if .Current }} aria-current="page"{{ end }}>{{ .Number }}</a>{{ end }}</nav>{{ end }}
+  {{ else if or .Controller.Search .Controller.Category }}
+    <p>{{ $.Doc.Translation.Translate "No products match your selection." "shop" }} <a href="{{ .Controller.Links.Catalog }}">{{ $.Doc.Translation.Translate "Show all products" "shop" }}</a></p>
   {{ else }}
     <p>{{ $.Doc.Translation.Translate "There are no products in the catalog yet." "shop" }}</p>
   {{ end }}
 </section>
 {{ end }}
+{{ define "shop-card" }}
+{{ $ := .Page }}{{ with .View }}
+<li class="shop-card">
+  <a href="{{ $.Controller.Links.Product }}?product={{ .Object.Key }}">
+    <span class="shop-card-image">{{ if .Image }}<img src="{{ .Image }}" alt="" loading="lazy">{{ end }}{{ if .Price.Applied }}<span class="shop-badge">{{ $.Doc.Translation.Translate "Sale" "shop" }}</span>{{ end }}</span>
+    <strong>{{ if .Object.Data.title }}{{ .Object.Data.title }}{{ else }}{{ .Object.Key }}{{ end }}</strong>
+    {{ if .Object.Data.teaser }}<span class="shop-muted">{{ .Object.Data.teaser }}</span>{{ end }}
+    {{ if .Price.Format }}<span class="shop-price">{{ if .From }}{{ $.Doc.Translation.Translate "from" "shop" }} {{ end }}{{ .Price.Format }}{{ if eq .Type "vermietung" }} <small>{{ $.Doc.Translation.Translate "per day" "shop" }}</small>{{ end }}{{ if .Price.Before }} <s>{{ .Price.Before }}</s>{{ end }}</span>{{ end }}
+    {{ if .Limited }}{{ if eq .Available 0 }}<span class="shop-stock is-out">{{ $.Doc.Translation.Translate "Sold out" "shop" }}</span>{{ else if le .Available 5 }}<span class="shop-stock is-low">{{ $.Doc.Translation.Translate "Only {count} left" "shop" (dict "count" .Available) }}</span>{{ end }}{{ end }}
+  </a>
+</li>
+{{ end }}{{ end }}
 
 {{ define "category-link" }}
-  {{ $category := .Category }}
-  {{ $active := .Active }}
-  <a href="/shop?category={{ $category.Key }}" {{ if eq $active $category.Key }}class="active"{{ end }}>{{ $category.Title }}</a>
-  {{ range $category.Children }}{{ template "category-link" (dict "Category" . "Active" $active) }}{{ end }}
+  {{ $category := .Category }}{{ $active := .Active }}{{ $catalog := .Catalog }}
+  <a href="{{ $catalog }}?category={{ $category.Key }}" {{ if eq $active $category.Key }}aria-current="page"{{ end }}>{{ $category.Title }}</a>
+  {{ range $category.Children }}{{ template "category-link" (dict "Category" . "Active" $active "Catalog" $catalog) }}{{ end }}
 {{ end }}

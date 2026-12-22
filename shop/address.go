@@ -67,14 +67,6 @@ func (a AddressParts) data(prefix string) map[string]any {
 	return data
 }
 
-// mergeInto writes the parts into an existing data map (order and
-// customer records), skipping the country key when unset.
-func (a AddressParts) mergeInto(data map[string]any, prefix string) {
-	for key, value := range a.data(prefix) {
-		data[key] = value
-	}
-}
-
 // addressFromValues reads the structured parts (prefix_street, …)
 // plus the legacy free-text field from submitted form values. When
 // structured parts are present they win; otherwise the legacy

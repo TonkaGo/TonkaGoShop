@@ -139,18 +139,6 @@ func requestedCurrency(objects site.ObjectReader, raw string) string {
 	return defaultShopCurrency()
 }
 
-// checkoutDestinationCurrency resolves the currency the checkout
-// prices in: an explicitly submitted known currency wins, else the
-// default. Unlike requestedCurrency it does not need the catalog
-// listing because checkout validates availability below.
-func checkoutDestinationCurrency(raw string) string {
-	currency := strings.ToUpper(strings.TrimSpace(raw))
-	if currency == "" {
-		return defaultShopCurrency()
-	}
-	return currency
-}
-
 // productPriceIn resolves a product price in a target currency with
 // the documented fallback chain:
 //  1. explicit price_<ccy> field (or `price` for the default),

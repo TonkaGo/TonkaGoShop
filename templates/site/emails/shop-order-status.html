@@ -1,0 +1,22 @@
+<!doctype html>
+{{ $language := "en" }}{{ with .Document }}{{ with .Language }}{{ $language = . }}{{ end }}{{ end }}<html lang="{{ $language }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{{ .Subject }}</title></head>
+<body style="margin:0;padding:0;background-color:#f6f3ec;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f6f3ec"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;"><tr><td style="padding:28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;color:#2b2622;">
+<h1 style="margin:0 0 16px;font-size:24px;line-height:30px;">{{ $.Doc.Translation.Translate "Your order" "shop" }} {{ .Data.Number }}</h1>
+<p style="margin:0 0 16px;">{{ if .Data.Name }}{{ $.Doc.Translation.Translate "Hello {name}," "shop" (dict "name" .Data.Name) }}{{ else }}{{ $.Doc.Translation.Translate "Dear customer," "shop" }}{{ end }}</p>
+<p style="margin:0 0 16px;">{{ $.Doc.Translation.Translate "The status of your order is now:" "shop" }} <strong>{{ .Data.StatusText }}</strong></p>
+{{ if .Data.TrackingCode }}<p style="margin:0 0 16px;">{{ $.Doc.Translation.Translate "Shipment number" "shop" }}: {{ if .Data.Tracking }}<a href="{{ .Data.Tracking }}" style="color:#8a4b12;">{{ .Data.TrackingCode }}</a>{{ else }}{{ .Data.TrackingCode }}{{ end }}</p>{{ end }}
+{{ if .Data.Items }}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+{{ range .Data.Items }}<tr><td valign="top" style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;">{{ .Quantity }} × {{ .Title }}{{ if .Discounts }}<br><span style="color:#6d655c;">{{ .Discounts }}</span>{{ end }}</td><td align="right" valign="top" style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;">{{ .TotalFormat }}</td></tr>
+{{ end }}{{ if .Data.Total }}<tr><td style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;"><strong>{{ $.Doc.Translation.Translate "Total" "shop" }}</strong></td><td align="right" style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;"><strong>{{ .Data.Total }}</strong></td></tr>{{ end }}
+</table>{{ end }}
+{{ if .Data.OrderLink }}<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;"><tr><td bgcolor="#30241b" style="padding:12px 22px;"><a href="{{ .Data.OrderLink }}" style="font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">{{ $.Doc.Translation.Translate "Show order" "shop" }}</a></td></tr></table>
+<p style="margin:0 0 16px;font-size:13px;line-height:20px;color:#6d655c;word-break:break-all;">{{ .Data.OrderLink }}</p>
+{{ end }}
+<p style="margin:24px 0 0;">{{ $.Doc.Translation.Translate "Your shop team" "shop" }}</p>
+</td></tr></table>
+</td></tr></table>
+</body>
+</html>

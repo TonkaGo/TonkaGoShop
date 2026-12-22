@@ -1,0 +1,369 @@
+package shop
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"github.com/TonkaGo/TonkaGoCore/site"
+)
+
+// The journal holds what the shop counts itself: sold pieces, the order
+// number and cancelled orders whose pieces are back. A product stays as
+// the editor saved it, because writing its stock would also publish an
+// open draft.
+const (
+	classLedger  = "shop_ledger"
+	ledgerFolder = "/shop-journal"
+
+	ledgerStock    = "stock"    // name: product, base: stock of the product, value: sold
+	ledgerCounter  = "counter"  // name: counter, value: last number
+	ledgerReleased = "released" // name: order id
+)
+
+// ledgerWriter stores journal rows, for a visitor's form or the host.
+type ledgerWriter interface {
+	createRow(ctx context.Context, data map[string]any) error
+	updateRow(ctx context.Context, id int64, data map[string]any) error
+}
+
+type formLedger struct{ objects site.FormObjects }
+
+func (l formLedger) createRow(ctx context.Context, data map[string]any) error {
+	folder, err := l.objects.EnsureFolder(ctx, ledgerFolder)
+	if err != nil {
+		return err
+	}
+	key, err := l.objects.UniqueKey(ctx, &folder, "eintrag")
+	if err != nil {
+		return err
+	}
+	_, err = l.objects.Create(ctx, site.NewObject{ParentID: &folder, Key: key, ClassKey: classLedger, Data: data})
+	return err
+}
+
+func (l formLedger) updateRow(ctx context.Context, id int64, data map[string]any) error {
+	return l.objects.Update(ctx, id, data)
+}
+
+func (s *hostStore) createRow(ctx context.Context, data map[string]any) error {
+	folder, err := s.host.EnsureFolder(ctx, s.access, ledgerFolder)
+	if err != nil {
+		return err
+	}
+	digest := sha256.Sum256([]byte(fmt.Sprint(data["kind"], ":", data["name"])))
+	key := "eintrag-" + hex.EncodeToString(digest[:10])
+	_, err = s.host.CreateObject(ctx, s.access, bundle.NewObject{ParentID: &folder, Key: key, ClassKey: classLedger, Data: data})
+	return err
+}
+
+func (s *hostStore) updateRow(ctx context.Context, id int64, data map[string]any) error {
+	return s.host.UpdateObject(ctx, s.access, id, data)
+}
+
+func ledgerData(kind, name string, base, value int64) map[string]any {
+	return map[string]any{"kind": kind, "name": name, "base": strconv.FormatInt(base, 10), "value": strconv.FormatInt(value, 10)}
+}
+
+// wholeField reads a whole number that is stored as number or text.
+func wholeField(data map[string]any, key string) (int64, bool) {
+	switch value := data[key].(type) {
+	case float64:
+		return int64(value), true
+	case int64:
+		return value, true
+	case int:
+		return int64(value), true
+	case json.Number:
+		return wholeText(value.String())
+	case string:
+		return wholeText(value)
+	}
+	return 0, false
+}
+
+func wholeText(text string) (int64, bool) {
+	value, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+	return int64(value), err == nil
+}
+
+type stockRow struct {
+	id         int64
+	base, sold int64
+}
+
+// stockLevels are the sold pieces by product.
+type stockLevels map[string]stockRow
+
+func loadStock(ctx context.Context, objects site.ObjectReader) (stockLevels, error) {
+	rows, err := storedObjects(ctx, objects, classLedger, "kind", ledgerStock)
+	if err != nil {
+		return nil, fmt.Errorf("read shop stock: %w", err)
+	}
+	levels := stockLevels{}
+	for _, row := range rows {
+		base, _ := wholeField(row.Data, "base")
+		sold, _ := wholeField(row.Data, "value")
+		levels[stringField(row.Data, "name", "")] = stockRow{id: row.ID, base: base, sold: sold}
+	}
+	return levels, nil
+}
+
+// productStock is the stock the editor entered; limited is false for
+// products without a stock and with the option "always available".
+func productStock(data map[string]any) (stock int64, limited bool) {
+	if boolField(data, "stock_unlimited", false) {
+		return 0, false
+	}
+	return wholeField(data, "stock")
+}
+
+// available is what can still be sold. A new number in the product starts
+// the count again: the operator has counted the shelf.
+func (levels stockLevels) available(slug string, data map[string]any) (left int64, limited bool) {
+	stock, limited := productStock(data)
+	if !limited {
+		return 0, false
+	}
+	if row, ok := levels[slug]; ok && row.base == stock {
+		stock -= row.sold
+	}
+	return max(stock, 0), true
+}
+
+// shortageError names a position that the stock does not cover.
+type shortageError struct {
+	title string
+	left  int64
+}
+
+func (e *shortageError) Error() string {
+	if e.left == 0 {
+		return fmt.Sprintf("%s is sold out.", e.title)
+	}
+	return fmt.Sprintf("%s: only %d left.", e.title, e.left)
+}
+
+const stockLock = "stock"
+
+// reserveStock books the positions of an order. Checking and booking
+// happen under one lock, so two orders cannot get the same last piece.
+// undo returns the pieces when the order cannot be stored.
+func reserveStock(ctx context.Context, objects site.FormObjects, positions []CartPosition) (undo func(), err error) {
+	undo = func() {}
+	limited := slices.DeleteFunc(slices.Clone(positions), func(position CartPosition) bool { return !position.Limited })
+	if len(limited) == 0 {
+		return undo, nil
+	}
+	unlock, err := lockStore(ctx, stockLock)
+	if err != nil {
+		return undo, err
+	}
+	defer unlock()
+	levels, err := loadStock(ctx, objects)
+	if err != nil {
+		return undo, err
+	}
+	for _, position := range limited {
+		if left, _ := levels.available(position.Product, position.data); left < int64(position.Quantity) {
+			return undo, &shortageError{title: position.Title, left: left}
+		}
+	}
+	booked := map[string]int64{}
+	undo = func() {
+		if err := returnStock(context.WithoutCancel(ctx), objects, formLedger{objects}, booked); err != nil {
+			slog.ErrorContext(ctx, "shop stock was not returned", "error", err)
+		}
+	}
+	for _, position := range limited {
+		stock, _ := productStock(position.data)
+		row, exists := levels[position.Product]
+		if row.base != stock {
+			row.base, row.sold = stock, 0
+		}
+		data := ledgerData(ledgerStock, position.Product, row.base, row.sold+int64(position.Quantity))
+		writer := formLedger{objects}
+		if exists {
+			err = writer.updateRow(ctx, row.id, data)
+		} else {
+			err = writer.createRow(ctx, data)
+		}
+		if err != nil {
+			if undoErr := returnLocked(context.WithoutCancel(ctx), objects, writer, booked); undoErr != nil {
+				slog.ErrorContext(ctx, "shop stock was not returned", "error", undoErr)
+			}
+			return func() {}, fmt.Errorf("book shop stock: %w", err)
+		}
+		booked[position.Product] = int64(position.Quantity)
+	}
+	return undo, nil
+}
+
+// returnStock gives sold pieces back.
+func returnStock(ctx context.Context, objects site.ObjectReader, writer ledgerWriter, pieces map[string]int64) error {
+	if len(pieces) == 0 {
+		return nil
+	}
+	unlock, err := lockStore(ctx, stockLock)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return returnLocked(ctx, objects, writer, pieces)
+}
+
+func returnLocked(ctx context.Context, objects site.ObjectReader, writer ledgerWriter, pieces map[string]int64) error {
+	levels, err := loadStock(ctx, objects)
+	if err != nil {
+		return err
+	}
+	var failed error
+	for _, slug := range slices.Sorted(maps.Keys(pieces)) {
+		row, ok := levels[slug]
+		if !ok {
+			continue
+		}
+		// Not below zero: after a recount the pieces are in the new number.
+		data := ledgerData(ledgerStock, slug, row.base, max(row.sold-pieces[slug], min(row.sold, 0)))
+		failed = errors.Join(failed, writer.updateRow(ctx, row.id, data))
+	}
+	return failed
+}
+
+// releaseOrder returns the pieces of a cancelled order, once.
+func (s *hostStore) releaseOrder(ctx context.Context, order *site.Object) error {
+	pieces := map[string]int64{}
+	for _, item := range orderItems(order.Data) {
+		pieces[item.Product] += int64(item.Quantity)
+	}
+	unlock, err := s.Lock(ctx, stockLock)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	name := strconv.FormatInt(order.ID, 10)
+	done, err := s.Find(ctx, classLedger, "name", name)
+	if err != nil {
+		return err
+	}
+	for _, row := range done {
+		if stringField(row.Data, "kind", "") == ledgerReleased {
+			return nil
+		}
+	}
+	if err := s.createRow(ctx, ledgerData(ledgerReleased, name, 0, 0)); err != nil {
+		return err
+	}
+	return returnLocked(ctx, nil, s, pieces)
+}
+
+// SetAvailable sets what can be sold of a product, without a new version
+// of the product itself.
+func SetAvailable(ctx context.Context, slug string, available int64) error {
+	store, ok := currentStore().(*hostStore)
+	if !ok || available < 0 {
+		return errors.New("shop: stock is not available")
+	}
+	product, err := store.productBySlug(ctx, slug)
+	if err != nil {
+		return err
+	}
+	if product == nil {
+		return bundle.ErrNotFound
+	}
+	stock, limited := productStock(product.Data)
+	if !limited {
+		return bundle.ErrInvalid
+	}
+	unlock, err := store.Lock(ctx, stockLock)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	levels, err := loadStock(ctx, nil)
+	if err != nil {
+		return err
+	}
+	data := ledgerData(ledgerStock, slug, stock, stock-available)
+	if row, ok := levels[slug]; ok {
+		return store.updateRow(ctx, row.id, data)
+	}
+	return store.createRow(ctx, data)
+}
+
+// StockLevels lists the stock of all published products and variants.
+func StockLevels(ctx context.Context) ([]StockLevel, error) {
+	store, ok := currentStore().(*hostStore)
+	if !ok {
+		return nil, errors.New("shop: the bundle is not registered")
+	}
+	levels, err := loadStock(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	list, titles := []StockLevel{}, map[string]string{}
+	err = store.eachObject(ctx, classProduct, true, func(object site.Object) {
+		slug := strings.TrimPrefix(object.Path, productsFolder+"/")
+		entry := StockLevel{Product: slug, Title: anyTitle(object)}
+		entry.Stock, entry.Limited = productStock(object.Data)
+		entry.Available, _ = levels.available(slug, object.Data)
+		titles[slug] = entry.Title
+		list = append(list, entry)
+	})
+	// "Size 41" says little: a variant carries the name of its product.
+	for i := range list {
+		if parent, _, found := strings.Cut(list[i].Product, "/"); found && titles[parent] != "" {
+			list[i].Title = titles[parent] + ", " + list[i].Title
+		}
+	}
+	return list, err
+}
+
+// StockLevel is the stock of one product for the admin pages.
+type StockLevel struct {
+	Product   string `json:"product"`
+	Title     string `json:"title"`
+	Limited   bool   `json:"limited"`
+	Stock     int64  `json:"stock"`
+	Available int64  `json:"available"`
+}
+
+// nextNumber counts a counter up under a lock.
+func nextNumber(ctx context.Context, objects site.FormObjects, name string) (int64, error) {
+	unlock, err := lockStore(ctx, "counter:"+name)
+	if err != nil {
+		return 0, err
+	}
+	defer unlock()
+	rows, err := storedObjects(ctx, objects, classLedger, "name", name)
+	if err != nil {
+		return 0, err
+	}
+	writer := formLedger{objects}
+	for _, row := range rows {
+		if stringField(row.Data, "kind", "") == ledgerCounter {
+			last, _ := wholeField(row.Data, "value")
+			return last + 1, writer.updateRow(ctx, row.ID, ledgerData(ledgerCounter, name, 0, last+1))
+		}
+	}
+	return 1, writer.createRow(ctx, ledgerData(ledgerCounter, name, 0, 1))
+}
+
+// orderNumber is the next number, counted per year: 2026-00042.
+func orderNumber(ctx context.Context, objects site.FormObjects) (string, error) {
+	year := currentDay()[:4]
+	number, err := nextNumber(ctx, objects, "order-"+year)
+	if err != nil {
+		return "", fmt.Errorf("order number: %w", err)
+	}
+	return fmt.Sprintf("%s-%05d", year, number), nil
+}

@@ -5,7 +5,7 @@
   <p class="hint">{{ t "Discount Rules from Class" }} <code>shop_discount</code>{{ t ". The cart and checkout apply active quantity, time and coupon discounts within their validity period." }} <code>shopredemption</code>
   {{ t "before applying it. The class contains these fields" }} <code>kind</code>,
   <code>percent</code>, <code>min_quantity</code>, <code>valid_from</code>,
-  <code>valid_to</code>, <code>code</code> und <code>active</code>.</p>
+  <code>valid_to</code>, <code>code</code> {{ t "and" }} <code>active</code>.</p>
   <div class="plugin-toolbar">
     <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (code, key) ..." }}" aria-label="{{ t "Search" }}">
     <button id="reload" type="button">{{ t "Refresh" }}</button>
@@ -14,23 +14,4 @@
   <div id="list" data-studio-list class="shop-list">{{ t "Loading discounts…" }}</div>
 </section>
 {{template "settings-dialog" .}}
-{{end}}
-
-{{define "settings-dialog"}}
-<div id="settings-dialog" class="studio-modal-backdrop studio-modal-hidden" hidden>
-  <div class="studio-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
-    <header class="studio-modal-header">
-      <h2 id="dlg-title">{{ t "Edit" }}</h2>
-      <button id="dlg-close" type="button" class="studio-modal-close" aria-label="{{ t "Close" }}"><span class="material-symbol" aria-hidden="true">close</span></button>
-    </header>
-    <div class="studio-modal-body modal-form">
-      <p id="dlg-meta" class="muted"></p>
-      <div id="dlg-body"></div>
-    </div>
-    <footer class="studio-modal-footer">
-      <button id="dlg-cancel" type="button">{{ t "Cancel" }}</button>
-      <button id="dlg-save" type="button" class="primary">{{ t "Save" }}</button>
-    </footer>
-  </div>
-</div>
 {{end}}

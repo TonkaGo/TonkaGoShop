@@ -2,116 +2,125 @@ package tonkagoshop
 
 import (
 	"bytes"
-	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"cmp"
+	"encoding/json"
 	"html/template"
 	"io/fs"
 	"net/http"
 	"os"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
+	"github.com/TonkaGo/TonkaGoCore/bundle"
 	shopadmin "github.com/TonkaGo/TonkaGoShop/admin"
+	"github.com/TonkaGo/TonkaGoShop/shop"
 )
 
 type shopAdminPageData struct {
 	Version string
-	// OrderDocumentID exposes TONKAGO_SHOP_ORDER_DOCUMENT_ID to the
-	// admin pages (tracking mail recipient document).
-	OrderDocumentID int64
+	Section section
+	Tabs    []section
+	// Texts is the JSON dictionary of the admin script.
+	Texts template.JS
 }
 
-func orderDocumentID() int64 {
-	id, err := strconv.ParseInt(strings.TrimSpace(os.Getenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID")), 10, 64)
-	if err != nil || id < 1 {
-		return 0
+// scriptTextPattern matches the t("...") literals of the admin script.
+var scriptTextPattern = regexp.MustCompile(`\bt\(("(?:[^"\\]|\\.)*")`)
+
+// adminScriptTexts lists the English texts used in admin.js.
+var adminScriptTexts = sync.OnceValue(func() []string {
+	script, err := fs.ReadFile(shopadmin.Files, "static/admin.js")
+	if err != nil {
+		panic(err)
 	}
-	return id
+	var texts []string
+	for _, match := range scriptTextPattern.FindAllSubmatch(script, -1) {
+		var text string
+		if err := json.Unmarshal(match[1], &text); err != nil {
+			panic(err)
+		}
+		texts = append(texts, text)
+	}
+	return texts
+})
+
+// scriptDictionary translates the admin script texts for one user.
+func scriptDictionary(t func(string) string) (template.JS, error) {
+	dictionary := map[string]string{}
+	for _, text := range adminScriptTexts() {
+		dictionary[text] = t(text)
+	}
+	// json.Marshal escapes <, > and &, so no text can close the script tag.
+	data, err := json.Marshal(dictionary)
+	return template.JS(data), err
 }
 
 func serveAdmin(w http.ResponseWriter, r *http.Request) {
+	t := bundle.Translator(r)
 	// One shop installation owns a single shared catalog. Bind it to a
 	// trusted deployment setting, never a client-selected site.
-	if caller, ok := bundle.RequestAccess(r); ok && !caller.HasSiteKey("shop.manage", os.Getenv("TONKAGO_SHOP_SITE_KEY")) {
-		http.Error(w, bundle.Translator(r)("Access denied."), http.StatusForbidden)
+	caller, ok := bundle.RequestAccess(r)
+	if ok && !caller.HasSiteKey(permissionManage, os.Getenv(shop.SiteKeyEnv)) {
+		http.Error(w, t("Access denied."), http.StatusForbidden)
 		return
 	}
-	path := r.URL.Path
-	if path == "/admin/plugins/shop/studio-module.js" {
-		data, err := fs.ReadFile(shopadmin.Files, "static/studio-module.js")
-		if err != nil {
-			http.Error(w, bundle.Translator(r)("Could not load module."), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		_, _ = w.Write(data)
-		return
-	}
-	if strings.HasSuffix(path, "/static/shop.css") {
-		data, err := fs.ReadFile(shopadmin.Files, "static/shop.css")
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		_, _ = w.Write(data)
-		return
-	}
-	if strings.HasSuffix(path, "/static/admin.js") {
-		data, err := fs.ReadFile(shopadmin.Files, "static/admin.js")
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		_, _ = w.Write(data)
-		return
-	}
-
-	templateName := "overview.html"
+	path := strings.Trim(strings.TrimPrefix(r.URL.Path, adminRoute), "/")
 	switch {
-	case strings.HasSuffix(path, "/products"):
-		templateName = "products.html"
-	case strings.HasSuffix(path, "/orders") || strings.Contains(path, "/orders/"):
-		templateName = "orders.html"
-	case strings.HasSuffix(path, "/reservations"):
-		templateName = "reservations.html"
-	case strings.HasSuffix(path, "/shipping"):
-		templateName = "shipping.html"
-	case strings.HasSuffix(path, "/discounts"):
-		templateName = "discounts.html"
-	case strings.HasSuffix(path, "/customers"):
-		templateName = "customers.html"
-	case strings.HasSuffix(path, "/payments"):
-		templateName = "payments.html"
-	case strings.HasSuffix(path, "/currencies"):
-		templateName = "currencies.html"
-	case strings.HasSuffix(path, "/redemptions"):
-		templateName = "redemptions.html"
+	case path == "static/shop.css":
+		serveStatic(w, "shop.css", "text/css; charset=utf-8")
+		return
+	case path == "static/admin.js":
+		serveStatic(w, "admin.js", "text/javascript; charset=utf-8")
+		return
+	case strings.HasPrefix(path, "api/"):
+		serveAPI(w, r, caller, ok, strings.TrimPrefix(path, "api/"))
+		return
 	}
-
-	t := bundle.Translator(r)
-	lang := func() string {
-		if lang := r.Header.Get("X-Tonkago-Language"); lang != "" {
-			return lang
+	// One order opens in the list.
+	if id, found := strings.CutPrefix(path, "orders/"); found {
+		if _, err := strconv.ParseInt(id, 10, 64); err == nil {
+			path = "orders"
 		}
-		return "en"
 	}
+	index := slices.IndexFunc(sections, func(entry section) bool { return entry.Key == path })
+	if index < 0 {
+		http.NotFound(w, r)
+		return
+	}
+	current := sections[index]
+	lang := func() string { return cmp.Or(r.Header.Get("X-Tonkago-Language"), "en") }
 	w.Header().Set("Cache-Control", "private, no-store")
 	tmpl, err := template.New("layout.html").Funcs(template.FuncMap{"t": t, "lang": lang}).ParseFS(shopadmin.Files,
-		"templates/layout.html",
-		"templates/"+templateName,
+		"templates/layout.html", "templates/dialog.html", "templates/"+current.template(),
 	)
 	if err != nil {
-		http.Error(w, bundle.Translator(r)("Could not load template."), http.StatusInternalServerError)
+		http.Error(w, t("Could not load template."), http.StatusInternalServerError)
 		return
 	}
-
+	texts, err := scriptDictionary(t)
+	if err != nil {
+		http.Error(w, t("Could not render template."), http.StatusInternalServerError)
+		return
+	}
 	var output bytes.Buffer
-	data := shopAdminPageData{Version: BundleManifest.Version, OrderDocumentID: orderDocumentID()}
+	data := shopAdminPageData{Version: BundleManifest.Version, Texts: texts, Section: current, Tabs: sections}
 	if err := tmpl.ExecuteTemplate(&output, "layout.html", data); err != nil {
-		http.Error(w, bundle.Translator(r)("Could not render template."), http.StatusInternalServerError)
+		http.Error(w, t("Could not render template."), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write(output.Bytes())
+}
+
+func serveStatic(w http.ResponseWriter, name, contentType string) {
+	data, err := fs.ReadFile(shopadmin.Files, "static/"+name)
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	_, _ = w.Write(data)
 }

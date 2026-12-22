@@ -3,9 +3,11 @@ package shop
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -139,13 +141,6 @@ func testProduct() *site.Object {
 	return &site.Object{
 		ID: 3, Key: "bohne-250g", Path: "/shop/bohne-250g", ClassKey: classProduct,
 		Data: map[string]any{"title": "Tonka-Bohne 250g", "price": "24.50"},
-	}
-}
-
-func testProductNewFields() *site.Object {
-	return &site.Object{
-		ID: 3, Key: "bohne-250g", Path: "/shop/bohne-250g", ClassKey: classProduct,
-		Data: map[string]any{"title": "Tonka-Bohne 250g", "prices": map[string]any{"CHF": "24.50"}},
 	}
 }
 
@@ -419,14 +414,27 @@ func TestOrderDocumentPerLanguage(t *testing.T) {
 
 func TestRegistrationsShape(t *testing.T) {
 	registrations := Registrations()
-	if len(registrations) != 6 {
-		t.Fatalf("registrations = %d", len(registrations))
+	forms := map[string]bool{}
+	for _, registration := range registrations {
+		forms[registration.Template] = registration.Form != nil
 	}
-	if registrations[2].Form == nil {
-		t.Fatalf("checkout registration carries no form")
+	want := map[string]bool{
+		templateCatalog: false, templateProduct: true, templateCheckout: true, templateCart: true,
+		templateConfirm: true, templateInvoice: false, templateRental: true,
 	}
-	if registrations[3].Form == nil || registrations[4].Form == nil {
-		t.Fatalf("cart/confirm registrations carry no form")
+	if !maps.Equal(forms, want) {
+		t.Fatalf("forms = %v, want %v", forms, want)
+	}
+}
+
+func TestBrickCartPathStaysOnTheWebsite(t *testing.T) {
+	for path, want := range map[string]bool{
+		"../warenkorb": true, "/en/shop/cart": true, "": false, "//evil.test": false, "https://evil.test": false,
+		"javascript:alert(1)": false, `/\evil.test`: false, "/\t/evil.test": false,
+	} {
+		if got := localPath(path); got != want {
+			t.Errorf("%q = %v, want %v", path, got, want)
+		}
 	}
 }
 
@@ -1160,5 +1168,64 @@ func TestRelatedProducts(t *testing.T) {
 	related = relatedProducts(context.Background(), objects, "a")
 	if len(related) != 1 || related[0].Object.Key != "d" {
 		t.Fatalf("editorial related = %+v, want [d]", related)
+	}
+}
+
+func TestCategoryIncludesTheCategoriesBelow(t *testing.T) {
+	tree := []CategoryView{{ID: 4, Key: "gear", Children: []CategoryView{{ID: 5, Key: "packs"}}}, {ID: 6, Key: "trips"}}
+	product := func(categories any) site.Object {
+		return site.Object{Data: map[string]any{"categories": categories}}
+	}
+	relation := func(id any) []any { return []any{map[string]any{"type": "object", "id": id}} }
+	for name, item := range map[string]struct {
+		value       any
+		gear, packs bool
+	}{
+		"relation": {relation(float64(5)), true, true}, "number": {relation(json.Number("4")), true, false},
+		"other": {relation(int64(6)), false, false}, "key": {[]any{"packs"}, true, true},
+		"text": {"trips, packs", true, true}, "empty": {nil, false, false}, "broken": {relation(nil), false, false},
+	} {
+		if got := objectHasCategory(product(item.value), categoryRefs(tree, "gear", false)); got != item.gear {
+			t.Errorf("%s in gear = %v", name, got)
+		}
+		if got := objectHasCategory(product(item.value), categoryRefs(tree, "packs", false)); got != item.packs {
+			t.Errorf("%s in packs = %v", name, got)
+		}
+	}
+}
+
+// The order button needs the address of the product, also of a variant.
+func TestProductPageNamesTheProductForTheForm(t *testing.T) {
+	objects := &objectsFake{products: map[string]*site.Object{"/shop/bohne-250g": testProduct()}}
+	data, err := productPage(context.Background(), site.DocumentRequest{Objects: objects, Query: url.Values{"product": {" bohne-250g/ "}}})
+	if err != nil || data["Slug"] != "bohne-250g" {
+		t.Fatalf("slug = %v, %v", data["Slug"], err)
+	}
+}
+
+func TestBillingAddressMustBeComplete(t *testing.T) {
+	order := func(extra url.Values) map[string]string {
+		values := url.Values{
+			"product": {"bohne-250g"}, "quantity": {"1"}, "name": {"Maria"}, "email": {"maria@example.test"},
+			"address_street": {"Musterweg"}, "address_zip": {"3011"}, "address_city": {"Bern"},
+		}
+		maps.Copy(values, extra)
+		_, problems, err := parseCheckout(&objectsFake{products: map[string]*site.Object{"/shop/bohne-250g": testProduct()}}, values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return problems
+	}
+	if problems := order(nil); len(problems) != 0 {
+		t.Fatalf("without a billing address = %v", problems)
+	}
+	if problems := order(url.Values{"billing_street": {"Postgasse"}, "billing_zip": {"3000"}}); problems["billing_city"] == "" {
+		t.Fatalf("without a city = %v", problems)
+	}
+	if problems := order(url.Values{"billing_name": {"Example Ltd"}}); problems["billing_street"] == "" {
+		t.Fatalf("only a name = %v", problems)
+	}
+	if problems := order(url.Values{"billing_address": {"Postgasse 1, 3000 Bern"}}); len(problems) != 0 {
+		t.Fatalf("one line = %v", problems)
 	}
 }

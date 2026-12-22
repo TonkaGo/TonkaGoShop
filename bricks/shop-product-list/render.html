@@ -1,18 +1,23 @@
 {{ $limit := 100 }}
 {{ if .limit }}{{ $limit = .limit }}{{ end }}
 {{ $opts := dict "per_page" $limit "order" "title asc" }}
-{{ if .category }}{{ $opts = dict "per_page" $limit "order" "title asc" "categories" .category }}{{ end }}
+{{ $category := "" }}{{ $categoryID := "" }}
+{{ if .category }}{{ $category = print .category }}{{ with .Doc.Object.ByPath (print "/shop-kategorien/" .category) }}{{ $categoryID = print .ID }}{{ end }}{{ end }}
 {{ $products := .Doc.Object.List "shop_product" $opts }}
-<div class="tonkago-shop-product-list">
-  {{ if .heading }}<h2>{{ .Doc.Editable.Input "heading" (dict "placeholder" "Products") }}</h2>{{ end }}
-  {{ if .intro }}<div>{{ .Doc.Editable.Wysiwyg "intro" }}</div>{{ end }}
-  {{ if $products.Items }}
-    <ul>
+{{ $page := .Action.Links.Product }}
+<link rel="stylesheet" href="/b/shop/shop.css">
+<div class="tonkago-shop-product-list shop-inline">
+  {{ if or .heading .editmode }}<h2>{{ .Doc.Editable.Input "heading" (dict "placeholder" "Products") }}</h2>{{ end }}
+  {{ if or .intro .editmode }}<div>{{ .Doc.Editable.Wysiwyg "intro" }}</div>{{ end }}
+  {{ if and $products.Items $page }}
+    <ul class="shop-grid">
       {{ range $products.Items }}
         {{/* Same rule as the catalog: no variants (they lie below their product) and no
              products for single customers, groups or countries. */}}
         {{ if and (eq .Path (print "/shop/" .Key)) (not .Data.countries) (or (not .Data.visible_target) (eq .Data.visible_target "all")) }}
-          <li><a href="../produkt?product={{ .Key }}">{{ .Localized "title" }}</a></li>
+          {{ $show := not $category }}
+          {{ if $category }}{{ range .Data.categories }}{{ $ref := print . }}{{ if contains $ref "map[" }}{{ $ref = print .id }}{{ end }}{{ if or (eq $ref $category) (eq $ref $categoryID) }}{{ $show = true }}{{ end }}{{ end }}{{ end }}
+          {{ if $show }}<li class="shop-card is-text"><a href="{{ $page }}?product={{ .Key }}"><strong>{{ .Localized "title" }}</strong>{{ with .Localized "teaser" }}<span class="shop-muted">{{ . }}</span>{{ end }}</a></li>{{ end }}
         {{ end }}
       {{ end }}
     </ul>

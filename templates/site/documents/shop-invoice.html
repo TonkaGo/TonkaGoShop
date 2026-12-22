@@ -1,0 +1,28 @@
+{{ define "content" }}
+<link rel="stylesheet" href="/b/shop/shop.css">
+<script src="/b/shop/shop.js" defer></script>
+<section class="shop-section shop-invoice">
+  {{ if or .Controller.Valid .Doc.Editmode }}
+  <div class="shop-seller">{{ .Doc.Editable.Wysiwyg "seller" (dict "placeholder" "Company, address, VAT number") }}</div>
+  {{ with .Controller.View }}
+  <div class="shop-facts">
+    <p class="shop-lines">{{ if .Billing }}{{ if .BillingName }}{{ .BillingName }}{{ else }}{{ .Name }}{{ end }}
+{{ .Billing }}{{ else }}{{ if .Company }}{{ .Company }}
+{{ end }}{{ .Name }}
+{{ .Address }}{{ end }}</p>
+    <dl><div><dt>{{ $.Doc.Translation.Translate "Order number" "shop" }}</dt><dd>{{ .Number }}</dd></div>{{ if .Date }}<div><dt>{{ $.Doc.Translation.Translate "Date" "shop" }}</dt><dd>{{ .Date }}</dd></div>{{ end }}</dl>
+  </div>
+  <h1>{{ $.Doc.Translation.Translate "Invoice" "shop" }} {{ .Number }}</h1>
+  <table class="shop-table"><thead><tr><th>{{ $.Doc.Translation.Translate "Product" "shop" }}</th><th>{{ $.Doc.Translation.Translate "Quantity" "shop" }}</th><th>{{ $.Doc.Translation.Translate "Unit price" "shop" }}</th><th>{{ $.Doc.Translation.Translate "Amount" "shop" }}</th></tr></thead>
+    <tbody>{{ range .Items }}<tr><td>{{ .Title }}{{ if .Discounts }}<br><em>{{ .Discounts }}</em>{{ end }}</td><td>{{ .Quantity }}</td><td>{{ .UnitFormat }}</td><td>{{ .TotalFormat }}</td></tr>{{ end }}</tbody>
+    {{ if .Total }}<tfoot>{{ if .Goods }}<tr><td colspan="3">{{ $.Doc.Translation.Translate "Subtotal" "shop" }}</td><td>{{ .Goods }}</td></tr>{{ end }}{{ if .ShippingTitle }}<tr><td colspan="3">{{ $.Doc.Translation.Translate "Shipping" "shop" }}: {{ .ShippingTitle }}</td><td>{{ .Shipping }}</td></tr>{{ end }}
+      <tr class="is-total"><th colspan="3" scope="row">{{ $.Doc.Translation.Translate "Total" "shop" }}</th><td>{{ .Total }}</td></tr>
+      {{ range .Taxes }}<tr class="shop-muted"><td colspan="3">{{ $.Doc.Translation.Translate "incl. {rate} % VAT" "shop" (dict "rate" .Rate) }}</td><td>{{ .Format }}</td></tr>{{ end }}</tfoot>{{ end }}
+    </table>
+  <p>{{ $.Doc.Translation.Translate "Payment" "shop" }}: {{ .Payment }}{{ if .PaymentNote }}. {{ .PaymentNote }}{{ end }}</p>
+  {{ end }}
+  <div>{{ .Doc.Editable.Wysiwyg "payment_info" (dict "placeholder" "Bank details and payment terms") }}</div>
+  {{ with .Controller.Back }}<p class="shop-actions"><button type="button" class="shop-button" data-shop-print>{{ $.Doc.Translation.Translate "Print or save as PDF" "shop" }}</button> <a href="{{ . }}">{{ $.Doc.Translation.Translate "Back to the order" "shop" }}</a></p>{{ end }}
+  {{ else }}<h1>{{ $.Doc.Translation.Translate "Invoice" "shop" }}</h1><p>{{ $.Doc.Translation.Translate "This confirmation link is invalid or has expired." "shop" }}</p>{{ end }}
+</section>
+{{ end }}

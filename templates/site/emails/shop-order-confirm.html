@@ -1,25 +1,29 @@
 <!doctype html>
 {{ $language := "en" }}{{ with .Document }}{{ with .Language }}{{ $language = . }}{{ end }}{{ end }}<html lang="{{ $language }}">
-<head><meta charset="utf-8"><title>{{ .Subject }}</title></head>
-<body>
-<h2>{{ $.Doc.Translation.Translate "Thank you for your order" "shop" }}</h2>
-<p>{{ if .Data.Name }}{{ $.Doc.Translation.Translate "Hello {name}," "shop" (dict "name" .Data.Name) }}{{ else }}{{ $.Doc.Translation.Translate "Dear customer," "shop" }}{{ end }}</p>
-<p>{{ $.Doc.Translation.Translate "We have received your order:" "shop" }}</p>
-{{ if .Data.CartItems }}<p>{{ $.Doc.Translation.Translate "Your items:" "shop" }}</p>
-<pre>{{ .Data.CartItems }}</pre>{{ end }}
-<ul>
-  <li>{{ $.Doc.Translation.Translate "Product" "shop" }}: {{ .Data.Product }}</li>
-  <li>{{ $.Doc.Translation.Translate "Quantity" "shop" }}: {{ .Data.Quantity }}</li>
-  <li>{{ $.Doc.Translation.Translate "Unit price" "shop" }}: {{ if .Data.UnitPrice }}{{ .Data.UnitPrice }}{{ else }}CHF {{ .Data.Price }}{{ end }}</li>
-  <li>{{ $.Doc.Translation.Translate "Total price" "shop" }}: {{ .Data.Price }}</li>
-  {{ if .Data.Discounts }}<li>{{ $.Doc.Translation.Translate "Discounts" "shop" }}: {{ .Data.Discounts }}</li>{{ end }}
-  {{ if .Data.Code }}<li>{{ $.Doc.Translation.Translate "Discount code" "shop" }}: {{ .Data.Code }}</li>{{ end }}
-  {{ if .Data.ShippingMethod }}<li>{{ $.Doc.Translation.Translate "Shipping" "shop" }}: {{ .Data.ShippingMethod }} ({{ .Data.ShippingPrice }})</li>{{ end }}
-  {{ if .Data.Payment }}<li>{{ $.Doc.Translation.Translate "Payment" "shop" }}: {{ .Data.Payment }}</li>{{ end }}
-  {{ if .Data.BillingAddress }}<li>{{ $.Doc.Translation.Translate "Billing address" "shop" }}: {{ .Data.BillingAddress }}</li>{{ end }}
-  <li>{{ $.Doc.Translation.Translate "Order number" "shop" }}: {{ .Data.OrderID }}</li>
-</ul>
-{{ if .Data.ConfirmLink }}<p>{{ $.Doc.Translation.Translate "Please confirm your order:" "shop" }} <a href="{{ .Data.ConfirmLink }}">{{ .Data.ConfirmLink }}</a></p>{{ end }}
-<p>{{ $.Doc.Translation.Translate "Your shop team" "shop" }}</p>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{{ .Subject }}</title></head>
+<body style="margin:0;padding:0;background-color:#f6f3ec;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f6f3ec"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;"><tr><td style="padding:28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;color:#2b2622;">
+<h1 style="margin:0 0 16px;font-size:24px;line-height:30px;">{{ $.Doc.Translation.Translate "Thank you for your order" "shop" }}</h1>
+<p style="margin:0 0 16px;">{{ if .Data.Name }}{{ $.Doc.Translation.Translate "Hello {name}," "shop" (dict "name" .Data.Name) }}{{ else }}{{ $.Doc.Translation.Translate "Dear customer," "shop" }}{{ end }}</p>
+<p style="margin:0 0 16px;">{{ $.Doc.Translation.Translate "We have received your order:" "shop" }}</p>
+<p style="margin:0 0 16px;"><strong>{{ $.Doc.Translation.Translate "Order number" "shop" }}: {{ if .Data.Number }}{{ .Data.Number }}{{ else }}{{ .Data.OrderID }}{{ end }}</strong></p>
+{{ if .Data.Items }}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+{{ range .Data.Items }}<tr><td valign="top" style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;">{{ .Quantity }} × {{ .Title }}{{ if .Discounts }}<br><span style="color:#6d655c;">{{ .Discounts }}</span>{{ end }}</td><td align="right" valign="top" style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;">{{ .TotalFormat }}</td></tr>
+{{ end }}{{ if .Data.ShippingMethod }}<tr><td style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;">{{ $.Doc.Translation.Translate "Shipping" "shop" }}: {{ .Data.ShippingMethod }}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;">{{ .Data.ShippingPrice }}</td></tr>{{ end }}
+<tr><td style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;"><strong>{{ $.Doc.Translation.Translate "Total" "shop" }}</strong></td><td align="right" style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;"><strong>{{ .Data.Price }}</strong></td></tr>
+{{ range .Data.Taxes }}<tr><td style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;">{{ $.Doc.Translation.Translate "incl. {rate} % VAT" "shop" (dict "rate" .Rate) }}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;">{{ .Format }}</td></tr>{{ end }}
+</table>{{ else }}<p style="margin:0 0 16px;">{{ .Data.Quantity }} × {{ .Data.Product }}: {{ .Data.Price }}</p>{{ end }}
+{{ if .Data.Code }}<p style="margin:16px 0 0;">{{ $.Doc.Translation.Translate "Discount code" "shop" }}: {{ .Data.Code }}</p>{{ end }}
+{{ if or .Data.PaymentLabel .Data.Payment }}<p style="margin:16px 0 0;"><strong>{{ $.Doc.Translation.Translate "Payment" "shop" }}</strong>: {{ .Data.PaymentLabel }}{{ if .Data.Payment }}<br>{{ .Data.Payment }}{{ end }}</p>{{ end }}
+{{ if .Data.Address }}<p style="margin:16px 0 0;white-space:pre-line;"><strong>{{ $.Doc.Translation.Translate "Delivery address" "shop" }}</strong><br>{{ .Data.Address }}</p>{{ end }}
+{{ if .Data.BillingAddress }}<p style="margin:16px 0 0;white-space:pre-line;"><strong>{{ $.Doc.Translation.Translate "Billing address" "shop" }}</strong><br>{{ .Data.BillingAddress }}</p>{{ end }}
+{{ if .Data.ConfirmLink }}<p style="margin:20px 0 0;">{{ $.Doc.Translation.Translate "Please confirm your order:" "shop" }}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;"><tr><td bgcolor="#30241b" style="padding:12px 22px;"><a href="{{ .Data.ConfirmLink }}" style="font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">{{ $.Doc.Translation.Translate "Confirm order" "shop" }}</a></td></tr></table>
+<p style="margin:0 0 16px;font-size:13px;line-height:20px;color:#6d655c;word-break:break-all;">{{ .Data.ConfirmLink }}</p>
+{{ end }}
+<p style="margin:24px 0 0;">{{ $.Doc.Translation.Translate "Your shop team" "shop" }}</p>
+</td></tr></table>
+</td></tr></table>
 </body>
 </html>

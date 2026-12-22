@@ -3,6 +3,22 @@
   var CSRF = null;
   var API = "/admin/api/v1";
 
+  // UI texts: English source -> language of the current user, rendered by
+  // the layout into #shop-texts before this script.
+  var TEXTS = (function () {
+    try { return JSON.parse(document.getElementById("shop-texts").textContent) || {}; }
+    catch (e) { return {}; }
+  })();
+  var LANG = document.documentElement.lang || "en";
+  var LOCALE = LANG === "de" ? "de-CH" : LANG;
+  // t translates an English text and fills its {name} placeholders.
+  function t(text, vars) {
+    var out = Object.prototype.hasOwnProperty.call(TEXTS, text) && TEXTS[text] ? TEXTS[text] : text;
+    return out.replace(/\{(\w+)\}/g, function (match, name) {
+      return vars && Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match;
+    });
+  }
+
   function el(sel) { return document.querySelector(sel); }
   function notice(msg, kind) {
     var n = el("#notice");
@@ -28,7 +44,7 @@
   function countryName(code) {
     try {
       if (!countryDisplayNames) {
-        countryDisplayNames = new Intl.DisplayNames(["de", "en"], { type: "region" });
+        countryDisplayNames = new Intl.DisplayNames([LANG, "en"], { type: "region" });
       }
       var name = countryDisplayNames.of(code);
       if (name && name !== code) return name;
@@ -83,8 +99,8 @@
     var search = document.createElement("input");
     search.type = "search";
     search.className = "country-picker-search-input";
-    search.placeholder = "Land suchen…";
-    search.setAttribute("aria-label", "Land auswählen");
+    search.placeholder = t("Search country…");
+    search.setAttribute("aria-label", t("Select country"));
     search.setAttribute("autocomplete", "off");
     var toggle = document.createElement("button");
     toggle.type = "button";
@@ -110,7 +126,7 @@
       } else {
         var ph = document.createElement("span");
         ph.className = "country-picker-placeholder";
-        ph.textContent = "Land wählen";
+        ph.textContent = t("Choose country");
         field.appendChild(ph);
       }
       field.appendChild(search);
@@ -163,7 +179,7 @@
       if (!options.length) {
         var li = document.createElement("li");
         li.className = "country-picker-empty muted";
-        li.textContent = "Keine Länder gefunden.";
+        li.textContent = t("No countries found.");
         list.appendChild(li);
         return;
       }
@@ -258,6 +274,7 @@
   // legacy free-text field keeps the formatted one-liner.
   function formatAddressParts(parts) {
     var lines = [];
+    // Stored value: same wording as shop/address.go, not translated.
     if (parts.postal_box) lines.push("Postfach " + parts.postal_box);
     else if (parts.street) lines.push(parts.street + (parts.house_number ? " " + parts.house_number : ""));
     var city = ((parts.zip || "") + " " + (parts.city || "")).trim();
@@ -308,22 +325,22 @@
       container.appendChild(labelEl);
     }
     var streetRow = row("address-row-street");
-    textField(streetRow, "street", "Strasse", parts.street, true);
-    textField(streetRow, "house_number", "Hausnummer", parts.house_number, false);
-    textField(wrap, "postal_box", "Postfach (optional)", parts.postal_box, true);
+    textField(streetRow, "street", t("Street"), parts.street, true);
+    textField(streetRow, "house_number", t("House number"), parts.house_number, false);
+    textField(wrap, "postal_box", t("P.O. box (optional)"), parts.postal_box, true);
     var cityRow = row("address-row-city");
-    textField(cityRow, "zip", "PLZ", parts.zip, false);
-    textField(cityRow, "city", "Ort", parts.city, true);
+    textField(cityRow, "zip", t("Postcode"), parts.zip, false);
+    textField(cityRow, "city", t("City"), parts.city, true);
     var countryLabel = document.createElement("label");
     countryLabel.className = "address-field";
     var countrySpan = document.createElement("span");
-    countrySpan.textContent = "Land";
+    countrySpan.textContent = t("Country");
     var countrySelect = document.createElement("select");
     countrySelect.name = prefix + "_country";
     countrySelect.className = "address-country-select";
     var empty = document.createElement("option");
     empty.value = "";
-    empty.textContent = "– bitte wählen –";
+    empty.textContent = t("– please choose –");
     countrySelect.appendChild(empty);
     countryOptionsSorted().forEach(function (code) {
       var option = document.createElement("option");
@@ -365,7 +382,7 @@
 
   function countryOptionsSorted() {
     return COUNTRY_CODES.slice().sort(function (a, b) {
-      return countryName(a).localeCompare(countryName(b), "de");
+      return countryName(a).localeCompare(countryName(b), LANG);
     });
   }
   // buildCountryRow renders one country+price row of the shipping
@@ -386,13 +403,13 @@
     var input = document.createElement("input");
     input.type = "number";
     input.className = "country-price-input";
-    input.placeholder = "Preis (Rappen)";
-    input.setAttribute("aria-label", "Preis in Rappen");
+    input.placeholder = t("Price (cents)");
+    input.setAttribute("aria-label", t("Price in cents"));
     input.value = price == null ? "" : String(price);
     input.addEventListener("input", syncHidden);
     var remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "Entfernen";
+    remove.textContent = t("Remove");
     remove.addEventListener("click", function () { row.remove(); syncHidden(); });
     row.appendChild(picker.root);
     row.appendChild(hidden);
@@ -452,14 +469,14 @@
   }
 
   function displayTitle(data, fallback) {
-    var t = data && data.title;
-    if (t && typeof t === "object") {
-      var keys = Object.keys(t).sort();
+    var title = data && data.title;
+    if (title && typeof title === "object") {
+      var keys = Object.keys(title).sort();
       for (var i = 0; i < keys.length; i++) {
-        if (t[keys[i]]) return String(t[keys[i]]);
+        if (title[keys[i]]) return String(title[keys[i]]);
       }
     }
-    if (typeof t === "string" && t) return t;
+    if (typeof title === "string" && title) return title;
     return fallback || "";
   }
   function money(cents, currency) {
@@ -484,7 +501,14 @@
     if (!iso) return "";
     var d = new Date(iso);
     if (isNaN(d)) return String(iso);
-    return d.toLocaleString("de-CH");
+    return d.toLocaleString(LOCALE);
+  }
+
+  // Categories are relations to shop_category; older products hold keys.
+  function categoryNames(items) {
+    var names = {};
+    items.forEach(function (c) { names[c.id] = displayTitle(c.data || {}, c.key); });
+    return names;
   }
 
   function gridAll(cls) {
@@ -528,6 +552,12 @@
     });
   }
 
+  // tableHead opens a table with escaped column titles.
+  function tableHead(titles) {
+    return "<table><thead><tr>" + titles.map(function (title) { return "<th>" + esc(title) + "</th>"; }).join("") +
+      "</tr></thead><tbody>";
+  }
+
   // openObjectBtn renders the "open in studio" icon button for a row.
   // The shop admin runs in a sandboxed iframe WITHOUT allow-popups,
   // so target=_blank links are silently blocked by the browser.
@@ -538,8 +568,8 @@
   function openObjectBtn(id, label) {
     return '<a class="open-object" href="/admin/objects/' + encodeURIComponent(id) +
       '" data-open-object="' + encodeURIComponent(id) +
-      '" title="' + esc(label || "Objekt im Studio öffnen") +
-      '" aria-label="' + esc(label || "Objekt im Studio öffnen") + '">↗</a>';
+      '" title="' + esc(label || t("Open object in Studio")) +
+      '" aria-label="' + esc(label || t("Open object in Studio")) + '">↗</a>';
   }
   function bridgeOpenObject(id) {
     var payload = { kind: "object", id: Number(id) };
@@ -566,11 +596,11 @@
   // Target restriction shared by discounts and payment methods: whom
   // does this rule apply to? "all" everyone, "customer" one customer
   // e-mail, "group" one shop_customer group.
-  var TARGET_KINDS = [["all", "Alle Kunden"], ["customer", "Nur ein Kunde"], ["group", "Nur eine Kundengruppe"]];
+  var TARGET_KINDS = [["all", t("All customers")], ["customer", t("One customer only")], ["group", t("One customer group only")]];
   function targetLabel(target, email, group) {
-    if (target === "customer") return email ? ("Kunde: " + email) : "Nur ein Kunde";
-    if (target === "group") return group ? ("Gruppe: " + group) : "Nur eine Kundengruppe";
-    return "Alle Kunden";
+    if (target === "customer") return email ? t("Customer: {email}", { email: email }) : t("One customer only");
+    if (target === "group") return group ? t("Group: {group}", { group: group }) : t("One customer group only");
+    return t("All customers");
   }
   // Destination-country restriction (Stufe 4): optional ISO codes,
   // empty = everywhere. Shared by Versand (already had it) and
@@ -579,33 +609,60 @@
   function countryField(d) {
     var v = Array.isArray(d.countries) ? d.countries.join(", ")
       : (typeof d.countries === "string" ? d.countries : "");
-    return { name: "countries", label: "Zielländer (kommagetrennt, leer = alle)", value: v, hint: "ISO-Codes, z. B. CH, DE, AT — im Studio als Länder-Selector pflegbar.", parse: function (x) { return x.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } };
+    return { name: "countries", label: t("Destination countries (comma-separated, empty = all)"), value: v, hint: t("ISO codes, e.g. CH, DE, AT — also editable with the country selector in Studio."), parse: function (x) { return x.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } };
   }
 
   function targetFields(d) {
     return [
-      { name: "target", label: "Gilt für", type: "select", options: TARGET_KINDS, value: d.target || "all", hint: "Kunde/Gruppe wird im Checkout über die eingegebene E-Mail aufgelöst." },
-      { name: "customer_email", label: "Kunden-E-Mail (nur bei »Nur ein Kunde«)", value: d.customer_email || "" },
-      { name: "group", label: "Kundengruppe (nur bei »Nur eine Kundengruppe«)", value: d.group || "", hint: "Wird am Kundenobjekt (shop_customer) im Feld Gruppe gepflegt." }
+      { name: "target", label: t("Applies to"), type: "select", options: TARGET_KINDS, value: d.target || "all", hint: t("The checkout finds the customer or group by the e-mail address entered.") },
+      { name: "customer_email", label: t("Customer e-mail (only for “One customer only”)"), value: d.customer_email || "" },
+      { name: "group", label: t("Customer group (only for “One customer group only”)"), value: d.group || "", hint: t("Maintained in the group field of the customer object (shop_customer).") }
     ];
   }
 
   // One-line visibility summary for the products list (Stufe 4):
-  // countries + customer/group target; "alle" when unrestricted.
+  // countries + customer/group target; "all" when unrestricted.
   function visibilityText(d) {
     var parts = [];
     var countries = Array.isArray(d.countries) ? d.countries.join(", ")
       : (typeof d.countries === "string" && d.countries ? d.countries : "");
-    if (countries) parts.push("nur " + countries);
+    if (countries) parts.push(t("only {countries}", { countries: countries }));
     var target = d.visible_target || "all";
-    if (target === "customer") parts.push("nur Kunde " + (d.customer_email || ""));
-    else if (target === "group") parts.push("nur Gruppe " + (d.group || ""));
-    return parts.length ? parts.join("; ") : "alle";
+    if (target === "customer") parts.push(t("only customer {email}", { email: d.customer_email || "" }));
+    else if (target === "group") parts.push(t("only group {group}", { group: d.group || "" }));
+    return parts.length ? parts.join("; ") : t("all");
   }
+
+  // Display names of the stored product types; other values show as stored.
+  var PRODUCT_TYPES = { kauf: t("Purchase"), vermietung: t("Rental"), leistung: t("Service") };
 
   function initProducts() {
     var list = el("#list"), q = el("#q"), pub = el("#published");
-    var rows = [];
+    var rows = [], stock = {};
+    function slugOf(row) { return String(row.path || "").replace(/^\/shop\//, ""); }
+    // What is left after the orders; the product itself keeps its version.
+    function stockEditor(row) {
+      var level = stock[slugOf(row)];
+      if (!level) return stockCell(row.data || {});
+      if (!level.limited) return esc(t("Unlimited"));
+      return '<button type="button" data-stock="' + row.id + '"' + (level.available <= 3 ? ' class="stock-low"' : "") + ' title="' + esc(t("Change the available quantity")) + '">' + esc(level.available) + "</button>";
+    }
+    function changeStock(row) {
+      var level = stock[slugOf(row)];
+      var text = window.prompt(t("Available quantity of “{name}”:", { name: displayTitle(row.data, row.key) }), String(level.available));
+      if (text === null) return;
+      if (!/^\d{1,7}$/.test(text.trim())) return notice(t("Please check the input."), "error");
+      shopApi("stock", { product: slugOf(row), available: Number(text) }).then(function () {
+        level.available = Number(text);
+        render();
+        notice(t("Stock saved."), "success");
+      }).catch(function (e) { notice(e.message, "error"); });
+    }
+    var categories = {};
+    function categoryText(value) {
+      if (!Array.isArray(value)) return listText(value);
+      return value.map(function (c) { return c && typeof c === "object" ? categories[c.id] || c.id : c; }).join(", ");
+    }
     function render() {
       var term = (q.value || "").toLowerCase();
       var shown = rows.filter(function (r) {
@@ -616,11 +673,10 @@
         return hay.indexOf(term) >= 0;
       });
       if (!shown.length) {
-        list.innerHTML = '<p class="muted">Keine Produkte gefunden.</p>';
+        list.innerHTML = '<p class="muted">' + esc(t("No products found.")) + "</p>";
         return;
       }
-      var html = "<table><thead><tr><th>Produkt</th><th>Typ</th><th>Preis</th>" +
-        "<th>Bestand</th><th>Sichtbarkeit</th><th>Kategorien</th><th>Status</th><th></th></tr></thead><tbody>";
+      var html = tableHead([t("Product"), t("Type"), t("Price"), t("Stock"), t("Visibility"), t("Categories"), t("Status"), ""]);
       shown.forEach(function (r) {
         var d = r.data || {};
         var price = money(d.price, (d.currency || "CHF"));
@@ -630,28 +686,33 @@
         html += "<tr>" +
           "<td><strong>" + esc(displayTitle(d, r.key)) + "</strong><br>" +
             '<span class="muted">/' + esc(slug) + " &middot; " + esc(r.path || "") + "</span></td>" +
-          "<td>" + esc(d.product_type || "kauf") + "</td>" +
+          "<td>" + esc(PRODUCT_TYPES[d.product_type || "kauf"] || d.product_type) + "</td>" +
           "<td>" + esc(price) + eur + "</td>" +
-          "<td>" + stockCell(d) + "</td>" +
+          "<td>" + stockEditor(r) + "</td>" +
           "<td>" + esc(visibilityText(d)) + "</td>" +
-          "<td>" + esc(listText(d.categories)) + "</td>" +
-          "<td>" + (r.published ? badge("ver\u00f6ffentlicht", "pub") : badge("Entwurf", "draft")) + "</td>" +
-          '<td>' + openObjectBtn(r.id, "Produkt im Studio öffnen") + ' <button type="button" data-pub="' + r.id + '">' +
-            (r.published ? "Zur&uuml;ckziehen" : "Ver&ouml;ffentlichen") + "</button></td>" +
+          "<td>" + esc(categoryText(d.categories)) + "</td>" +
+          "<td>" + (r.published ? badge(t("published"), "pub") : badge(t("Draft"), "draft")) + "</td>" +
+          '<td>' + openObjectBtn(r.id, t("Open product in Studio")) + ' <button type="button" data-pub="' + r.id + '">' +
+            esc(r.published ? t("Unpublish") : t("Publish")) + "</button></td>" +
           "</tr>";
       });
       html += "</tbody></table>";
       list.innerHTML = html;
+      list.querySelectorAll("[data-stock]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          changeStock(rows.filter(function (r) { return String(r.id) === btn.getAttribute("data-stock"); })[0]);
+        });
+      });
       list.querySelectorAll("[data-pub]").forEach(function (btn) {
         btn.addEventListener("click", function () {
           var id = btn.getAttribute("data-pub");
           var row = rows.filter(function (r) { return String(r.id) === id; })[0];
           btn.disabled = true;
           publishAction(id, !row.published).then(function () {
-            notice(row.published ? "Produkt zur&uuml;ckgezogen." : "Produkt ver&ouml;ffentlicht.", "success");
+            notice(row.published ? t("Product unpublished.") : t("Product published."), "success");
             load();
           }).catch(function (e) {
-            notice("Ver&ouml;ffentlichungsstatus nicht gesetzt: " + e.message, "error");
+            notice(t("Could not change the publication status: {error}", { error: e.message }), "error");
             btn.disabled = false;
           });
         });
@@ -659,13 +720,16 @@
     }
     function load() {
       clearNotice();
-      list.textContent = "Lade Produkte \u2026";
-      gridAll("shop_product").then(function (items) {
-        rows = items;
+      list.textContent = t("Loading products…");
+      Promise.all([gridAll("shop_product"), shopApi("stock"), gridAll("shop_category")]).then(function (answers) {
+        categories = categoryNames(answers[2]);
+        rows = answers[0];
+        stock = {};
+        answers[1].stock.forEach(function (level) { stock[level.product] = level; });
         render();
       }).catch(function (e) {
         list.innerHTML = "";
-        notice("Produkte konnten nicht geladen werden: " + e.message, "error");
+        notice(t("Could not load products: {error}", { error: e.message }), "error");
       });
     }
     el("#reload").addEventListener("click", load);
@@ -675,11 +739,12 @@
   }
 
   var ORDER_STATUSES = {
-    requested: "Angefragt",
-    confirmed: "Best\u00e4tigt",
-    paid: "Bezahlt",
-    shipped: "Versandt",
-    cancelled: "Abgebrochen"
+    requested: t("Requested"),
+    confirmed: t("Confirmed"),
+    paid: t("Paid"),
+    shipped: t("Shipped"),
+    cancelled: t("Canceled"),
+    refunded: t("Refunded")
   };
   function statusBadge(s) {
     if (s === "open") s = "requested";
@@ -741,15 +806,15 @@
   }
   function positionsTableHtml(d) {
     var positions = orderPositions(d);
-    if (!positions.length) return '<p class="muted">Keine Positionen.</p>';
-    var html = '<table class="order-positions-table"><thead><tr>' +
-      "<th>Produkt</th><th>Menge</th><th>Stückpreis</th><th>Betrag</th></tr></thead><tbody>";
+    if (!positions.length) return '<p class="muted">' + esc(t("No items.")) + "</p>";
+    var html = tableHead([t("Product"), t("Quantity"), t("Unit price"), t("Amount")])
+      .replace("<table>", '<table class="order-positions-table">');
     positions.forEach(function (pos) {
-      var label = pos.title || pos.product;
+      var label = "<strong>" + esc(pos.title || pos.product) + "</strong>";
       if (pos.product && pos.title && pos.product !== pos.title) {
         label += ' <span class="muted">(' + esc(pos.product) + ")</span>";
       }
-      html += "<tr><td><strong>" + esc(label) + "</strong>" +
+      html += "<tr><td>" + label +
         (pos.discounts ? '<br><em class="muted">' + esc(pos.discounts) + "</em>" : "") + "</td>" +
         "<td>" + esc(pos.quantity != null ? pos.quantity : "") + "</td>" +
         "<td>" + esc(money(pos.unit, d.currency)) + "</td>" +
@@ -758,12 +823,12 @@
     html += "</tbody>";
     var ship = d.shipping_price != null && d.shipping_price !== "" ? Number(d.shipping_price) : 0;
     if (!isNaN(ship) && ship > 0) {
-      html += '<tfoot><tr><td colspan="3">Versand' +
+      html += '<tfoot><tr><td colspan="3">' + esc(d.shipping_title || t("Shipping")) +
         (d.shipping_method ? ' <span class="muted">(' + esc(d.shipping_method) + ")</span>" : "") +
         "</td><td>" + esc(money(ship, d.currency)) + "</td></tr>";
     }
     var total = orderTotal(d);
-    html += '<tfoot><tr><th colspan="3">Gesamt</th><th>' +
+    html += (ship > 0 ? "" : "<tfoot>") + '<tr><th colspan="3">' + esc(t("Total")) + "</th><th>" +
       esc(money(total.amount, d.currency)) + "</th></tr></tfoot></table>";
     return html;
   }
@@ -782,7 +847,7 @@
         if (!term) return true;
         var hay = ((d.product || d.product_title || d.product_key || "") + " " + positionsSearchText(r) + " " +
           (d.name || d.customer_name || "") +
-          " " + (d.email || d.customer_email || "") + " " + (r.key || "")).toLowerCase();
+          " " + (d.email || d.customer_email || "") + " " + (d.number || "") + " " + (r.key || "")).toLowerCase();
         return hay.indexOf(term) >= 0;
       });
       var counts = {};
@@ -793,10 +858,10 @@
       var parts = Object.keys(ORDER_STATUSES).filter(function (k) { return counts[k]; })
         .map(function (k) { return ORDER_STATUSES[k] + ": " + counts[k]; });
       summary.textContent = rows.length
-        ? rows.length + " Bestellung(en)" + (parts.length ? " \u2014 " + parts.join(", ") : "")
+        ? t("{count} order(s)", { count: rows.length }) + (parts.length ? " \u2014 " + parts.join(", ") : "")
         : "";
       if (!shown.length) {
-        list.innerHTML = '<p class="muted">Keine Bestellungen gefunden.</p>';
+        list.innerHTML = '<p class="muted">' + esc(t("No orders found.")) + "</p>";
         return;
       }
       // Grouped cart overview: one collapsible group per order.
@@ -813,13 +878,13 @@
         var posLabel = positions.length
           ? (positions.length === 1
               ? esc(positions[0].title || positions[0].product)
-              : positions.length + " Positionen")
+              : esc(t("{count} items", { count: positions.length })))
           : esc(d.product || d.product_title || d.product_key || "");
         html += '<section class="order-group' + (isOpen ? " open" : "") + '">' +
           '<div class="order-group-head">' +
             '<button type="button" class="order-group-toggle" data-toggle="' + esc(r.id) + '" aria-expanded="' + isOpen + '">' +
               '<span class="order-group-caret">' + (isOpen ? "\u25BE" : "\u25B8") + "</span>" +
-              '<span class="order-group-title"><strong>' + esc(r.key) + "</strong>" +
+              '<span class="order-group-title"><strong>' + esc((r.data || {}).number || r.key) + "</strong>" +
                 ' <span class="muted">' + esc(r.path || "") + "</span></span>" +
             "</button>" +
             '<span class="order-group-customer">' + esc(d.name || d.customer_name || "") +
@@ -828,8 +893,8 @@
               '<br><span class="muted">' + esc(fmtDate(r.created_at || r.updated_at)) + "</span></span>" +
             '<span class="order-group-total">' + statusBadge(d.status) +
               '<br><strong>' + esc(money(total.amount, d.currency)) + "</strong></span>" +
-            '<span class="order-group-actions">' + openObjectBtn(r.id, "Bestellung im Studio \u00f6ffnen") +
-              ' <button type="button" data-edit="' + esc(r.id) + '">Bearbeiten</button></span>' +
+            '<span class="order-group-actions">' + openObjectBtn(r.id, t("Open order in Studio")) +
+              ' <button type="button" data-edit="' + esc(r.id) + '">' + esc(t("Edit")) + "</button></span>" +
           "</div>" +
           (isOpen
             ? '<div class="order-group-body">' + positionsTableHtml(d) + "</div>"
@@ -862,27 +927,27 @@
       var positions = orderPositions(d);
       var total = orderTotal(d);
       var defs = [
-        ["Kunde", d.name || d.customer_name || ""],
-        ["E-Mail", d.email || d.customer_email || ""],
-        ["Betrag", money(total.amount, d.currency)]
+        [t("Customer"), d.name || d.customer_name || ""],
+        [t("Email"), d.email || d.customer_email || ""],
+        [t("Amount"), money(total.amount, d.currency)]
       ];
-      if (d.discounts) defs.push(["Rabatte", String(d.discounts)]);
-      if (d.code) defs.push(["Rabattcode", d.code]);
-      if (d.shipping_method) defs.push(["Versandart", String(d.shipping_method)]);
-      if (d.payment_note) defs.push(["Zahlung", String(d.payment_note)]);
-      else if (d.payment) defs.push(["Zahlung", String(d.payment)]);
-      if (d.billing_address) defs.push(["Rechnungsadresse", String(d.billing_address)]);
-      if (d.tracking_code) defs.push(["Tracking-Code", String(d.tracking_code)]);
+      if (d.discounts) defs.push([t("Discounts"), String(d.discounts)]);
+      if (d.code) defs.push([t("Discount code"), d.code]);
+      if (d.shipping_method) defs.push([t("Shipping method"), String(d.shipping_method)]);
+      if (d.payment_note) defs.push([t("Payment"), String(d.payment_note)]);
+      else if (d.payment) defs.push([t("Payment"), String(d.payment)]);
+      if (d.billing_address) defs.push([t("Billing address"), String(d.billing_address)]);
+      if (d.tracking_code) defs.push([t("Tracking code"), String(d.tracking_code)]);
       if (!positions.length) {
-        defs.push(["Produkt", d.product || d.product_title || d.product_key || ""]);
-        if (d.quantity != null) defs.push(["Menge", String(d.quantity)]);
-        if (d.unit_price != null && d.unit_price !== "") defs.push(["St\u00fcckpreis", money(d.unit_price, d.currency)]);
+        defs.push([t("Product"), d.product || d.product_title || d.product_key || ""]);
+        if (d.quantity != null) defs.push([t("Quantity"), String(d.quantity)]);
+        if (d.unit_price != null && d.unit_price !== "") defs.push([t("Unit price"), money(d.unit_price, d.currency)]);
       }
       var html = "<dl>" + defs.map(function (p) {
-        return "<dt>" + p[0] + "</dt><dd>" + esc(p[1]) + "</dd>";
+        return "<dt>" + esc(p[0]) + "</dt><dd>" + esc(p[1]) + "</dd>";
       }).join("") + "</dl>";
       if (positions.length) {
-        html += '<h3 class="order-dlg-positions-title">Positionen (' + positions.length + ")</h3>" + positionsTableHtml(d);
+        html += '<h3 class="order-dlg-positions-title">' + esc(t("Items ({count})", { count: positions.length })) + "</h3>" + positionsTableHtml(d);
       }
       body.innerHTML = html;
       el("#dlg-status").value = normStatus(d);
@@ -923,17 +988,17 @@
         var docID = docMeta ? docMeta.getAttribute("content") : "";
         var to = (editing.data && (editing.data.email || editing.data.customer_email)) || "";
         if (!docID || !to) {
-          throw new Error("Kein E-Mail-Dokument konfiguriert (TONKAGO_SHOP_ORDER_DOCUMENT_ID) oder keine Kunden-E-Mail auf der Bestellung.");
+          throw new Error(t("No e-mail document configured (TONKAGO_SHOP_ORDER_DOCUMENT_ID) or no customer e-mail on the order."));
         }
         return api("/documents/" + docID + "/email/send", {
           method: "POST", json: { test_to: to }
         });
       }).then(function () {
-        notice("Tracking gespeichert" + (code ? " (" + code + ")" : "") + ". E-Mail über das Studio-Log prüfen.", "success");
+        notice(t("Tracking saved{code}. Check the e-mail in the Studio log.", { code: code ? " (" + code + ")" : "" }), "success");
         closeDialog();
         load();
       }).catch(function (e) {
-        notice("Tracking konnte nicht gesendet werden: " + e.message, "error");
+        notice(t("Could not send tracking: {error}", { error: e.message }), "error");
       }).then(function () { btn.disabled = false; });
     });
     el("#dlg-save").addEventListener("click", function () {
@@ -948,24 +1013,23 @@
       var btn = el("#dlg-save");
       btn.disabled = true;
       saveObject(editing.id, patch, note).then(function () {
-        notice("Bestellung " + editing.key + " auf \u00ab" +
-          (ORDER_STATUSES[newStatus] || newStatus) + "\u00bb gesetzt.", "success");
+        notice(t("Order {key} set to “{status}”.", { key: editing.key, status: ORDER_STATUSES[newStatus] || newStatus }), "success");
         closeDialog();
         load();
       }).catch(function (e) {
-        notice("Speichern fehlgeschlagen: " + e.message, "error");
+        notice(t("Saving failed: {error}", { error: e.message }), "error");
       }).then(function () { btn.disabled = false; });
     });
 
     function load() {
       clearNotice();
-      list.textContent = "Lade Bestellungen \u2026";
+      list.textContent = t("Loading orders…");
       gridAll("shop_order").then(function (items) {
         rows = items;
         render();
       }).catch(function (e) {
         list.innerHTML = "";
-        notice("Bestellungen konnten nicht geladen werden: " + e.message, "error");
+        notice(t("Could not load orders: {error}", { error: e.message }), "error");
       });
     }
     el("#reload").addEventListener("click", load);
@@ -1007,9 +1071,9 @@
       rows.forEach(function (r) { var s = normStatus(r.data || {}); counts[s] = (counts[s] || 0) + 1; });
       var parts = Object.keys(ORDER_STATUSES).filter(function (k) { return counts[k]; })
         .map(function (k) { return ORDER_STATUSES[k] + ": " + counts[k]; });
-      summary.textContent = rows.length ? rows.length + " Reservierung(en)" + (parts.length ? " \u2014 " + parts.join(", ") : "") : "";
-      if (!shown.length) { list.innerHTML = '<p class="muted">Keine Reservierungen gefunden.</p>'; return; }
-      var html = "<table><thead><tr><th>Reservierung</th><th>Kunde</th><th>Produkt</th><th>Zeitraum</th><th>Tage</th><th>Betrag</th><th>Status</th><th></th></tr></thead><tbody>";
+      summary.textContent = rows.length ? t("{count} reservation(s)", { count: rows.length }) + (parts.length ? " \u2014 " + parts.join(", ") : "") : "";
+      if (!shown.length) { list.innerHTML = '<p class="muted">' + esc(t("No reservations found.")) + "</p>"; return; }
+      var html = tableHead([t("Reservation"), t("Customer"), t("Product"), t("Period"), t("Days"), t("Amount"), t("Status"), ""]);
       shown.forEach(function (r) {
         var d = r.data || {};
         html += "<tr>" +
@@ -1020,7 +1084,7 @@
           "<td>" + esc(d.days != null ? d.days : "") + "</td>" +
           "<td>" + esc(money(d.price, d.currency)) + "</td>" +
           "<td>" + statusBadge(d.status) + "</td>" +
-          '<td>' + openObjectBtn(r.id, "Reservierung im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button></td>' +
+          '<td>' + openObjectBtn(r.id, t("Open reservation in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button></td>" +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -1038,16 +1102,16 @@
       var d = row.data || {};
       el("#dlg-meta").textContent = row.key + " \u00b7 " + (row.path || "");
       var defs = [
-        ["Kunde", d.name || ""],
-        ["E-Mail", d.email || ""],
-        ["Produkt", d.title || d.product || ""],
-        ["Von", d.from_date || ""],
-        ["Bis", d.to_date || ""],
-        ["Tage", d.days != null ? String(d.days) : ""],
-        ["Betrag", money(d.price, d.currency)]
+        [t("Customer"), d.name || ""],
+        [t("Email"), d.email || ""],
+        [t("Product"), d.title || d.product || ""],
+        [t("From"), d.from_date || ""],
+        [t("To"), d.to_date || ""],
+        [t("Days"), d.days != null ? String(d.days) : ""],
+        [t("Amount"), money(d.price, d.currency)]
       ];
       el("#dlg-body").innerHTML = "<dl>" + defs.map(function (p) {
-        return "<dt>" + p[0] + "</dt><dd>" + esc(p[1]) + "</dd>";
+        return "<dt>" + esc(p[0]) + "</dt><dd>" + esc(p[1]) + "</dd>";
       }).join("") + "</dl>";
       el("#dlg-status").value = normStatus(d);
       el("#dlg-note").value = "";
@@ -1077,21 +1141,21 @@
       var taken = bookedOverlap(editing, newStatus);
       if (taken) {
         closeDialog();
-        notice("Der Zeitraum ist schon belegt: " + taken.key + " (" + taken.data.from_date + " \u2013 " + taken.data.to_date + ").", "error");
+        notice(t("The period is already booked: {key} ({from} – {to}).", { key: taken.key, from: taken.data.from_date, to: taken.data.to_date }), "error");
         return;
       }
       btn.disabled = true;
       saveObject(editing.id, { status: newStatus }, note).then(function () {
-        notice("Reservierung " + editing.key + " auf \u00ab" + (ORDER_STATUSES[newStatus] || newStatus) + "\u00bb gesetzt.", "success");
+        notice(t("Reservation {key} set to “{status}”.", { key: editing.key, status: ORDER_STATUSES[newStatus] || newStatus }), "success");
         closeDialog();
         load();
       }).catch(function (e) {
-        notice("Speichern fehlgeschlagen: " + e.message, "error");
+        notice(t("Saving failed: {error}", { error: e.message }), "error");
       }).then(function () { btn.disabled = false; });
     });
     function load() {
       clearNotice();
-      list.textContent = "Lade Reservierungen \u2026";
+      list.textContent = t("Loading reservations…");
       var contacts = {};
       // Customer PII lives on unpublished contact records (the published
       // reservation carries the window only); older rows may still hold
@@ -1117,7 +1181,7 @@
           render();
         }).catch(function (e) {
           list.innerHTML = "";
-          notice("Reservierungen konnten nicht geladen werden: " + e.message, "error");
+          notice(t("Could not load reservations: {error}", { error: e.message }), "error");
         });
       });
     }
@@ -1159,7 +1223,7 @@
         }
         var addBtn = document.createElement("button");
         addBtn.type = "button";
-        addBtn.textContent = "Land hinzufügen";
+        addBtn.textContent = t("Add country");
         addBtn.addEventListener("click", function () { host.appendChild(buildCountryRow("", "")); });
         input.appendChild(addBtn);
         var hidden = document.createElement("input");
@@ -1168,7 +1232,7 @@
         hidden.className = "country-prices-hidden";
         input.appendChild(hidden);
       } else if (f.type === "address") {
-        // Structured address group (street/house/postfach/PLZ/Ort/Land
+        // Structured address group (street/house/P.O. box/zip/city/country
         // with searchable country select). Serialized by
         // readAddressValues keyed by the group prefix (f.prefix).
         var group = buildAddressField(f.prefix || "address", f.label, addressPartsFromData(f.value || {}, f.prefix || "address"));
@@ -1255,7 +1319,7 @@
         closeSettingsDialog();
         if (typeof dlgEditing.load === "function") dlgEditing.load();
       }).catch(function (e) {
-        notice("Speichern fehlgeschlagen: " + e.message, "error");
+        notice(t("Saving failed: {error}", { error: e.message }), "error");
       }).then(function () { btn.disabled = false; });
     });
   }
@@ -1285,7 +1349,7 @@
     slug = slug.replace(/[a-z\u00e4\u00f6\u00fc\u00df\u00c4\u00d6\u00dc]/g, function (c) { return map[c] || c; });
     slug = slug.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     return slug || "eintrag";
-  }  // --- Versandarten (shop_shipping) ---
+  }  // --- Shipping methods (shop_shipping) ---
   function initShipping() {
     var list = el("#list"), q = el("#q");
     var rows = [];
@@ -1296,11 +1360,10 @@
         return (displayTitle(r.data, r.key) + " " + r.key).toLowerCase().indexOf(term) >= 0;
       });
       if (!shown.length) {
-        list.innerHTML = '<p class="muted">Keine Versandarten gefunden.</p>';
+        list.innerHTML = '<p class="muted">' + esc(t("No shipping methods found.")) + "</p>";
         return;
       }
-      var html = "<table><thead><tr><th>Versandart</th><th>Preis</th><th>Staffel</th>" +
-        "<th>Zielländer</th><th>Abholung</th><th>Aktiv</th><th></th></tr></thead><tbody>";
+      var html = tableHead([t("Shipping method"), t("Price"), t("Weight bands"), t("Destination countries"), t("Pickup"), t("Active"), ""]);
       shown.forEach(function (r) {
         var d = r.data || {};
         var grid = "";
@@ -1308,11 +1371,10 @@
           var parsed = JSON.parse(d.weight_grid || "");
           if (Array.isArray(parsed) && parsed.length) {
             grid = parsed.map(function (s) {
-              return "bis " + (s.max_weight != null ? s.max_weight : "?") + " kg: " +
-                money(s.price, d.currency);
+              return t("up to {weight} kg: {price}", { weight: s.max_weight != null ? s.max_weight : "?", price: money(s.price, d.currency) });
             }).join(", ");
           }
-        } catch (e) { grid = "(ung\u00fcltiges JSON)"; }
+        } catch (e) { grid = t("(invalid JSON)"); }
         var destinations = "";
         try {
           var destList = Array.isArray(d.countries) ? d.countries
@@ -1328,11 +1390,11 @@
             '<span class="muted">' + esc(r.key) + "</span></td>" +
           "<td>" + esc(money(d.price, d.currency)) + "</td>" +
           "<td>" + esc(grid) + "</td>" +
-          "<td>" + esc(destinations || "Alle Länder") + "</td>" +
-          "<td>" + (d.pickup ? "ja" : "nein") + "</td>" +
-          "<td>" + (d.active ? badge("aktiv", "pub") : badge("inaktiv", "draft")) + "</td>" +
-          '<td>' + openObjectBtn(r.id, "Versandart im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
-            '<button type="button" data-del="' + r.id + '">L\u00f6schen</button></td>' +
+          "<td>" + esc(destinations || t("All countries")) + "</td>" +
+          "<td>" + esc(d.pickup ? t("yes") : t("no")) + "</td>" +
+          "<td>" + (d.active ? badge(t("active"), "pub") : badge(t("inactive"), "draft")) + "</td>" +
+          '<td>' + openObjectBtn(r.id, t("Open shipping method in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
+            '<button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td>" +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -1347,13 +1409,13 @@
         btn.addEventListener("click", function () {
           var id = btn.getAttribute("data-del");
           var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!window.confirm("Versandart \u00ab" + displayTitle(row.data, row.key) + "\u00bb l\u00f6schen?")) return;
+          if (!window.confirm(t("Delete shipping method “{name}”?", { name: displayTitle(row.data, row.key) }))) return;
           btn.disabled = true;
           deleteObject(id).then(function () {
-            notice("Versandart gel\u00f6scht.", "success");
+            notice(t("Shipping method deleted."), "success");
             load();
           }).catch(function (e) {
-            notice("L\u00f6schen fehlgeschlagen: " + e.message, "error");
+            notice(t("Deleting failed: {error}", { error: e.message }), "error");
             btn.disabled = false;
           });
         });
@@ -1362,58 +1424,58 @@
     function openEdit(row) {
       var d = row.data || {};
       openSettingsDialog({
-        title: "Versandart bearbeiten",
+        title: t("Edit shipping method"),
         meta: row.key,
         fields: [
-          { name: "title", label: "Titel", value: displayTitle(d, ""), hint: "Wird im Checkout angezeigt." },
-          { name: "price", label: "Grundpreis (Rappen)", type: "number", value: d.price, parse: function (v) { return v === "" ? 0 : Number(v); } },
-          { name: "currency", label: "W\u00e4hrung", value: d.currency || "CHF" },
-          { name: "pickup", label: "Abholung (ohne Versand)", type: "checkbox", value: d.pickup },
-          { name: "weight_grid", label: "Gewichte-Staffel (JSON)", type: "textarea", rows: 3, value: d.weight_grid || "", placeholder: '[{"max_weight":1,"price":590}]' },
-          { name: "countries", label: "Zielländer (kommagetrennt, leer = alle)", value: Array.isArray(d.countries) ? d.countries.join(", ") : (d.countries || ""), hint: "ISO-Codes, z. B. CH, DE, AT — im Studio als Länder-Selector pflegbar.", parse: function (v) { return v.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } },
-          { name: "country_prices", label: "Preise pro Land", type: "countryprices", value: typeof d.country_prices === "string" ? d.country_prices : JSON.stringify(d.country_prices || []), hint: "Überschreibt Grundpreis/Staffel für dieses Zielland." },
-          { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: d.active }
+          { name: "title", label: t("Title"), value: displayTitle(d, ""), hint: t("Shown at checkout.") },
+          { name: "price", label: t("Base price (cents)"), type: "number", value: d.price, parse: function (v) { return v === "" ? 0 : Number(v); } },
+          { name: "currency", label: t("Currency"), value: d.currency || "CHF" },
+          { name: "pickup", label: t("Pickup (no shipping)"), type: "checkbox", value: d.pickup },
+          { name: "weight_grid", label: t("Weight bands (JSON)"), type: "textarea", rows: 3, value: d.weight_grid || "", placeholder: '[{"max_weight":1,"price":590}]' },
+          { name: "countries", label: t("Destination countries (comma-separated, empty = all)"), value: Array.isArray(d.countries) ? d.countries.join(", ") : (d.countries || ""), hint: t("ISO codes, e.g. CH, DE, AT — also editable with the country selector in Studio."), parse: function (v) { return v.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } },
+          { name: "country_prices", label: t("Prices per country"), type: "countryprices", value: typeof d.country_prices === "string" ? d.country_prices : JSON.stringify(d.country_prices || []), hint: t("Overrides the base price and weight bands for this destination country.") },
+          { name: "active", label: t("Active at checkout"), type: "checkbox", value: d.active }
         ],
         save: function (values) {
           return saveObject(row.id, localizeShipping(values), "shipping").then(function () {
-            notice("Versandart gespeichert.", "success");
+            notice(t("Shipping method saved."), "success");
           });
         }
       });
     }
     function openCreate() {
       openSettingsDialog({
-        title: "Versandart anlegen",
-        meta: "Wird unver\u00f6ffentlicht angelegt; der Checkout nutzt nur aktive Versandarten.",
+        title: t("Add shipping method"),
+        meta: t("Created unpublished; the checkout only uses active shipping methods."),
         fields: [
-          { name: "key", label: "Schl\u00fcssel", value: "", hint: "Kleinbuchstaben, Ziffern und Bindestriche \u2014 z. B. versand-standard." },
-          { name: "title", label: "Titel", value: "" },
-          { name: "price", label: "Grundpreis (Rappen)", type: "number", value: 0, parse: function (v) { return v === "" ? 0 : Number(v); } },
-          { name: "currency", label: "W\u00e4hrung", value: "CHF" },
-          { name: "pickup", label: "Abholung (ohne Versand)", type: "checkbox", value: false },
-          { name: "weight_grid", label: "Gewichte-Staffel (JSON)", type: "textarea", rows: 3, value: "", placeholder: '[{"max_weight":1,"price":590}]' },
-          { name: "countries", label: "Zielländer (kommagetrennt, leer = alle)", value: "", hint: "ISO-Codes, z. B. CH, DE, AT.", parse: function (v) { return v.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } },
-          { name: "country_prices", label: "Preise pro Land", type: "countryprices", value: "[]", hint: "Überschreibt Grundpreis/Staffel für dieses Zielland." },
-          { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: true }
+          { name: "key", label: t("Key"), value: "", hint: t("Lower-case letters, digits and hyphens — e.g. shipping-standard.") },
+          { name: "title", label: t("Title"), value: "" },
+          { name: "price", label: t("Base price (cents)"), type: "number", value: 0, parse: function (v) { return v === "" ? 0 : Number(v); } },
+          { name: "currency", label: t("Currency"), value: "CHF" },
+          { name: "pickup", label: t("Pickup (no shipping)"), type: "checkbox", value: false },
+          { name: "weight_grid", label: t("Weight bands (JSON)"), type: "textarea", rows: 3, value: "", placeholder: '[{"max_weight":1,"price":590}]' },
+          { name: "countries", label: t("Destination countries (comma-separated, empty = all)"), value: "", hint: t("ISO codes, e.g. CH, DE, AT."), parse: function (v) { return v.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } },
+          { name: "country_prices", label: t("Prices per country"), type: "countryprices", value: "[]", hint: t("Overrides the base price and weight bands for this destination country.") },
+          { name: "active", label: t("Active at checkout"), type: "checkbox", value: true }
         ],
         save: function (values) {
           var key = slugKey(values.key);
           delete values.key;
           return createRootObject("shop_shipping", key, values).then(function () {
-            notice("Versandart \u00ab" + key + "\u00bb angelegt.", "success");
+            notice(t("Shipping method “{key}” created.", { key: key }), "success");
           });
         }
       });
     }
     function load() {
       clearNotice();
-      list.textContent = "Lade Versandarten \u2026";
+      list.textContent = t("Loading shipping methods…");
       gridAll("shop_shipping").then(function (items) {
         rows = items;
         render();
       }).catch(function (e) {
         list.innerHTML = "";
-        notice("Versandarten konnten nicht geladen werden: " + e.message, "error");
+        notice(t("Could not load shipping methods: {error}", { error: e.message }), "error");
       });
     }
     el("#reload").addEventListener("click", load);
@@ -1423,8 +1485,8 @@
     dlgEditing = dlgEditing || {};
     dlgEditing.load = load;
     load();
-  }  // --- Rabatte (shop_discount) ---
-  var DISCOUNT_KINDS = [["quantity", "Mengenrabatt"], ["period", "Zeitraum"], ["code", "Rabattcode"]];
+  }  // --- Discounts (shop_discount) ---
+  var DISCOUNT_KINDS = [["quantity", t("Quantity discount")], ["period", t("Period")], ["code", t("Discount code")]];
   function initDiscounts() {
     var list = el("#list"), q = el("#q");
     var rows = [];
@@ -1436,11 +1498,10 @@
         return ((d.code || "") + " " + r.key).toLowerCase().indexOf(term) >= 0;
       });
       if (!shown.length) {
-        list.innerHTML = '<p class="muted">Keine Rabatte gefunden.</p>';
+        list.innerHTML = '<p class="muted">' + esc(t("No discounts found.")) + "</p>";
         return;
       }
-      var html = "<table><thead><tr><th>Rabatt</th><th>Art</th><th>Prozent</th>" +
-        "<th>Mindestmenge</th><th>Zeitraum</th><th>Code</th><th>Gilt für</th><th>Aktiv</th><th></th></tr></thead><tbody>";
+      var html = tableHead([t("Discount"), t("Kind"), t("Percent"), t("Minimum quantity"), t("Period"), t("Code"), t("Applies to"), t("Active"), ""]);
       shown.forEach(function (r) {
         var d = r.data || {};
         var kindLabel = d.kind || "";
@@ -1454,9 +1515,9 @@
           "<td>" + esc(period) + "</td>" +
           "<td>" + esc(d.code || "") + "</td>" +
           "<td>" + esc(targetLabel(d.target, d.customer_email, d.group)) + "</td>" +
-          "<td>" + (d.active ? badge("aktiv", "pub") : badge("inaktiv", "draft")) + "</td>" +
-          '<td>' + openObjectBtn(r.id, "Rabatt im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
-            '<button type="button" data-del="' + r.id + '">L\u00f6schen</button></td>' +
+          "<td>" + (d.active ? badge(t("active"), "pub") : badge(t("inactive"), "draft")) + "</td>" +
+          '<td>' + openObjectBtn(r.id, t("Open discount in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
+            '<button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td>" +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -1471,13 +1532,13 @@
         btn.addEventListener("click", function () {
           var id = btn.getAttribute("data-del");
           var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!window.confirm("Rabatt \u00ab" + row.key + "\u00bb l\u00f6schen?")) return;
+          if (!window.confirm(t("Delete discount “{name}”?", { name: row.key }))) return;
           btn.disabled = true;
           deleteObject(id).then(function () {
-            notice("Rabatt gel\u00f6scht.", "success");
+            notice(t("Discount deleted."), "success");
             load();
           }).catch(function (e) {
-            notice("L\u00f6schen fehlgeschlagen: " + e.message, "error");
+            notice(t("Deleting failed: {error}", { error: e.message }), "error");
             btn.disabled = false;
           });
         });
@@ -1486,56 +1547,56 @@
     function openEdit(row) {
       var d = row.data || {};
       openSettingsDialog({
-        title: "Rabatt bearbeiten",
+        title: t("Edit discount"),
         meta: row.key,
         fields: [
-          { name: "kind", label: "Art", type: "select", options: DISCOUNT_KINDS, value: d.kind || "quantity" },
-          { name: "percent", label: "Prozent (1-100)", type: "number", value: d.percent, parse: function (v) { return v === "" ? 0 : Number(v); } },
-          { name: "min_quantity", label: "Mindestmenge", type: "number", value: d.min_quantity, parse: function (v) { return v === "" ? 1 : Number(v); } },
-          { name: "valid_from", label: "G\u00fcltig ab", type: "date", value: d.valid_from },
-          { name: "valid_to", label: "G\u00fcltig bis", type: "date", value: d.valid_to },
-          { name: "code", label: "Rabattcode", value: d.code },
-          { name: "active", label: "Aktiv", type: "checkbox", value: d.active }
+          { name: "kind", label: t("Kind"), type: "select", options: DISCOUNT_KINDS, value: d.kind || "quantity" },
+          { name: "percent", label: t("Percent (1-100)"), type: "number", value: d.percent, parse: function (v) { return v === "" ? 0 : Number(v); } },
+          { name: "min_quantity", label: t("Minimum quantity"), type: "number", value: d.min_quantity, parse: function (v) { return v === "" ? 1 : Number(v); } },
+          { name: "valid_from", label: t("Valid from"), type: "date", value: d.valid_from },
+          { name: "valid_to", label: t("Valid until"), type: "date", value: d.valid_to },
+          { name: "code", label: t("Discount code"), value: d.code },
+          { name: "active", label: t("Active"), type: "checkbox", value: d.active }
         ].concat(targetFields(d)),
         save: function (values) {
           return saveObject(row.id, values, "discount").then(function () {
-            notice("Rabatt gespeichert.", "success");
+            notice(t("Discount saved."), "success");
           });
         }
       });
     }
     function openCreate() {
       openSettingsDialog({
-        title: "Rabatt anlegen",
-        meta: "Wird unver\u00f6ffentlicht angelegt; aktiv wird der Rabatt \u00fcber den Schalter.",
+        title: t("Add discount"),
+        meta: t("Created unpublished; the switch makes the discount active."),
         fields: [
-          { name: "key", label: "Schl\u00fcssel", value: "", hint: "z. B. rabatt-weihnachten." },
-          { name: "kind", label: "Art", type: "select", options: DISCOUNT_KINDS, value: "quantity" },
-          { name: "percent", label: "Prozent (1-100)", type: "number", value: 10, parse: function (v) { return v === "" ? 0 : Number(v); } },
-          { name: "min_quantity", label: "Mindestmenge", type: "number", value: 1, parse: function (v) { return v === "" ? 1 : Number(v); } },
-          { name: "valid_from", label: "G\u00fcltig ab", type: "date", value: "" },
-          { name: "valid_to", label: "G\u00fcltig bis", type: "date", value: "" },
-          { name: "code", label: "Rabattcode", value: "" },
-          { name: "active", label: "Aktiv", type: "checkbox", value: true }
+          { name: "key", label: t("Key"), value: "", hint: t("e.g. discount-christmas.") },
+          { name: "kind", label: t("Kind"), type: "select", options: DISCOUNT_KINDS, value: "quantity" },
+          { name: "percent", label: t("Percent (1-100)"), type: "number", value: 10, parse: function (v) { return v === "" ? 0 : Number(v); } },
+          { name: "min_quantity", label: t("Minimum quantity"), type: "number", value: 1, parse: function (v) { return v === "" ? 1 : Number(v); } },
+          { name: "valid_from", label: t("Valid from"), type: "date", value: "" },
+          { name: "valid_to", label: t("Valid until"), type: "date", value: "" },
+          { name: "code", label: t("Discount code"), value: "" },
+          { name: "active", label: t("Active"), type: "checkbox", value: true }
         ].concat(targetFields({})),
         save: function (values) {
           var key = slugKey(values.key);
           delete values.key;
           return createRootObject("shop_discount", key, values).then(function () {
-            notice("Rabatt \u00ab" + key + "\u00bb angelegt.", "success");
+            notice(t("Discount “{key}” created.", { key: key }), "success");
           });
         }
       });
     }
     function load() {
       clearNotice();
-      list.textContent = "Lade Rabatte \u2026";
+      list.textContent = t("Loading discounts…");
       gridAll("shop_discount").then(function (items) {
         rows = items;
         render();
       }).catch(function (e) {
         list.innerHTML = "";
-        notice("Rabatte konnten nicht geladen werden: " + e.message, "error");
+        notice(t("Could not load discounts: {error}", { error: e.message }), "error");
       });
     }
     el("#reload").addEventListener("click", load);
@@ -1545,7 +1606,7 @@
     dlgEditing = dlgEditing || {};
     dlgEditing.load = load;
     load();
-  }  // --- Kunden (shop_customer) ---
+  }  // --- Customers (shop_customer) ---
   function initCustomers() {
     var list = el("#list"), q = el("#q"), summary = el("#summary");
     var rows = [];
@@ -1556,12 +1617,12 @@
         var d = r.data || {};
         return ((d.name || "") + " " + (d.email || "") + " " + r.key).toLowerCase().indexOf(term) >= 0;
       });
-      summary.textContent = rows.length ? rows.length + " Kunde(n)" : "";
+      summary.textContent = rows.length ? t("{count} customer(s)", { count: rows.length }) : "";
       if (!shown.length) {
-        list.innerHTML = '<p class="muted">Keine Kunden gefunden.</p>';
+        list.innerHTML = '<p class="muted">' + esc(t("No customers found.")) + "</p>";
         return;
       }
-      var html = "<table><thead><tr><th>Kunde</th><th>E-Mail</th><th>Gruppe</th><th>Adresse</th><th>Rechnungsadresse</th><th></th></tr></thead><tbody>";
+      var html = tableHead([t("Customer"), t("Email"), t("Group"), t("Address"), t("Billing address"), ""]);
       shown.forEach(function (r) {
         var d = r.data || {};
         html += "<tr>" +
@@ -1570,7 +1631,7 @@
           "<td>" + esc(d.group || "") + "</td>" +
           "<td>" + esc(String(d.address || "").replace(/\n/g, " \u00b7 ")) + "</td>" +
           "<td>" + esc(String(d.billing_address || "").replace(/\n/g, " \u00b7 ")) + "</td>" +
-          '<td>' + openObjectBtn(r.id, "Kunde im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button></td>' +
+          '<td>' + openObjectBtn(r.id, t("Open customer in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button></td>" +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -1585,31 +1646,31 @@
     function openEdit(row) {
       var d = row.data || {};
       openSettingsDialog({
-        title: "Kunde bearbeiten",
+        title: t("Edit customer"),
         meta: row.key,
         fields: [
-          { name: "name", label: "Name", value: d.name || "" },
-          { name: "email", label: "E-Mail", type: "email", value: d.email || "" },
-          { name: "address", label: "Lieferadresse", type: "address", prefix: "address", value: d },
-          { name: "billing_address", label: "Rechnungsadresse", type: "address", prefix: "billing", value: d },
-          { name: "group", label: "Kundengruppe", value: d.group || "", hint: "z. B. stammkunden — Rabatte und Zahlungsarten können auf die Gruppe zielen." }
+          { name: "name", label: t("Name"), value: d.name || "" },
+          { name: "email", label: t("Email"), type: "email", value: d.email || "" },
+          { name: "address", label: t("Shipping address"), type: "address", prefix: "address", value: d },
+          { name: "billing_address", label: t("Billing address"), type: "address", prefix: "billing", value: d },
+          { name: "group", label: t("Customer group"), value: d.group || "", hint: t("e.g. regulars — discounts and payment methods can target the group.") }
         ],
         save: function (values) {
           return saveObject(row.id, values, "customer").then(function () {
-            notice("Kunde gespeichert.", "success");
+            notice(t("Customer saved."), "success");
           });
         }
       });
     }
     function load() {
       clearNotice();
-      list.textContent = "Lade Kunden \u2026";
+      list.textContent = t("Loading customers…");
       gridAll("shop_customer").then(function (items) {
         rows = items;
         render();
       }).catch(function (e) {
         list.innerHTML = "";
-        notice("Kunden konnten nicht geladen werden: " + e.message, "error");
+        notice(t("Could not load customers: {error}", { error: e.message }), "error");
       });
     }
     el("#reload").addEventListener("click", load);
@@ -1620,7 +1681,7 @@
     load();
   }
 
-  // --- Einlösungen (shopredemption, schreibgeschützt) ---
+  // --- Redemptions (shopredemption, read-only) ---
   function initRedemptions() {
     var list = el("#list"), q = el("#q"), summary = el("#summary");
     var rows = [];
@@ -1631,12 +1692,12 @@
         var d = r.data || {};
         return ((d.code || "") + " " + (d.email || "") + " " + (d.order || "") + " " + r.key).toLowerCase().indexOf(term) >= 0;
       });
-      summary.textContent = rows.length ? rows.length + " Einl\u00f6sung(s)" : "";
+      summary.textContent = rows.length ? t("{count} redemption(s)", { count: rows.length }) : "";
       if (!shown.length) {
-        list.innerHTML = '<p class="muted">Keine Einl\u00f6sungen gefunden.</p>';
+        list.innerHTML = '<p class="muted">' + esc(t("No redemptions found.")) + "</p>";
         return;
       }
-      var html = "<table><thead><tr><th>Code</th><th>Bestellung</th><th>E-Mail</th><th>Betrag</th><th>Zeitpunkt</th><th></th></tr></thead><tbody>";
+      var html = tableHead([t("Code"), t("Order"), t("Email"), t("Amount"), t("Time"), ""]);
       shown.forEach(function (r) {
         var d = r.data || {};
         html += "<tr>" +
@@ -1645,7 +1706,7 @@
           "<td>" + esc(d.email || "") + "</td>" +
           "<td>" + esc(d.amount || "") + "</td>" +
           "<td>" + esc(fmtDate(r.created_at || r.updated_at)) + "</td>" +
-          "<td>" + openObjectBtn(r.id, "Einl\u00f6sung im Studio \u00f6ffnen") + "</td>" +
+          "<td>" + openObjectBtn(r.id, t("Open redemption in Studio")) + "</td>" +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -1653,13 +1714,13 @@
     }
     function load() {
       clearNotice();
-      list.textContent = "Lade Einl\u00f6sungen \u2026";
+      list.textContent = t("Loading redemptions…");
       gridAll("shopredemption").then(function (items) {
         rows = items;
         render();
       }).catch(function (e) {
         list.innerHTML = "";
-        notice("Einl\u00f6sungen konnten nicht geladen werden: " + e.message, "error");
+        notice(t("Could not load redemptions: {error}", { error: e.message }), "error");
       });
     }
     el("#reload").addEventListener("click", load);
@@ -1667,15 +1728,15 @@
     load();
   }
 
-  // --- Zahlungsarten (shop_payment: Rechnung, Vorauskasse, Raten) ---
+  // --- Payment methods (shop_payment: invoice, prepayment, instalments) ---
   // Built-in providers supply the behaviour; the objects decide which
   // methods are offered and to whom (all / one customer / one group).
-  // Without any shop_payment objects the shop offers Rechnung to
+  // Without any shop_payment objects the shop offers invoice to
   // everyone (legacy fallback in the bundle).
   var PAYMENT_PROVIDER_KINDS = [
-    ["invoice", "Rechnung"],
-    ["prepay", "Vorauskasse"],
-    ["installment", "Ratenzahlung"]
+    ["invoice", t("Invoice")],
+    ["prepay", t("Prepayment")],
+    ["installment", t("Payment in instalments")]
   ];
   function paymentProviderLabel(key) {
     var label = key || "";
@@ -1694,15 +1755,16 @@
         return ((d.provider || "") + " " + (d.label || "") + " " + r.key).toLowerCase().indexOf(term) >= 0;
       });
       if (!rows.length) {
-        list.innerHTML = '<p class="muted">Noch keine Zahlungsarten angelegt — ohne Einträge bietet der Shop <strong>Rechnung</strong> für alle an. Legen Sie unten z. B. Vorauskasse (alle) und Rechnung (nur Stammkunden) an.</p>';
+        list.innerHTML = '<p class="muted">' +
+          esc(t("No payment methods yet — without entries the shop offers {invoice} to everyone. Add e.g. prepayment (all) and invoice (regular customers only)."))
+            .replace("{invoice}", function () { return "<strong>" + esc(t("Invoice")) + "</strong>"; }) + "</p>";
         return;
       }
       if (!shown.length) {
-        list.innerHTML = '<p class="muted">Keine Zahlungsarten gefunden.</p>';
+        list.innerHTML = '<p class="muted">' + esc(t("No payment methods found.")) + "</p>";
         return;
       }
-      var html = "<table><thead><tr><th>Zahlungsart</th><th>Anbieter</th><th>Gilt für</th>" +
-        "<th>Hinweis</th><th>Aktiv</th><th></th></tr></thead><tbody>";
+      var html = tableHead([t("Payment method"), t("Provider"), t("Applies to"), t("Note"), t("Active"), ""]);
       shown.forEach(function (r) {
         var d = r.data || {};
         html += "<tr>" +
@@ -1711,9 +1773,9 @@
           "<td><code>" + esc(d.provider || "") + "</code></td>" +
           "<td>" + esc(targetLabel(d.target, d.customer_email, d.group)) + "</td>" +
           "<td>" + esc(d.note || "") + "</td>" +
-          "<td>" + (d.active ? badge("aktiv", "pub") : badge("inaktiv", "draft")) + "</td>" +
-          '<td>' + openObjectBtn(r.id, "Zahlungsart im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
-            '<button type="button" data-del="' + r.id + '">Löschen</button></td>' +
+          "<td>" + (d.active ? badge(t("active"), "pub") : badge(t("inactive"), "draft")) + "</td>" +
+          '<td>' + openObjectBtn(r.id, t("Open payment method in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
+            '<button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td>" +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -1728,13 +1790,13 @@
         btn.addEventListener("click", function () {
           var id = btn.getAttribute("data-del");
           var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!window.confirm("Zahlungsart «" + row.key + "» löschen?")) return;
+          if (!window.confirm(t("Delete payment method “{name}”?", { name: row.key }))) return;
           btn.disabled = true;
           deleteObject(id).then(function () {
-            notice("Zahlungsart gelöscht.", "success");
+            notice(t("Payment method deleted."), "success");
             load();
           }).catch(function (e) {
-            notice("Löschen fehlgeschlagen: " + e.message, "error");
+            notice(t("Deleting failed: {error}", { error: e.message }), "error");
             btn.disabled = false;
           });
         });
@@ -1743,50 +1805,50 @@
     function openEdit(row) {
       var d = row.data || {};
       openSettingsDialog({
-        title: "Zahlungsart bearbeiten",
+        title: t("Edit payment method"),
         meta: row.key,
         fields: [
-          { name: "provider", label: "Anbieter", type: "select", options: PAYMENT_PROVIDER_KINDS, value: d.provider || "invoice" },
-          { name: "label", label: "Anzeige-Label", value: d.label || "", hint: "Leer = Standard-Label des Anbieters." },
-          { name: "note", label: "Hinweis (intern)", type: "textarea", rows: 2, value: d.note || "" },
-          { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: d.active }
+          { name: "provider", label: t("Provider"), type: "select", options: PAYMENT_PROVIDER_KINDS, value: d.provider || "invoice" },
+          { name: "label", label: t("Display label"), value: d.label || "", hint: t("Empty = default label of the provider.") },
+          { name: "note", label: t("Note (internal)"), type: "textarea", rows: 2, value: d.note || "" },
+          { name: "active", label: t("Active at checkout"), type: "checkbox", value: d.active }
         ].concat(targetFields(d)).concat([countryField(d)]),
         save: function (values) {
           return saveObject(row.id, values, "payment").then(function () {
-            notice("Zahlungsart gespeichert.", "success");
+            notice(t("Payment method saved."), "success");
           });
         }
       });
     }
     function openCreate() {
       openSettingsDialog({
-        title: "Zahlungsart anlegen",
-        meta: "Wird unveröffentlicht angelegt; aktiv wird sie über den Schalter. Gilt für »Nur ein Kunde«/»Gruppe« nur für diese Käufer.",
+        title: t("Add payment method"),
+        meta: t("Created unpublished; the switch makes it active. With “One customer only” or “One customer group only” it applies to these buyers only."),
         fields: [
-          { name: "key", label: "Schlüssel", value: "", hint: "z. B. vorauskasse-alle oder rechnung-stammkunden." },
-          { name: "provider", label: "Anbieter", type: "select", options: PAYMENT_PROVIDER_KINDS, value: "prepay" },
-          { name: "label", label: "Anzeige-Label", value: "" },
-          { name: "note", label: "Hinweis (intern)", type: "textarea", rows: 2, value: "" },
-          { name: "active", label: "Aktiv im Checkout", type: "checkbox", value: true }
+          { name: "key", label: t("Key"), value: "", hint: t("e.g. prepayment-all or invoice-regulars.") },
+          { name: "provider", label: t("Provider"), type: "select", options: PAYMENT_PROVIDER_KINDS, value: "prepay" },
+          { name: "label", label: t("Display label"), value: "" },
+          { name: "note", label: t("Note (internal)"), type: "textarea", rows: 2, value: "" },
+          { name: "active", label: t("Active at checkout"), type: "checkbox", value: true }
         ].concat(targetFields({})).concat([countryField({})]),
         save: function (values) {
           var key = slugKey(values.key);
           delete values.key;
           return createRootObject("shop_payment", key, values).then(function () {
-            notice("Zahlungsart «" + key + "» angelegt.", "success");
+            notice(t("Payment method “{key}” created.", { key: key }), "success");
           });
         }
       });
     }
     function load() {
       clearNotice();
-      list.textContent = "Lade Zahlungsarten …";
+      list.textContent = t("Loading payment methods…");
       gridAll("shop_payment").then(function (items) {
         rows = items;
         render();
       }).catch(function (e) {
         list.innerHTML = "";
-        notice("Zahlungsarten konnten nicht geladen werden: " + e.message, "error");
+        notice(t("Could not load payment methods: {error}", { error: e.message }), "error");
       });
     }
     el("#reload").addEventListener("click", load);
@@ -1799,7 +1861,7 @@
     load();
   }
 
-  // --- Währungen & Wechselkurse (shop_currency) ---
+  // --- Currencies and exchange rates (shop_currency) ---
   function initCurrencies() {
     var list = el("#list"), q = el("#q");
     var rows = [];
@@ -1811,14 +1873,14 @@
         return ((d.from || "") + " " + (d.to || "") + " " + r.key).toLowerCase().indexOf(term) >= 0;
       });
       if (!rows.length) {
-        list.innerHTML = '<p class="muted">Noch keine Wechselkurse angelegt — Produkte ohne Preis in der gewählten Währung werden dann nicht angeboten. Legen Sie z. B. CHF→EUR an.</p>';
+        list.innerHTML = '<p class="muted">' + esc(t("No exchange rates yet — products without a price in the chosen currency are not offered. Add e.g. CHF→EUR.")) + "</p>";
         return;
       }
       if (!shown.length) {
-        list.innerHTML = '<p class="muted">Keine Wechselkurse gefunden.</p>';
+        list.innerHTML = '<p class="muted">' + esc(t("No exchange rates found.")) + "</p>";
         return;
       }
-      var html = "<table><thead><tr><th>Kurs</th><th>Von</th><th>Nach</th><th>Rate</th><th></th></tr></thead><tbody>";
+      var html = tableHead([t("Exchange rate"), t("From"), t("To"), t("Rate"), ""]);
       shown.forEach(function (r) {
         var d = r.data || {};
         html += "<tr>" +
@@ -1826,8 +1888,8 @@
           "<td><code>" + esc(d.from || "") + "</code></td>" +
           "<td><code>" + esc(d.to || "") + "</code></td>" +
           "<td>" + esc(d.rate != null ? d.rate : "") + "</td>" +
-          '<td>' + openObjectBtn(r.id, "Wechselkurs im Studio öffnen") + ' <button type="button" data-edit="' + r.id + '">Bearbeiten</button> ' +
-            '<button type="button" data-del="' + r.id + '">Löschen</button></td>' +
+          '<td>' + openObjectBtn(r.id, t("Open exchange rate in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
+            '<button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td>" +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -1842,13 +1904,13 @@
         btn.addEventListener("click", function () {
           var id = btn.getAttribute("data-del");
           var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!window.confirm("Wechselkurs «" + row.key + "» löschen?")) return;
+          if (!window.confirm(t("Delete exchange rate “{name}”?", { name: row.key }))) return;
           btn.disabled = true;
           deleteObject(id).then(function () {
-            notice("Wechselkurs gelöscht.", "success");
+            notice(t("Exchange rate deleted."), "success");
             load();
           }).catch(function (e) {
-            notice("Löschen fehlgeschlagen: " + e.message, "error");
+            notice(t("Deleting failed: {error}", { error: e.message }), "error");
             btn.disabled = false;
           });
         });
@@ -1857,31 +1919,31 @@
     function openEdit(row) {
       var d = row.data || {};
       openSettingsDialog({
-        title: "Wechselkurs bearbeiten",
+        title: t("Edit exchange rate"),
         meta: row.key,
         fields: [
-          { name: "from", label: "Von (Währung)", value: d.from || "" },
-          { name: "to", label: "Nach (Währung)", value: d.to || "" },
-          { name: "rate", label: "Rate (Multiplikator)", value: d.rate, hint: "CHF→EUR 1.10 bedeutet: 1 CHF = 1.10 EUR.", parse: function (v) { return v === "" ? 0 : Number(v); } }
+          { name: "from", label: t("From (currency)"), value: d.from || "" },
+          { name: "to", label: t("To (currency)"), value: d.to || "" },
+          { name: "rate", label: t("Rate (multiplier)"), value: d.rate, hint: t("CHF→EUR 1.10 means: 1 CHF = 1.10 EUR."), parse: function (v) { return v === "" ? 0 : Number(v); } }
         ],
         save: function (values) {
           values.from = (values.from || "").toUpperCase();
           values.to = (values.to || "").toUpperCase();
           return saveObject(row.id, values, "currency").then(function () {
-            notice("Wechselkurs gespeichert.", "success");
+            notice(t("Exchange rate saved."), "success");
           });
         }
       });
     }
     function openCreate() {
       openSettingsDialog({
-        title: "Wechselkurs anlegen",
-        meta: "Wird unveröffentlicht angelegt — nur veröffentlichte Kurse wirken im Shop (↗-Icon → Veröffentlichen). Die Umkehrung wird automatisch abgeleitet.",
+        title: t("Add exchange rate"),
+        meta: t("Created unpublished — only published rates take effect in the shop (↗ icon → Publish). The inverse rate is derived automatically."),
         fields: [
-          { name: "key", label: "Schlüssel", value: "", hint: "z. B. chf-eur." },
-          { name: "from", label: "Von (Währung)", value: "CHF" },
-          { name: "to", label: "Nach (Währung)", value: "EUR" },
-          { name: "rate", label: "Rate (Multiplikator)", value: 1.10, parse: function (v) { return v === "" ? 0 : Number(v); } }
+          { name: "key", label: t("Key"), value: "", hint: t("e.g. chf-eur.") },
+          { name: "from", label: t("From (currency)"), value: "CHF" },
+          { name: "to", label: t("To (currency)"), value: "EUR" },
+          { name: "rate", label: t("Rate (multiplier)"), value: 1.10, parse: function (v) { return v === "" ? 0 : Number(v); } }
         ],
         save: function (values) {
           var key = slugKey(values.key);
@@ -1889,20 +1951,20 @@
           values.from = (values.from || "").toUpperCase();
           values.to = (values.to || "").toUpperCase();
           return createRootObject("shop_currency", key, values).then(function () {
-            notice("Wechselkurs «" + key + "» angelegt.", "success");
+            notice(t("Exchange rate “{key}” created.", { key: key }), "success");
           });
         }
       });
     }
     function load() {
       clearNotice();
-      list.textContent = "Lade Wechselkurse …";
+      list.textContent = t("Loading exchange rates…");
       gridAll("shop_currency").then(function (items) {
         rows = items;
         render();
       }).catch(function (e) {
         list.innerHTML = "";
-        notice("Wechselkurse konnten nicht geladen werden: " + e.message, "error");
+        notice(t("Could not load exchange rates: {error}", { error: e.message }), "error");
       });
     }
     el("#reload").addEventListener("click", load);
@@ -1914,6 +1976,148 @@
     dlgEditing.load = load;
     load();
   }
+  // --- Bundle endpoints (admin_api.go) ---
+  var SHOP_API = "/admin/plugins/shop/api/";
+  function shopApi(name, body) {
+    var options = { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } };
+    if (body) {
+      options.method = "POST";
+      options.headers["Content-Type"] = "application/json";
+      options.headers["X-CSRF-Token"] = CSRF;
+      options.body = JSON.stringify(body);
+    }
+    return fetch(SHOP_API + name, options).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (answer) {
+        if (!response.ok) throw new Error((answer.error && answer.error.message) || String(response.status));
+        return answer;
+      });
+    });
+  }
+
+  function initOverview() {
+    shopApi("summary").then(function (s) {
+      el("#figures").innerHTML = [
+        [t("Orders to process"), s.open_orders],
+        [t("Orders in 30 days"), s.orders_30],
+        [t("Revenue in 30 days"), s.revenue_30.join(" · ") || "–"]
+      ].map(function (figure) { return "<div><dt>" + esc(figure[0]) + "</dt><dd>" + esc(figure[1]) + "</dd></div>"; }).join("");
+      el("#latest").innerHTML = s.latest.length ? tableHead([t("Order"), t("Name"), t("Total"), t("Status")]) + s.latest.map(function (o) {
+        return '<tr><td><a href="/admin/plugins/shop/orders/' + Number(o.id) + '">' + esc(o.number) + "</a></td><td>" + esc(o.name) + "</td><td>" + esc(o.total) + "</td><td>" + statusBadge(o.status) + "</td></tr>";
+      }).join("") + "</tbody></table>" : '<p class="muted">' + esc(t("No orders yet.")) + "</p>";
+      el("#low-stock").innerHTML = s.low_stock.length ? tableHead([t("Product"), t("Available")]) + s.low_stock.map(function (p) {
+        return "<tr><td>" + esc(p.title) + '</td><td class="stock-low">' + esc(p.available) + "</td></tr>";
+      }).join("") + "</tbody></table>" : '<p class="muted">' + esc(t("All products are in stock.")) + "</p>";
+    }).catch(function (e) {
+      el("#figures").textContent = "";
+      notice(t("Could not load the overview: {error}", { error: e.message }), "error");
+    });
+  }
+
+  function initSetup() {
+    var install = el("#setup-install"), remove = el("#setup-remove");
+    function show(status) {
+      var html = "<p>" + (status.installed
+        ? badge(status.missing_classes.length ? t("Incomplete") : t("Classes installed"), status.missing_classes.length ? "draft" : "pub")
+        : badge(t("Not installed"), "draft")) + "</p>";
+      html += tableHead([t("Page")].concat(status.languages.map(function (l) { return l.name + " (" + (l.root || "–") + ")"; })));
+      var pages = 0;
+      ((status.languages[0] || {}).pages || []).forEach(function (page, index) {
+        html += "<tr><td>" + esc(page.name) + "</td>" + status.languages.map(function (l) {
+          var p = l.pages[index];
+          if (!p.id) return '<td class="muted">' + esc(t("missing")) + "</td>";
+          pages++;
+          return "<td><code>" + esc(p.path) + "</code> " + (p.published ? "" : badge(t("Draft"), "draft")) + "</td>";
+        }).join("") + "</tr>";
+      });
+      var objects = Object.keys(status.objects).reduce(function (sum, key) { return sum + status.objects[key]; }, 0);
+      html += "</tbody></table><p>" + esc(t("{count} shop objects stored.", { count: objects })) + "</p>";
+      el("#setup-status").innerHTML = html;
+      install.disabled = false;
+      remove.hidden = !pages;
+    }
+    function run(body, message) {
+      var buttons = document.querySelectorAll("#setup button");
+      buttons.forEach(function (b) { b.disabled = true; });
+      notice(t("Please wait…"), "info");
+      return shopApi("setup", body).then(function (status) {
+        show(status);
+        notice(message, "success");
+      }).catch(function (e) { notice(e.message, "error"); }).then(function () {
+        buttons.forEach(function (b) { b.disabled = false; });
+      });
+    }
+    install.addEventListener("click", function () { run({ action: "install" }, t("The shop is installed.")); });
+    el("#setup-pages").addEventListener("click", function () {
+      if (window.confirm(t("Delete all shop pages and mail documents?"))) run({ action: "remove-pages" }, t("The shop pages are removed."));
+    });
+    shopApi("setup").then(show).catch(function (e) {
+      el("#setup-status").textContent = "";
+      notice(e.message, "error");
+    });
+  }
+
+  function initTaxes() {
+    var list = el("#list"), rows = [];
+    var CATEGORIES = { standard: t("Standard rate"), reduced: t("Reduced rate") };
+    function fields(d, create) {
+      var out = create ? [{ name: "key", label: t("Key"), value: "", hint: t("e.g. de-standard.") }] : [];
+      return out.concat([
+        { name: "title", label: t("Title"), value: d.title || "" },
+        { name: "rate", label: t("Rate in percent"), value: d.rate, parse: function (v) { return v === "" ? 0 : Number(v); } },
+        { name: "category", label: t("Tax"), type: "select", value: d.category || "standard", options: Object.keys(CATEGORIES).map(function (key) { return { value: key, label: CATEGORIES[key] }; }) },
+        countryField(d),
+        { name: "active", label: t("Active"), type: "checkbox", value: d.active !== false }
+      ]);
+    }
+    function render() {
+      if (!rows.length) {
+        list.innerHTML = '<p class="muted">' + esc(t("No tax rates yet. The shop shows no tax.")) + "</p>";
+        return;
+      }
+      list.innerHTML = tableHead([t("Title"), t("Rate in percent"), t("Tax"), t("Countries"), t("Status"), ""]) + rows.map(function (r) {
+        var d = r.data || {};
+        return "<tr><td><strong>" + esc(displayTitle(d, r.key)) + "</strong></td><td>" + esc(d.rate) + "</td><td>" + esc(CATEGORIES[d.category] || d.category || "") + "</td><td>" + esc(listText(d.countries) || t("All")) + "</td><td>" +
+          (d.active !== false && r.published ? badge(t("Active"), "pub") : badge(t("Inactive"), "draft")) + "</td><td>" + openObjectBtn(r.id, t("Open in Studio")) +
+          ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + '</button> <button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td></tr>";
+      }).join("") + "</tbody></table>";
+      function rowOf(id) { return rows.filter(function (r) { return String(r.id) === id; })[0]; }
+      list.querySelectorAll("[data-edit]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var row = rowOf(btn.getAttribute("data-edit"));
+          openSettingsDialog({ title: t("Edit tax rate"), meta: row.key, fields: fields(row.data || {}), save: function (values) {
+            return saveObject(row.id, values, "tax").then(function () { notice(t("Tax rate saved."), "success"); });
+          } });
+        });
+      });
+      list.querySelectorAll("[data-del]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var row = rowOf(btn.getAttribute("data-del"));
+          if (!window.confirm(t("Delete tax rate “{name}”?", { name: displayTitle(row.data, row.key) }))) return;
+          deleteObject(row.id).then(load).catch(function (e) { notice(t("Deleting failed: {error}", { error: e.message }), "error"); });
+        });
+      });
+    }
+    function load() {
+      clearNotice();
+      gridAll("shop_tax").then(function (items) { rows = items; render(); }).catch(function (e) {
+        list.innerHTML = "";
+        notice(t("Could not load tax rates: {error}", { error: e.message }), "error");
+      });
+    }
+    el("#create").addEventListener("click", function () {
+      openSettingsDialog({ title: t("Add tax rate"), meta: t("Publish the new rate afterwards, then it applies."), fields: fields({}, true), save: function (values) {
+        var key = slugKey(values.key || values.title);
+        delete values.key;
+        return createRootObject("shop_tax", key, values).then(function () { notice(t("Tax rate created."), "success"); });
+      } });
+    });
+    el("#reload").addEventListener("click", load);
+    bindSettingsDialog();
+    dlgEditing = dlgEditing || {};
+    dlgEditing.load = load;
+    load();
+  }
+
   loadCSRF().then(function () {
     if (el("#published")) initProducts();
     if (el("#status")) {
@@ -1926,10 +2130,12 @@
       else if (location.pathname.indexOf("/customers") >= 0) initCustomers();
       else if (location.pathname.indexOf("/payments") >= 0) initPayments();
       else if (location.pathname.indexOf("/currencies") >= 0) initCurrencies();
+      else if (location.pathname.indexOf("/taxes") >= 0) initTaxes();
     }
     if (el("[data-redemptions]")) initRedemptions();
-    if (location.pathname.indexOf("/payments") >= 0) initPayments();
+    if (el("#overview")) initOverview();
+    if (el("#setup")) initSetup();
   }).catch(function (e) {
-    notice("Session konnte nicht geladen werden: " + e.message, "error");
+    notice(t("Could not load the session: {error}", { error: e.message }), "error");
   });
 })();

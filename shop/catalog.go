@@ -1,8 +1,13 @@
 package shop
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"log/slog"
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/TonkaGo/TonkaGoCore/site"
@@ -17,6 +22,7 @@ const (
 
 // CategoryView is one catalog category with its children.
 type CategoryView struct {
+	ID       int64
 	Key      string // object key (slug)
 	Title    string
 	Children []CategoryView
@@ -29,6 +35,7 @@ type PriceView struct {
 	Original Price    // before discounts, when a discount applied
 	Applied  []string // documented steps, empty without discounts
 	Format   string   // ready-to-render string of Price
+	Before   string   // Original as text when a discount applied
 }
 
 // ProductView is one catalog/product entry with a resolved price.
@@ -36,6 +43,37 @@ type ProductView struct {
 	Object   site.Object
 	Price    PriceView
 	Variants []site.Object // child variant objects (empty until inheritance ships)
+	Image    string
+	// Limited products have a stock; Available is what is left of it.
+	Limited   bool
+	Available int64
+	// From marks a product that is sold through variants.
+	From bool
+	Type string
+}
+
+const (
+	typeRental  = "vermietung"
+	typeService = "leistung"
+)
+
+// loadProducts reads the whole catalog; sorting and searching need all of
+// it because prices depend on discounts and currencies.
+func loadProducts(objects site.ObjectReader) ([]site.Object, error) {
+	const perPage = 200
+	products := []site.Object{}
+	for number := 1; ; number++ {
+		page, err := objects.List(context.Background(), site.ObjectFilter{
+			ClassKey: classProduct, Order: "title asc", Page: number, PerPage: perPage,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list shop products: %w", err)
+		}
+		products = append(products, page.Items...)
+		if len(page.Items) < perPage {
+			return products, nil
+		}
+	}
 }
 
 // collectCategories lists the category objects and nests them by path
@@ -58,7 +96,7 @@ func collectCategories(objects site.ObjectReader, folder string) []CategoryView 
 		views := make([]CategoryView, 0, len(children))
 		for _, child := range children {
 			view := CategoryView{
-				Key:   child.Key,
+				ID: child.ID, Key: child.Key,
 				Title: displayTitle(child),
 			}
 			view.Children = nest(child.Path)
@@ -125,17 +163,13 @@ func applyCatalogDiscounts(view PriceView, discounts []Discount) PriceView {
 	}
 	view.Price = resolved
 	view.Applied = applied
+	view.Before = view.Original.String()
 	view.Format = resolved.String()
 	return view
 }
 
-// catalogData builds the view data for the catalog page: categories
-// tree, product views with prices, and the active category (if any).
-func catalogData(objects site.ObjectReader, activeCategory string) (map[string]any, error) {
-	return catalogDataIn(objects, activeCategory, defaultShopCurrency())
-}
-
-// catalogDataIn is catalogData priced in an explicit currency
+// catalogDataIn builds the view data for the catalog page: category tree
+// and product views, priced in an explicit currency
 // (shopper-selected; conversion via stored rates when a product
 // lacks the price_<ccy> field). Products hidden for the anonymous
 // shopper (country-restricted or customer/group-targeted, see
@@ -151,18 +185,23 @@ func catalogDataVisible(objects site.ObjectReader, activeCategory, currency, cou
 		currency = defaultShopCurrency()
 	}
 	rates := exchangeRates(objects)
-	page, err := objects.List(context.Background(), site.ObjectFilter{
-		ClassKey: classProduct, Order: "title asc", PerPage: 100,
-	})
+	products, err := loadProducts(objects)
 	if err != nil {
-		return nil, fmt.Errorf("list shop products: %w", err)
+		return nil, err
+	}
+	levels, err := loadStock(context.Background(), objects)
+	if err != nil {
+		slog.Warn("shop stock is not readable", "error", err)
 	}
 	discounts := loadDiscounts(objects)
-	views := make([]ProductView, 0, len(page.Items))
-	for _, object := range page.Items {
+	views := make([]ProductView, 0, len(products))
+	byPath := map[string]int{}
+	variants := []site.Object{}
+	for _, object := range products {
 		// Inherited children are the product's variants; they belong to
 		// the product detail page, not the catalog.
-		if object.InheritParent {
+		if parent := parentPath(object.Path); object.InheritParent || parent != productsFolder && strings.HasPrefix(parent, productsFolder+"/") {
+			variants = append(variants, object)
 			continue
 		}
 		// Visibility (Stufe 4): country/target-restricted products
@@ -170,20 +209,45 @@ func catalogDataVisible(objects site.ObjectReader, activeCategory, currency, cou
 		if !productVisibleFor(object.Data, country, email, group) {
 			continue
 		}
-		views = append(views, ProductView{Object: object, Price: applyCatalogDiscounts(priceViewIn(object.Data, currency, rates), discounts)})
-	}
-	// Category filter: a product matches when its categories
-	// multiselect contains the requested key.
-	if activeCategory != "" {
-		filtered := make([]ProductView, 0, len(views))
-		for _, view := range views {
-			if objectHasCategory(view.Object, activeCategory) {
-				filtered = append(filtered, view)
-			}
+		view := ProductView{
+			Object: object, Price: applyCatalogDiscounts(priceViewIn(object.Data, currency, rates), discounts),
+			Type: stringField(object.Data, "product_type", ""),
 		}
-		views = filtered
+		view.Available, view.Limited = levels.available(strings.TrimPrefix(object.Path, productsFolder+"/"), object.Data)
+		if view.Type == typeRental {
+			view.Limited = false // the calendar decides
+			view.Price = rentalPriceView(object.Data, currency, rates)
+		}
+		byPath[object.Path] = len(views)
+		views = append(views, view)
+	}
+	// A product with variants shows the lowest price and the sum of them.
+	for _, object := range variants {
+		index, ok := byPath[parentPath(object.Path)]
+		if !ok || !productVisibleFor(object.Data, country, email, group) {
+			continue
+		}
+		view := &views[index]
+		price := applyCatalogDiscounts(priceViewIn(object.Data, currency, rates), discounts)
+		left, limited := levels.available(strings.TrimPrefix(object.Path, productsFolder+"/"), object.Data)
+		if len(view.Variants) == 0 {
+			view.Price, view.Available, view.Limited = price, left, limited
+		} else {
+			view.From = view.From || price.Price.Amount != view.Price.Price.Amount
+			if price.Format != "" && (view.Price.Format == "" || price.Price.Amount < view.Price.Price.Amount) {
+				view.Price = price
+			}
+			view.Available += left
+			view.Limited = view.Limited && limited
+		}
+		view.Variants = append(view.Variants, object)
 	}
 	categories := collectCategories(objects, categoriesFolder)
+	// A category also shows the products of the categories below it.
+	if activeCategory != "" {
+		wanted := categoryRefs(categories, activeCategory, false)
+		views = slices.DeleteFunc(views, func(view ProductView) bool { return !objectHasCategory(view.Object, wanted) })
+	}
 	return map[string]any{
 		"Products":   views,
 		"Categories": categories,
@@ -192,26 +256,77 @@ func catalogDataVisible(objects site.ObjectReader, activeCategory, currency, cou
 	}, nil
 }
 
-// objectHasCategory checks the categories multiselect (string value or
-// comma-separated list) against the requested key.
-func objectHasCategory(object site.Object, key string) bool {
-	raw, ok := object.Data["categories"]
-	if !ok {
-		return false
+const catalogPageSize = 12
+
+// searchProducts keeps the products whose title, text, number or category
+// contains every word.
+func searchProducts(views []ProductView, query string) []ProductView {
+	words := strings.Fields(strings.ToLower(query))
+	if len(words) == 0 {
+		return views
 	}
-	switch value := raw.(type) {
+	found := make([]ProductView, 0, len(views))
+	for _, view := range views {
+		text := displayTitle(view.Object)
+		for _, field := range []string{"description", "teaser", "sku", "ean"} {
+			text += " " + stringField(view.Object.Data, field, "")
+		}
+		text = strings.ToLower(text + " " + strings.Join(countryListField(view.Object.Data, "categories"), " "))
+		if !slices.ContainsFunc(words, func(word string) bool { return !strings.Contains(text, word) }) {
+			found = append(found, view)
+		}
+	}
+	return found
+}
+
+// sortProducts orders by "price", "-price" or "new"; otherwise the order
+// of the titles stays.
+func sortProducts(views []ProductView, order string) string {
+	switch order {
+	case "price":
+		slices.SortStableFunc(views, func(a, b ProductView) int { return cmp.Compare(a.Price.Price.Amount, b.Price.Price.Amount) })
+	case "-price":
+		slices.SortStableFunc(views, func(a, b ProductView) int { return cmp.Compare(b.Price.Price.Amount, a.Price.Price.Amount) })
+	case "new":
+		slices.SortStableFunc(views, func(a, b ProductView) int { return cmp.Compare(b.Object.ID, a.Object.ID) })
+	default:
+		return ""
+	}
+	return order
+}
+
+// categoryRefs collects the keys and ids of a category and of everything
+// below it.
+func categoryRefs(categories []CategoryView, key string, inside bool) map[string]bool {
+	refs := map[string]bool{}
+	for _, category := range categories {
+		match := inside || category.Key == key
+		if match {
+			refs[category.Key] = true
+			refs[strconv.FormatInt(category.ID, 10)] = true
+		}
+		maps.Copy(refs, categoryRefs(category.Children, key, match))
+	}
+	return refs
+}
+
+// objectHasCategory checks the categories of a product: relations to
+// shop_category objects, or the keys that older shops store in a
+// multiselect or text field.
+func objectHasCategory(object site.Object, wanted map[string]bool) bool {
+	switch value := object.Data["categories"].(type) {
 	case string:
-		for _, part := range strings.Split(value, ",") {
-			if strings.TrimSpace(part) == key {
-				return true
-			}
-		}
+		return slices.ContainsFunc(strings.Split(value, ","), func(key string) bool { return wanted[strings.TrimSpace(key)] })
 	case []any:
-		for _, item := range value {
-			if text, ok := item.(string); ok && text == key {
-				return true
+		return slices.ContainsFunc(value, func(item any) bool {
+			if reference, ok := item.(map[string]any); ok {
+				item = reference["id"]
 			}
-		}
+			if number, ok := item.(float64); ok {
+				item = int64(number)
+			}
+			return wanted[fmt.Sprint(item)]
+		})
 	}
 	return false
 }

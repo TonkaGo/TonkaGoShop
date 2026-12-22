@@ -179,3 +179,28 @@
   margin: var(--tonkago-space-3) 0 var(--tonkago-space-1);
   font-size: 1rem;
 }
+
+.shop-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--tonkago-space-3);
+  width: 100%;
+  margin: 0;
+
+  dt { color: var(--tonkago-color-text-muted); }
+  dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+}
+
+/* Setup page: two cards below each other. */
+#setup {
+  display: grid;
+  gap: var(--tonkago-space-4);
+}
+
+#overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+
+  .is-wide { grid-column: 1 / -1; }
+}

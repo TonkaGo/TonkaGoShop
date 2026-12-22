@@ -4,16 +4,17 @@ Shop bundle for [TonkaGo](https://github.com/TonkaGo/TonkaGoCore): catalog, cart
 orders and rental. Products and orders are normal data objects; the shop has no
 database of its own.
 
-> **Version 0.1.0, in development.** You still have to create the classes
-> yourself, see [Create the classes](#2-create-the-classes). There is no online
-> payment, only invoice, prepayment and installments.
+> In development. Payment works by invoice, prepayment and instalments. There is
+> no online payment (card, TWINT) and no customer login yet.
 
 ## Features
 
 | Area | Content |
 |---|---|
 | **Catalog** | categories, variants, related products, visibility by country and customer group |
-| **Cart and order** | signed cart, form protection, confirmation mail |
+| **Cart and order** | signed cart, delivery and billing address, confirmation by mail, order page, printable invoice, mails for paid, shipped, cancelled and refunded orders |
+| **Stock** | reserved with the order, returned when it is cancelled or refunded, never sold below zero |
+| **Tax** | rates by country, standard and reduced rate, shown in cart, order, mail and invoice |
 | **Prices** | several currencies with exchange rates, discounts by quantity, period or code, limited number of redemptions per code |
 | **Shipping** | weight steps, destination countries, prices per country, pickup |
 | **Rental** | daily and weekly prices, availability, reservation requests that you confirm |
@@ -26,95 +27,68 @@ All details: [docs/features.md](docs/features.md).
 ### 1. Register
 
 ```go
-import (
-	shopbundle "github.com/TonkaGo/TonkaGoShop"
-	"github.com/TonkaGo/TonkaGoShop/shop"
-)
+import shop "github.com/TonkaGo/TonkaGoShop"
 
 tonkago.Run(os.Args[1:], os.Stdout,
-	tonkago.WithBundle(shopbundle.Bundle()),          // administration and bricks
-	tonkago.WithControllers(shop.Registrations()),    // public pages
+	tonkago.WithBundle(shop.Bundle()),
 )
 ```
 
-You need both lines. Without the bundle, the public forms cannot read
-unpublished objects, so order confirmations and redemption limits do not work.
+Rebuild the application and run `tonkago translations install`. Templates, styles,
+scripts, page controllers and bricks are part of the bundle. Nothing is copied
+into your project.
 
-Then rebuild the image.
+### 2. Set up
 
-### 2. Create the classes
+Open **Shop > Setup** in Studio as an administrator and choose **Install**. It creates
 
-The shop reads data objects with fixed keys. Create the classes you need in the
-studio:
+- the object classes and folders,
+- standard payment and shipping methods and tax rates,
+- the pages and mail documents below each language page of the website.
 
-| Key | Content |
-|---|---|
-| `shop_product` | products |
-| `shop_category` | categories |
-| `shop_order` | orders |
-| `shop_customer` | customers |
-| `shop_shipping`, `shop_payment` | shipping and payment methods |
-| `shop_discount`, `shopredemption` | discounts and their redemptions |
-| `shop_currency` | exchange rates |
-| `shop_reservation`, `shop_reservation_contact` | rental |
+Existing content stays as it is, so run it again after an update or when you add a
+language. Then add products under `/shop` and publish them. Prices are in minor
+units: `2450` is 24.50. Variants are child objects that inherit from the product.
 
-To start, `shop_product` with these fields is enough:
+The catalog appears in the navigation of the website; the other pages are hidden
+there. Rename or move the pages as you like, the shop finds them by template.
 
-| Field | Type | Note |
-|---|---|---|
-| `title` | input, localized, required | |
-| `description` | textarea | |
-| `price` | number, required | in minor units (Rappen or cents): `2450` = 24.50 |
-| `stock` | number, required | stock on hand |
-| `images` | assets | |
-| `product_type` | select, required | `kauf` (sale) or `vermietung` (rental) |
+### 3. Adapt the look
 
-Create the products in the object folder `/shop`. The product page and the
-checkout look for a product at `/shop/<key>`. Only published products appear in
-the catalog.
+The pages use the colours of the website when it defines `--ink` and `--line`.
+Set these properties on `:root` to change them:
 
-The fields of the order and of the other classes are in the test script
-[scripts/e2e-shop.sh](scripts/e2e-shop.sh). The order class also needs the fields
-of the structured address, see [docs/contracts.md](docs/contracts.md#checkout).
+`--shop-ink`, `--shop-paper`, `--shop-line`, `--shop-soft`, `--shop-muted`,
+`--shop-accent`, `--shop-on-accent`, `--shop-radius`
 
-### 3. Take over the templates
-
-```bash
-cp -r templates/site/* <project>/templates/site/
-```
-
-Then create one page per template in the studio. The links in the templates
-expect these paths:
-
-| Path | Template |
-|---|---|
-| `/shop` | `shop-catalog.html` |
-| `/shop/produkt` | `shop-product.html` |
-| `/warenkorb` | `shop-cart.html` |
-| `/bestellung` | `shop-checkout.html` |
-| `/bestaetigung` | `shop-confirm.html` |
-| `/vermietung` | `shop-rental.html`, only for rental |
-
-The confirmation page must have the key `bestaetigung` and lie next to the
-checkout page, because the link in the mail is built that way. If you use other
-paths elsewhere, change the links in your templates. Which values each template
-receives is described in [docs/contracts.md](docs/contracts.md).
+To change the markup, put a file with the same path into your project, for example
+`templates/site/documents/shop-product.html`. It takes precedence over the one of
+the bundle. See [docs/contracts.md](docs/contracts.md) for the values.
 
 ### 4. Settings
 
 | Variable | Meaning |
 |---|---|
-| `TONKAGO_SHOP_CART_SECRET` | key for cart and confirmation link; set it in production: `openssl rand -hex 32`. Without it, the shop uses `TONKAGO_SESSION_SECRET` |
-| `TONKAGO_SHOP_SITE_URL` | address of the website for links in mails, otherwise `http://localhost:8080` |
-| `TONKAGO_SHOP_ORDER_DOCUMENT_ID` | ID of the e-mail document for the confirmation; without it, no mail is sent |
-| `TONKAGO_SHOP_ORDER_DOCUMENT_ID_<LANGUAGE>` | Optional e-mail document for one page language, e.g. `_FR` |
-| `TONKAGO_SHOP_BCC` | copy of every order mail to the operator |
+| `TONKAGO_SHOP_CART_SECRET` | key for cart and order links; set it in production: `openssl rand -hex 32`. Without it, the shop uses `TONKAGO_SESSION_SECRET` |
+| `TONKAGO_SHOP_SITE_URL` | address of the website for links in mails |
+| `TONKAGO_SHOP_SITE_KEY` | key of the website the shop belongs to, see [Website roles](#website-roles) |
+| `TONKAGO_SHOP_THUMBNAIL` | thumbnail configuration for product pictures; without it, visitors load the original files |
 | `TONKAGO_SHOP_CURRENCY` | default currency, otherwise `CHF` |
+| `TONKAGO_SHOP_COUNTRY` | country for tax and shipping until the visitor chooses one, otherwise `CH` |
 | `TONKAGO_SHOP_TIMEZONE` | time zone in which a discount period starts and ends, otherwise `Europe/Zurich` |
+| `TONKAGO_SHOP_BCC` | copy of every order mail to the operator |
+| `TONKAGO_SHOP_ORDER_DOCUMENT_ID`, `…_<LANGUAGE>` | another mail document for the confirmation; normally the one from the setup is used |
 
-For the confirmation, create and publish an
-[e-mail document](https://github.com/TonkaGo/TonkaGoCore/blob/main/docs/emails.md)
-with the template `site/emails/shop-order-confirm.html`.
+## Uninstall
+
+1. Choose **Remove pages** under **Shop > Setup**. It deletes only the shop pages and
+   mail documents. If you put a page of your own below them, move it first.
+2. Remove `WithBundle(shop.Bundle())` and the module, then rebuild.
+
+Products, orders, customers, classes and folders stay, and so do shop bricks on your
+pages. The shop never deletes them. Delete them yourself in Studio if you no longer
+need them, and check first how long you have to keep the orders. The texts of the
+domain `shop` stay in **Translations** as well.
 
 People who manage the shop need the right `shop.manage`.
 
@@ -123,10 +97,12 @@ People who manage the shop need the right `shop.manage`.
 - **Customer terms wait for confirmation.** Anyone can type an e-mail address. An
   order with a price, payment method or product that is meant for one customer
   or group only therefore carries a warning in the payment note
-  (`ACHTUNG, Kundenkonditionen …`, "caution, customer terms"). Carry it out only
+  (`ATTENTION, customer terms …`, in the language of the order). Carry it out only
   after the customer used the link in the mail; the warning then disappears.
+- **A status change sends a mail.** Paid, shipped, cancelled and refunded orders
+  inform the customer. Unpublish the status mail to stop that.
 - **Reservation requests do not block the period.** Only the status
-  **Bestätigt** (confirmed) does. Check the requests in the administration.
+  **Confirmed** does. Check the requests in the administration.
 - **At most five mails per recipient and hour.** The order or reservation is still
   stored when a mail is skipped.
 
@@ -138,14 +114,14 @@ People who manage the shop need the right `shop.manage`.
 | `shop-add-to-cart` | form that adds to the cart |
 | `shop-cart` | link to the cart |
 
-They are included in the bundle. To adapt one, copy its folder from `bricks/` into
-the project: a project brick with the same key takes precedence.
+They are included in the bundle and find the shop pages themselves. To adapt one,
+copy its folder from `bricks/` into the project: a project brick with the same key
+takes precedence.
 
 ## Verify a local installation
 
 Start with the [template contracts](docs/contracts.md). Check the catalog, product detail, cart and checkout pages using a test product. Confirm the currency, shipping destination and order total before submitting. Use a test payment provider and local SMTP capture. Compare the saved order with the confirmation email and check the order status in Studio.
 
-The standard TonkaGo demo includes AI, Newsletter and SEO. To run Shop, use a project that registers both the bundle and the storefront controllers described above.
 
 ## Development
 
@@ -157,8 +133,9 @@ gofmt -l . && go vet ./... && go test ./...
 |---|---|
 | `shop/` | logic and public pages |
 | `admin/` | administration in the studio |
-| `templates/`, `bricks/` | templates to take over |
-| `translations/` | texts, German and English |
+| `templates/`, `bricks/` | pages, mails, styles and bricks |
+| `classes/` | object classes of the setup |
+| `translations/` | texts in five languages |
 
 The bundle only uses the public bundle interface of the core. The planned
 extensions are in the [roadmap](docs/roadmap.md).

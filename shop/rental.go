@@ -439,3 +439,16 @@ func sendReservationMail(ctx context.Context, request site.DocumentFormRequest, 
 	})
 	return err
 }
+
+// rentalPriceView is the price per day of a rental product.
+func rentalPriceView(data map[string]any, currency string, rates map[string]map[string]float64) PriceView {
+	day, ok := data["price_day"]
+	if !ok {
+		return priceViewIn(data, currency, rates)
+	}
+	daily := map[string]any{"price": day}
+	if foreign, ok := data["price_day_"+strings.ToLower(currency)]; ok {
+		daily["price_"+strings.ToLower(currency)] = foreign
+	}
+	return priceViewIn(daily, currency, rates)
+}

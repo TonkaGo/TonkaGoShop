@@ -90,12 +90,42 @@ type hostStore struct {
 	access bundle.Access
 	// turn lets one request per instance wait for a database lock, so
 	// waiting requests cannot use up the connections the holder needs.
-	turn chan struct{}
+	turn  chan struct{}
+	pages pageCache
 }
 
 // BindHost connects the public forms to the host.
 func BindHost(host bundle.Host) {
-	BindStore(&hostStore{host: host, access: host.SystemAccess("shop forms"), turn: make(chan struct{}, 1)})
+	store := &hostStore{host: host, access: host.SystemAccess("shop forms"), turn: make(chan struct{}, 1)}
+	BindStore(store)
+	store.upgradeSchema()
+}
+
+// eachObject visits the objects of a class in the order of their id.
+func (s *hostStore) eachObject(ctx context.Context, classKey string, published bool, visit func(site.Object)) error {
+	queries, ok := s.host.(bundle.ObjectQueryHost)
+	if !ok {
+		return errors.New("shop: the TonkaGo host is too old for this bundle")
+	}
+	query := bundle.ObjectQuery{}
+	if published {
+		query.Published = &published
+	}
+	return queries.EachObject(ctx, s.access, query, func(object bundle.Object) bool {
+		if object.ClassKey == classKey {
+			visit(site.Object{ID: object.ID, Key: object.Key, Path: object.Path, ClassKey: object.ClassKey, Data: object.Data})
+		}
+		return true
+	})
+}
+
+func (s *hostStore) productBySlug(ctx context.Context, slug string) (found *site.Object, err error) {
+	err = s.eachObject(ctx, classProduct, true, func(object site.Object) {
+		if object.Path == productsFolder+"/"+slug {
+			found = &object
+		}
+	})
+	return found, err
 }
 
 func (s *hostStore) Object(ctx context.Context, id int64) (*site.Object, error) {

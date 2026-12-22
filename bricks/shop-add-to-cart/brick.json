@@ -3,7 +3,7 @@
   "label": "Shop add to cart",
   "icon": "add_shopping_cart",
   "category": "commerce",
-  "description": "Add-to-cart form for one shop product (posts to the shop cart page).",
+  "description": "Add-to-cart form for one shop product (opens the cart).",
   "fields": [
     {
       "name": "product",
@@ -14,11 +14,6 @@
       "name": "button_label",
       "type": "input",
       "label": "Button label"
-    },
-    {
-      "name": "cart_path",
-      "type": "input",
-      "label": "Cart path (relative, e.g. ../warenkorb)"
     }
   ],
   "translations": {
@@ -26,29 +21,25 @@
       "label": "Shop: In den Warenkorb",
       "description": "Warenkorb-Formular für ein Shop-Produkt (sendet an die Warenkorbseite).",
       "fields.product.label": "Produktschlüssel",
-      "fields.button_label.label": "Button-Beschriftung",
-      "fields.cart_path.label": "Warenkorb-Pfad (relativ, z. B. ../warenkorb)"
+      "fields.button_label.label": "Button-Beschriftung"
     },
     "fr": {
       "label": "Boutique : ajouter au panier",
       "description": "Formulaire d'ajout au panier pour un produit (envoie vers la page du panier).",
       "fields.product.label": "Clé du produit",
-      "fields.button_label.label": "Libellé du bouton",
-      "fields.cart_path.label": "Chemin du panier (relatif, p. ex. ../warenkorb)"
+      "fields.button_label.label": "Libellé du bouton"
     },
     "es": {
       "label": "Tienda: añadir al carrito",
       "description": "Formulario para añadir un producto al carrito (envía a la página del carrito).",
       "fields.product.label": "Clave del producto",
-      "fields.button_label.label": "Texto del botón",
-      "fields.cart_path.label": "Ruta del carrito (relativa, p. ej. ../warenkorb)"
+      "fields.button_label.label": "Texto del botón"
     },
     "it": {
       "label": "Shop: aggiungi al carrello",
       "description": "Modulo per aggiungere un prodotto al carrello (invia alla pagina del carrello).",
       "fields.product.label": "Chiave prodotto",
-      "fields.button_label.label": "Testo del pulsante",
-      "fields.cart_path.label": "Percorso carrello (relativo, es. ../warenkorb)"
+      "fields.button_label.label": "Testo del pulsante"
     }
   }
 }
