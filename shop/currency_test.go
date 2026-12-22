@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 func currencyTestObjects() *objectsFake {

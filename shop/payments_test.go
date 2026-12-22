@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 func TestPaymentProvidersBuiltIn(t *testing.T) {

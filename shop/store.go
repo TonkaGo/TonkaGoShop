@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/tonkago/tonkago/bundle"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // Store gives the public forms what the page reader cannot: the stored

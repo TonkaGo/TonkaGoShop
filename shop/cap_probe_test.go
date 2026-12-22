@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 func TestCheckRedemptionCapRefusesExhaustedCode(t *testing.T) {

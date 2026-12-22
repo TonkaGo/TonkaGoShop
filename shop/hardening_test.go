@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // storeFake is the bundle store: unlike objectsFake it also knows the

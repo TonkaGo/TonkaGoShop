@@ -3,10 +3,10 @@ package tonkagoshop
 import (
 	"net/http"
 
+	"github.com/TonkaGo/TonkaGoCore"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
 	"github.com/TonkaGo/TonkaGoShop/shop"
 	"github.com/TonkaGo/TonkaGoShop/translations"
-	"github.com/tonkago/tonkago"
-	"github.com/tonkago/tonkago/bundle"
 )
 
 // Manifest describes the bundle without depending on TonkaGoCore internals.
@@ -38,7 +38,7 @@ type Route struct {
 var BundleManifest = tonkago.BundleManifest{
 	Key:               "shop",
 	Name:              "TonkaGoShop",
-	Version:           "0.1.0",
+	Version:           "0.2.0-beta.1",
 	Description:       "E-commerce bundle for TonkaGo",
 	StudioModule:      "/studio-module.js",
 	Permissions:       []string{"shop.manage"},

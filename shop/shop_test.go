@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // objectsFake implements site.FormObjects for the shop tests.

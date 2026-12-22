@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/bundle"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
 )
 
 // The shop bricks ship inside the bundle binary; the host loads them

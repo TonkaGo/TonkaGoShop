@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 func structuredCheckoutValues() url.Values {

@@ -2,7 +2,7 @@ package tonkagoshop
 
 import (
 	"bytes"
-	"github.com/tonkago/tonkago/bundle"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
 	"html/template"
 	"io/fs"
 	"net/http"

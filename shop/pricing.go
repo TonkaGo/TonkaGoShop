@@ -16,7 +16,7 @@ import (
 	"time"
 	_ "time/tzdata" // the runtime image may lack time zone files
 
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // DefaultCurrency is used when neither the object data nor the

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // confirmTokenMaxAge bounds how long a confirmation link works.

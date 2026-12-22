@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // classPayment is the configurable payment-methods class: one object

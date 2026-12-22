@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // classCurrency holds the shop_currency objects: one per directed
