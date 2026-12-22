@@ -311,7 +311,7 @@ func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, cod
 		position.TaxCategory = stringField(product.Data, "tax_category", taxStandard)
 		position.Type, position.NoShipping = kind, kind == typeService || kind == typeVoucher
 		if kind == typeVoucher {
-			position.TaxCategory = taxZero // taxed when it is used
+			position.TaxCategory = taxNone // taxed when it is used
 		}
 		position.Available, position.Limited = levels.available(line.Product, product.Data)
 		position.Short = position.Limited && position.Available < int64(line.Quantity)

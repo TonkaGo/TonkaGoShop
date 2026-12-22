@@ -20,6 +20,7 @@ const classTax = "shop_tax"
 const (
 	taxStandard = "standard"
 	taxZero     = "zero"
+	taxNone     = "none" // gift vouchers: no tax line at all
 )
 
 // countryEnv names the country of the shop; it applies until the visitor

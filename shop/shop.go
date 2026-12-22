@@ -203,7 +203,7 @@ func productPage(ctx context.Context, request site.DocumentRequest) (map[string]
 	}
 	taxCategory := stringField(object.Data, "tax_category", taxStandard)
 	if kind == typeVoucher {
-		taxCategory = taxZero
+		taxCategory = taxNone
 	}
 	reviews, rating := productReviews(ctx, request.Objects, slug)
 	reviewable, err := mayReview(ctx, request.Objects, account, slug)
@@ -814,6 +814,8 @@ type checkoutInput struct {
 	VoucherAmount int64
 	// Proven orders come from a customer who is signed in.
 	Proven bool
+	// HasProfile reports that this account already has contact details.
+	HasProfile bool
 }
 
 func (input *checkoutInput) due() Price {
@@ -846,6 +848,7 @@ func parseCheckout(objects site.FormObjects, values url.Values, account *Account
 		input.Currency = defaultShopCurrency()
 	}
 	input.Voucher, input.Proven = strings.TrimSpace(values.Get("voucher")), account.owns(input.Email)
+	input.HasProfile = input.Proven && account.Name != ""
 	input.Company, input.Phone = strings.TrimSpace(values.Get("company")), strings.TrimSpace(values.Get("phone"))
 	input.Note, input.BillingName = strings.TrimSpace(values.Get("note")), strings.TrimSpace(values.Get("billing_name"))
 	for field, limit := range map[string]int{"company": 100, "phone": 40, "note": 1000, "billing_name": 200} {
@@ -1192,6 +1195,12 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 	// addresses refreshed when they confirm the order.
 	if err := createCustomer(ctx, request.Objects, input); err != nil {
 		slog.WarnContext(ctx, "shop customer create failed", "error", err)
+	}
+	// A new account has no details yet; the first order brings them.
+	if input.Proven && !input.HasProfile {
+		if err := updateCustomer(ctx, request.Objects, orderData); err != nil {
+			slog.WarnContext(ctx, "shop customer update failed", "error", err)
+		}
 	}
 	if err := sendOrderConfirmation(ctx, request, &site.Object{ID: created.ID, ClassKey: classOrder, Data: orderData}, input); err != nil {
 		return site.FormResult{}, err

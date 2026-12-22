@@ -1,6 +1,7 @@
 package shop
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -123,9 +124,19 @@ func writeReview(ctx context.Context, request site.DocumentFormRequest, account 
 	case utf8.RuneCountInString(title) > 100 || utf8.RuneCountInString(text) > 2000:
 		return site.FormResult{Errors: map[string]string{"review": "Please enter at most 2000 characters."}}, nil
 	}
+	name := account.Name
+	if name == "" { // the account has no details yet: take them from an order
+		orders, err := ordersOf(ctx, request.Objects, account)
+		if err != nil {
+			return site.FormResult{}, fmt.Errorf("review name: %w", err)
+		}
+		for _, order := range orders {
+			name = cmp.Or(name, stringField(order.Data, "name", ""))
+		}
+	}
 	_, err = storeNew(ctx, request.Objects, reviewsFolder, "bewertung", classReview, map[string]any{
 		"product": slug, "rating": strconv.Itoa(rating), "title": title, "text": text,
-		"name": publicName(account.Name), "email": account.Email, "date": currentDay(),
+		"name": publicName(name), "email": account.Email, "date": currentDay(),
 	})
 	if err != nil {
 		return site.FormResult{}, fmt.Errorf("create review: %w", err)

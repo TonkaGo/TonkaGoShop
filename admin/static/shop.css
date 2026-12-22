@@ -204,3 +204,9 @@
 
   .is-wide { grid-column: 1 / -1; }
 }
+
+/* The shop has more pages than one row holds. */
+.page-head .document-subnav {
+  flex-wrap: wrap;
+  overflow: visible;
+}

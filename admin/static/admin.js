@@ -891,14 +891,13 @@
           '<div class="order-group-head">' +
             '<button type="button" class="order-group-toggle" data-toggle="' + esc(r.id) + '" aria-expanded="' + isOpen + '">' +
               '<span class="order-group-caret">' + (isOpen ? "\u25BE" : "\u25B8") + "</span>" +
-              '<span class="order-group-title"><strong>' + esc((r.data || {}).number || r.key) + "</strong>" +
-                ' <span class="muted">' + esc(r.path || "") + "</span></span>" +
+              '<span class="order-group-title"><strong>' + esc((r.data || {}).number || r.key) + "</strong></span>" +
             "</button>" +
             '<span class="order-group-customer">' + esc(d.name || d.customer_name || "") +
               '<br><span class="muted">' + esc(d.email || d.customer_email || "") + "</span></span>" +
             '<span class="order-group-main"><strong>' + esc(posLabel) + "</strong>" +
               '<br><span class="muted">' + esc(fmtDate(r.created_at || r.updated_at)) + "</span></span>" +
-            '<span class="order-group-total">' + statusBadge(d.status) +
+            '<span class="order-group-total">' + statusBadge(d.status) + (d.payment_state === "check" ? " " + badge(t("Check payment"), "draft") : "") +
               '<br><strong>' + esc(money(total.amount, d.currency)) + "</strong></span>" +
             '<span class="order-group-actions">' + openObjectBtn(r.id, t("Open order in Studio")) +
               ' <button type="button" data-edit="' + esc(r.id) + '">' + esc(t("Edit")) + "</button></span>" +
@@ -929,7 +928,7 @@
     function openDialog(row) {
       editing = row;
       var d = row.data || {};
-      el("#dlg-meta").textContent = row.key + " \u00b7 " + (row.path || "");
+      el("#dlg-meta").textContent = row.path || row.key;
       var body = el("#dlg-body");
       var positions = orderPositions(d);
       var total = orderTotal(d);
@@ -1109,7 +1108,7 @@
     function openDialog(row) {
       editing = row;
       var d = row.data || {};
-      el("#dlg-meta").textContent = row.key + " \u00b7 " + (row.path || "");
+      el("#dlg-meta").textContent = row.path || row.key;
       var defs = [
         [t("Customer"), d.name || ""],
         [t("Email"), d.email || ""],

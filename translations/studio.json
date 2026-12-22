@@ -53,6 +53,7 @@
   "Catalog": ["Katalog", "Catalogue", "Catalogo", "Catálogo"],
   "Categories": ["Kategorien", "Catégories", "Categorie", "Categorías"],
   "Change the available quantity": ["Verfügbare Menge ändern", "Modifier la quantité disponible", "Modifica la quantità disponibile", "Cambiar la cantidad disponible"],
+  "Check payment": ["Zahlung prüfen", "Vérifier le paiement", "Verifica pagamento", "Revisar el pago"],
   "Checkout": ["Kasse", "Commande", "Cassa", "Finalizar compra"],
   "Choose country": ["Land wählen", "Choisir un pays", "Scegli un paese", "Elegir país"],
   "City": ["Ort", "Ville", "Località", "Localidad"],
