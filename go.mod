@@ -2,10 +2,14 @@ module github.com/TonkaGo/TonkaGoShop
 
 go 1.27.5
 
-require github.com/TonkaGo/TonkaGoCore v0.2.0-beta.10
+require (
+	github.com/TonkaGo/TonkaGoCore v0.2.0-beta.11
+	github.com/jackc/pgx/v5 v5.12.0
+	golang.org/x/text v0.44.0
+)
 
 require (
-	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.9 // indirect
+	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.11 // indirect
 	github.com/alexedwards/scs/pgxstore v0.0.0-20261119174900-ed2e92329119 // indirect
 	github.com/alexedwards/scs/v2 v2.9.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
@@ -21,7 +25,6 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
-	github.com/jackc/pgx/v5 v5.12.0 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
 	github.com/mfridman/interpolate v0.2.0 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
@@ -38,5 +41,4 @@ require (
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
 )

@@ -4,21 +4,26 @@ Shop bundle for [TonkaGo](https://github.com/TonkaGo/TonkaGoCore): catalog, cart
 orders and rental. Products and orders are normal data objects; the shop has no
 database of its own.
 
-> In development. Payment works by invoice, prepayment and instalments. There is
-> no online payment (card, TWINT) and no customer login yet.
+> In development. Payment works by invoice, prepayment, instalments and gift
+> voucher. Card and TWINT need a payment service that you
+> [connect](docs/payment.md); none is included.
 
 ## Features
 
 | Area | Content |
 |---|---|
 | **Catalog** | categories, variants, related products, visibility by country and customer group |
-| **Cart and order** | signed cart, delivery and billing address, confirmation by mail, order page, printable invoice, mails for paid, shipped, cancelled and refunded orders |
+| **Cart and order** | signed cart, delivery and billing address, confirmation by mail, order page, mails for paid, shipped, cancelled and refunded orders |
+| **Invoice** | web page and PDF attached to the order mail, with the Swiss QR payment part |
+| **Customer account** | sign-in by a link in a mail, no password; orders, details and wish list |
+| **Gift vouchers** | sold as a product or issued by you, for one or several orders |
+| **Returns and reviews** | customers request a return on the order page and rate what they bought; you decide |
 | **Stock** | reserved with the order, returned when it is cancelled or refunded, never sold below zero |
 | **Tax** | rates by country, standard and reduced rate, shown in cart, order, mail and invoice |
 | **Prices** | several currencies with exchange rates, discounts by quantity, period or code, limited number of redemptions per code |
 | **Shipping** | weight steps, destination countries, prices per country, pickup |
 | **Rental** | daily and weekly prices, availability, reservation requests that you confirm |
-| **Administration** | its own menu entry **Shop** with products, orders, reservations, customers, shipping, discounts, payments, currencies and redemptions |
+| **Administration** | its own menu entry **Shop** with products, orders, reservations, returns, reviews, customers, discounts, gift vouchers, shipping, payments, taxes, currencies and company |
 
 All details: [docs/features.md](docs/features.md).
 
@@ -53,6 +58,10 @@ units: `2450` is 24.50. Variants are child objects that inherit from the product
 The catalog appears in the navigation of the website; the other pages are hidden
 there. Rename or move the pages as you like, the shop finds them by template.
 
+Enter your address under **Shop > Company**. Invoices are available as PDF from then
+on. With a Swiss IBAN they carry the QR payment part in CHF and EUR. A QR-IBAN is
+not supported; use the normal IBAN of the account.
+
 ### 3. Adapt the look
 
 The pages use the colours of the website when it defines `--ink` and `--line`.
@@ -76,7 +85,8 @@ the bundle. See [docs/contracts.md](docs/contracts.md) for the values.
 | `TONKAGO_SHOP_CURRENCY` | default currency, otherwise `CHF` |
 | `TONKAGO_SHOP_COUNTRY` | country for tax and shipping until the visitor chooses one, otherwise `CH` |
 | `TONKAGO_SHOP_TIMEZONE` | time zone in which a discount period starts and ends, otherwise `Europe/Zurich` |
-| `TONKAGO_SHOP_BCC` | copy of every order mail to the operator |
+| `TONKAGO_SHOP_RETURN_DAYS` | days in which customers can request a return, otherwise `30`; `0` turns returns off |
+| `TONKAGO_SHOP_BCC` | copy of every order mail and return request to the operator |
 | `TONKAGO_SHOP_ORDER_DOCUMENT_ID`, `…_<LANGUAGE>` | another mail document for the confirmation; normally the one from the setup is used |
 
 ## Uninstall
@@ -103,6 +113,13 @@ People who manage the shop need the right `shop.manage`.
   inform the customer. Unpublish the status mail to stop that.
 - **Reservation requests do not block the period.** Only the status
   **Confirmed** does. Check the requests in the administration.
+- **A return does not refund anything.** Set the order to **Refunded** when you pay the
+  money back. The pieces and a used gift voucher are then booked back.
+- **Gift vouchers are like cash.** The codes are sent as soon as the order is paid. If
+  you cancel that order, its codes stop working, even if part of the balance is used.
+- **Unpaid online orders are cancelled after 24 hours.** This needs `serve` to run its
+  scheduled jobs.
+- **Reviews wait for you.** They appear when you publish them.
 - **At most five mails per recipient and hour.** The order or reservation is still
   stored when a mail is skipped.
 
@@ -156,7 +173,7 @@ This deployment serves one shared shop catalog. To allow roles scoped to its web
 
 ## Shared Studio controls
 
-All nine lists use Studio search fields. Products, orders and reservations also use Studio filters. Products, customers, reservations, shipping, discounts, redemptions, payments and currencies use sortable Studio grids. Orders retain expandable details. Selection and sorting leave object IDs and server permissions unchanged.
+The lists use Studio search fields. Products, orders and reservations also use Studio filters. Products, customers, reservations, shipping, discounts, redemptions, payments and currencies use sortable Studio grids. Orders retain expandable details. Selection and sorting leave object IDs and server permissions unchanged.
 
 The [Studio iframe controls](https://github.com/TonkaGo/TonkaGoStudio/blob/main/docs/sdk-ui.md#controls-in-bundle-pages) load from the installed Studio build. Update Studio alongside this bundle to enable them. Older installations keep the HTML controls. No new permission or database migration is required.
 

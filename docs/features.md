@@ -13,6 +13,11 @@ values of the templates, [roadmap](roadmap.md) the plans.
 | Signed cart and order links | `shop/cart.go` |
 | Stock, order numbers | `shop/stock.go` |
 | Status mails, overview figures | `shop/orders.go` |
+| Changes to an order under its lock | `shop/order_change.go` |
+| Payment service interface | `shop/gateway.go`, [guide](payment.md) |
+| Invoice as PDF, QR payment part | `shop/invoice.go`, `shop/pdf.go`, `shop/qrcode.go`, `shop/company.go` |
+| Sign-in by mail, details, wish list | `shop/account.go` |
+| Gift vouchers, returns, reviews | `shop/voucher.go`, `shop/returns.go`, `shop/reviews.go` |
 | Studio pages | `admin/templates/`, `admin/static/` |
 
 ## Rules
@@ -23,10 +28,16 @@ values of the templates, [roadmap](roadmap.md) the plans.
 - Stock, order numbers and redemptions are counted under a lock in one place.
 - Order pages open only with a signed link. The link of the mail can confirm, the one
   after the checkout only shows the order.
+- Voucher codes, returns and terms of one customer need the link of the mail or a
+  signed-in account.
+- A sign-in link works once and for 20 minutes. The answer is the same for known and
+  unknown addresses.
+- One instance holds one shop lock at a time. Do not nest locks, and do not call a
+  payment service or send mail under one. Hooks use `runAfterUnlock`.
 - The setup needs an administrator. It adds what is missing and changes nothing else.
 - Objects and classes belong to the operator. The shop does not delete them.
 
 ## Not included
 
-Online payment (card, TWINT, wallet), customer accounts, reviews, wish lists, a returns
-portal, gift vouchers, the Swiss QR bill and invoices as an attached PDF.
+A payment service for card and TWINT (only the [interface](payment.md)), passwords for
+customers, return labels, credit notes, and QR-IBAN with QR reference.

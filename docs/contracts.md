@@ -12,7 +12,7 @@ Prices combine an `int64` amount in minor units (for example, cents) with a curr
 | `.Controller.Categories` | `[]CategoryView` | Category tree (`Key`, `Title`, `Children` recursive) |
 | `.Controller.Category` | `string` | Active category filter (`?category=`), includes subcategories |
 | `.Controller.Search` / `.Sort` / `.Total` / `.Pages` | | Search (`?q=`), order, number of hits, pager |
-| `.Controller.Links` | `Links` | Addresses of the shop pages in this language: `Catalog`, `Product`, `Cart`, `Checkout`, `Confirm`, `Invoice`, `Rental`. On all pages. |
+| `.Controller.Links` | `Links` | Addresses of the shop pages in this language: `Catalog`, `Product`, `Cart`, `Checkout`, `Confirm`, `Invoice`, `Rental`, `Account`. On all pages. |
 | `.Controller.Currency` | `string` | Display currency (ENV `TONKAGO_SHOP_CURRENCY`, Default CHF) |
 
 `ProductView`: `Object` (`site.Object` with `Key`/`Path`/`Data`), `Price` (`PriceView`), `Variants` (`[]site.Object`, child objects), `Image` (address), `Limited` and `Available` (stock), `From` (sold through variants), `Type`.
@@ -31,7 +31,12 @@ Prices combine an `int64` amount in minor units (for example, cents) with a curr
 | `.Controller.Rental` / `.Service` | `bool` | Kind of product |
 | `.Controller.Volume` / `.TaxLines` | | Volume discounts and included tax |
 | `.Controller.Related` | `[]ProductView` | “Appropriate” (max. 3; Editorial `related` first, otherwise co-ocurrence from confirmed orders) |
+| `.Controller.Voucher` | `bool` | The product is a gift voucher |
+| `.Controller.Reviews` / `.Rating` | | Published reviews (`Rating`, `Stars`, `Title`, `Text`, `Name`, `Date`) and their average (`Count`, `Average`, `Stars`) |
+| `.Controller.CanReview` / `.Wished` | `bool` | The signed-in customer may rate the product, has it on the wish list |
 | `.Controller.Currency` | `string` | Indicating currency |
+
+Form actions besides the cart: `wish` (add or remove) and `review` (`rating` 1 to 5, `title`, `text`).
 
 Rental products (`vermietung`) do not show a shopping cart button, but the link to the availability page (`../vermietung?product=<key>`).
 
@@ -68,6 +73,8 @@ Form POST against `checkoutForm` (CSRF of the pipeline. `product`, `quantity`, `
 | `.Controller.PaymentLabel` / `.Controller.PaymentKey` | `string` | Active provider (default: invoice/`invoice`) |
 | `.Controller.Currency` | `string` | Currency |
 
+`.Controller.Account` is the signed-in customer and `.Fill` the stored details for the fields. The field `voucher` takes a gift voucher; the action `voucher` only checks it.
+
 Frozen on order (`shop_order`): `product`, `quantity`, `price` (total incl. shipping), `unit_price`, `discounts`, `code`, `currency`, `name`, `email`, `address`, `billing_address`, `shipping_method`, `shipping_price`, `payment`, `payment_note`, `cart_items` (field collection `position`: product/title/quantity/unit_price/price/discounts), `status` (`open` → ...).
 
 ## Confirmation page (`site/documents/shop-confirm.html`)
@@ -81,9 +88,25 @@ GET shows the order (signature token from the mail), POST confirmed. No write ac
 | `.Controller.OrderID` / `.Controller.Token` | | Further in the form |
 | `.Controller.View` | `OrderView` | Order as texts in the language of the page: `Number`, `Date`, `Status`, `Items`, `Total`, `Taxes`, addresses, payment, tracking |
 | `.Controller.CanConfirm` | `bool` | The link comes from the mail and the order is open |
-| `.Controller.InvoiceURL` | `string` | Invoice, empty for cancelled orders |
+| `.Controller.InvoiceURL` / `.PDF` | `string` | Invoice as page and as PDF, empty for cancelled orders; the PDF needs a company |
+| `.Controller.PayURL` / `.PaymentError` | | Address of **Pay now**, the last payment failed |
+| `.Controller.Vouchers` | `[]IssuedVoucher` | Bought gift vouchers (`Code`, `Amount`, `ValidTo`), only with the link of the mail |
+| `.Controller.Returnable` / `.Return` | | Items that can be returned, status of the return |
+
+The action `return` takes `return_<index>` (pieces) and `reason`.
 
 The POST changes only the status to `confirmed`. The invoice (`site/documents/shop-invoice.html`) shows the same `OrderView` with the fields `seller` and `payment_info` of the page.
+
+## Account (`site/documents/shop-account.html`)
+
+| Field | Description |
+|---|---|
+| `.Controller.Account` | The signed-in customer, nil before |
+| `.Controller.Login` / `.LoginExpired` | The page was opened with a sign-in link, the link is too old |
+| `.Controller.Orders` / `.Wishes` | Orders with `URL`, products of the wish list |
+| `.Controller.Fill` / `.Countries` | Stored details, countries to choose |
+
+Form actions: `link` (sends the sign-in link), `login`, `profile`, `logout`. A sign-in link never signs in by GET, because mail scanners open links.
 
 ## Rental (`site/documents/shop-rental.html`)
 
@@ -122,7 +145,9 @@ The template is a **Full HTML document** (the core runs email templates directly
 
 The mail document of the setup is used, in the language of the order. `TONKAGO_SHOP_ORDER_DOCUMENT_ID` or `TONKAGO_SHOP_ORDER_DOCUMENT_ID_FR` select another one. The operator gets a copy with `TONKAGO_SHOP_BCC`.
 
-The status mail (`site/emails/shop-order-status.html`) receives `Name`, `Number`, `Status` (`paid`, `shipped`, `cancelled`, `refunded`), `StatusText`, `TrackingCode`, `Tracking`, `Total`, `Items` and `OrderLink`.
+It also receives `OrderLink`, `PayNow`, `Voucher` and `Due`. The PDF invoice is attached when a company is set. The sign-in mail (`site/emails/shop-login.html`) receives `LoginLink` and `Minutes`.
+
+The status mail (`site/emails/shop-order-status.html`) receives `Name`, `Number`, `Status` (`paid`, `shipped`, `cancelled`, `refunded`), `StatusText`, `TrackingCode`, `Tracking`, `Total`, `Items`, `OrderLink` and `Vouchers`. For a return, `StatusText` is its status, `Lines` the items and `Message` your answer.
 
 ## Bricks
 

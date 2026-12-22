@@ -2,6 +2,12 @@
 
 This file records the development phases. Check the [feature overview](features.md) and [template contracts](contracts.md) before implementing a new integration.
 
+All phases below are implemented, as is most of stage 4. What is still open:
+
+- a gateway for a real payment service, see [payment](payment.md)
+- refunds through the payment service, credit notes and return labels
+- QR-IBAN with QR reference
+
 ## Core/Studio functions that the shop (reuses)
 
 | Shop needs | Existing core/studio feature |
