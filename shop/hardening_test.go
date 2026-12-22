@@ -102,11 +102,17 @@ func TestRedemptionCapCountsUnpublishedRows(t *testing.T) {
 // Confirming changes the status only. Submitted fields and the state of
 // an order the shop already worked on stay out of it.
 func TestConfirmKeepsStoredOrder(t *testing.T) {
+	for name, prefix := range map[string]string{"current": heldTermsNote, "stored before v0.2.0-beta.2": heldTermsNoteGerman} {
+		t.Run(name, func(t *testing.T) { testConfirmKeepsStoredOrder(t, prefix) })
+	}
+}
+
+func testConfirmKeepsStoredOrder(t *testing.T, heldPrefix string) {
 	t.Setenv("TONKAGO_SHOP_CART_SECRET", "test-cart-secret-for-unit-tests-only-0123456789")
 	order := &site.Object{ID: 59, ClassKey: classOrder, Data: map[string]any{
 		"product": "bohne-250g", "price": "4410", "email": "maria@example.test", "name": "Maria Neu",
 		"address": "Neuweg 2", "address_city": "Bern", "status": "open", "country": "CH",
-		"payment_note": heldTermsNote + "Rechnung",
+		"payment_note": heldPrefix + "Invoice",
 	}}
 	customer := &site.Object{ID: 15, ClassKey: classCustomer, Data: map[string]any{
 		"name": "Maria Alt", "email": "maria@example.test", "address": "Altweg 1", "group": "stammkunden",
@@ -128,7 +134,7 @@ func TestConfirmKeepsStoredOrder(t *testing.T) {
 	if order.Data["status"] != "confirmed" || order.Data["price"] != "4410" || order.Data["name"] != "Maria Neu" || order.Data["country"] != "CH" {
 		t.Fatalf("order after confirm = %v", order.Data)
 	}
-	if order.Data["payment_note"] != "Rechnung" {
+	if order.Data["payment_note"] != "Invoice" {
 		t.Fatalf("hold note still set: %v", order.Data["payment_note"])
 	}
 	if customer.Data["name"] != "Maria Neu" || customer.Data["address_city"] != "Bern" || customer.Data["group"] != "stammkunden" {
@@ -137,7 +143,7 @@ func TestConfirmKeepsStoredOrder(t *testing.T) {
 
 	order.Data["status"] = "cancelled"
 	objects.Updated = nil
-	if result := confirm(); !strings.Contains(result.Flash, "nicht mehr") {
+	if result := confirm(); !strings.Contains(result.Flash, "no longer") {
 		t.Fatalf("flash = %q", result.Flash)
 	}
 	if len(objects.Updated) != 0 || order.Data["status"] != "cancelled" {

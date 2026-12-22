@@ -25,7 +25,7 @@ func TestPaymentProvidersBuiltIn(t *testing.T) {
 		t.Fatalf("prepay note: %q %v", note, err)
 	}
 	note, err = providerByKeyMust(t, "installment").Charge(Price{Amount: 9000, Currency: "CHF"})
-	if err != nil || !strings.Contains(note, "30.00") || !strings.Contains(note, "3 Monatsraten") {
+	if err != nil || !strings.Contains(note, "30.00") || !strings.Contains(note, "3 monthly payments") {
 		t.Fatalf("installment note: %q %v", note, err)
 	}
 	if per := installmentMonthly(10000, 3); per != 3333 {

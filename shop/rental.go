@@ -301,21 +301,21 @@ func reservationForm(ctx context.Context, request site.DocumentFormRequest) (sit
 		Address: strings.TrimSpace(request.Values.Get("address")),
 	}
 	if input.Name == "" || utf8.RuneCountInString(input.Name) > 100 {
-		errors["name"] = "Bitte einen Namen mit höchstens 100 Zeichen eingeben."
+		errors["name"] = "Please enter a name with at most 100 characters."
 	}
 	address, err := mail.ParseAddress(input.Email)
 	if err != nil || address.Address != input.Email || len(input.Email) > 254 {
-		errors["email"] = "Bitte eine gültige E-Mail-Adresse eingeben."
+		errors["email"] = "Please enter a valid email address."
 	}
 	if input.Address == "" || utf8.RuneCountInString(input.Address) > 500 {
-		errors["address"] = "Bitte eine Adresse mit höchstens 500 Zeichen eingeben."
+		errors["address"] = "Please enter an address with at most 500 characters."
 	}
 	if input.Slug == "" {
-		errors["product"] = "Bitte ein Produkt wählen."
+		errors["product"] = "Please choose a product."
 	}
 	input.Days = rentalDays(input.From, input.To)
 	if input.Days < 1 {
-		errors["from_date"] = "Bitte einen gültigen Zeitraum von–bis eingeben."
+		errors["from_date"] = "Please enter a valid period (from, to)."
 	}
 	if len(errors) > 0 {
 		return site.FormResult{Errors: errors}, nil
@@ -325,29 +325,29 @@ func reservationForm(ctx context.Context, request site.DocumentFormRequest) (sit
 		return site.FormResult{}, fmt.Errorf("load shop product: %w", err)
 	}
 	if product == nil || product.ClassKey != classProduct || !isRentalProduct(product.Data) {
-		return site.FormResult{Errors: map[string]string{"product": "Bitte ein verfügbares Mietprodukt wählen."}}, nil
+		return site.FormResult{Errors: map[string]string{"product": "Please choose an available rental product."}}, nil
 	}
 	// Visibility (Stufe 4): the same rule as on the rental page.
 	country := strings.ToUpper(strings.TrimSpace(request.Values.Get("country")))
 	if !productVisibleFor(product.Data, country, input.Email, customerForEmail(request.Objects, input.Email)) {
-		return site.FormResult{Errors: map[string]string{"product": "Bitte ein verfügbares Mietprodukt wählen."}}, nil
+		return site.FormResult{Errors: map[string]string{"product": "Please choose an available rental product."}}, nil
 	}
 	booked, _ := loadReservations(request.Objects, input.Slug)
 	collision, _, availErr := checkAvailability(booked, input.From, input.To)
 	if isRentalWindowTooLong(availErr) {
-		return site.FormResult{Errors: map[string]string{"from_date": "Der Zeitraum ist zu lang (maximal 90 Tage)."}}, nil
+		return site.FormResult{Errors: map[string]string{"from_date": "The period is too long (at most 90 days)."}}, nil
 	}
 	if availErr != nil {
-		return site.FormResult{Errors: map[string]string{"from_date": "Bitte einen gültigen Zeitraum von–bis eingeben."}}, nil
+		return site.FormResult{Errors: map[string]string{"from_date": "Please enter a valid period (from, to)."}}, nil
 	}
 	if collision != nil {
 		return site.FormResult{Errors: map[string]string{
-			"from_date": fmt.Sprintf("Der Zeitraum %s bis %s ist bereits belegt.", collision.From, collision.To),
+			"from_date": fmt.Sprintf("The period %s to %s is already booked.", collision.From, collision.To),
 		}}, nil
 	}
 	rates, err := rentalPriceOf(product.Data, currentCurrencyEnv())
 	if err != nil {
-		return site.FormResult{Errors: map[string]string{"product": "Für dieses Produkt ist kein Mietpreis hinterlegt."}}, nil
+		return site.FormResult{Errors: map[string]string{"product": "This product has no rental price."}}, nil
 	}
 	price := rentalPrice(rates, input.Days)
 	input.Amount = price.Amount
@@ -405,7 +405,7 @@ func reservationForm(ctx context.Context, request site.DocumentFormRequest) (sit
 	}
 	return site.FormResult{
 		Redirect: request.RequestPath + "?product=" + url.QueryEscape(input.Slug) + "&reserved=1",
-		Flash:    "Danke! Deine Reservierungsanfrage ist eingegangen.",
+		Flash:    "Thank you! We have received your reservation request.",
 	}, nil
 }
 
@@ -434,7 +434,7 @@ func sendReservationMail(ctx context.Context, request site.DocumentFormRequest, 
 			"Price":     Price{Amount: input.Amount, Currency: input.Currency}.String(),
 			"UnitPrice": Price{Amount: input.Amount, Currency: input.Currency}.String(),
 			"OrderID":   strconv.FormatInt(reservationID, 10),
-			"CartItems": fmt.Sprintf("%s (%s bis %s, %d Tage)", input.Title, input.From, input.To, input.Days),
+			"CartItems": fmt.Sprintf(localizedFormat(request.Language, "%s (%s to %s, %d days)"), input.Title, input.From, input.To, input.Days),
 		},
 	})
 	return err

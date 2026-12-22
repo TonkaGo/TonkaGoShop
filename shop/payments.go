@@ -54,9 +54,9 @@ var paymentProviders = map[string]PaymentProvider{
 type invoiceProvider struct{}
 
 func (invoiceProvider) Key() string   { return "invoice" }
-func (invoiceProvider) Label() string { return "Rechnung" }
+func (invoiceProvider) Label() string { return "Invoice" }
 func (invoiceProvider) Charge(amount Price) (string, error) {
-	return fmt.Sprintf("Rechnung über %s", amount.String()), nil
+	return fmt.Sprintf("Invoice for %s", amount.String()), nil
 }
 
 // InvoiceProvider is kept for compatibility: the default provider
@@ -72,15 +72,15 @@ func providerByKey(key string) (PaymentProvider, bool) {
 type prepayProvider struct{}
 
 func (prepayProvider) Key() string   { return "prepay" }
-func (prepayProvider) Label() string { return "Vorauskasse" }
+func (prepayProvider) Label() string { return "Prepayment" }
 func (prepayProvider) Charge(amount Price) (string, error) {
-	return fmt.Sprintf("Vorauskasse über %s — bitte erst nach unserer Zahlungsaufforderung überweisen.", amount.String()), nil
+	return fmt.Sprintf("Prepayment of %s: please transfer only after our payment request.", amount.String()), nil
 }
 
 type installmentProvider struct{}
 
 func (installmentProvider) Key() string   { return "installment" }
-func (installmentProvider) Label() string { return "Ratenzahlung" }
+func (installmentProvider) Label() string { return "Installments" }
 
 // Charge splits the total into monthly installments. The split itself
 // is operator bookkeeping (no gateway): the note records the computed
@@ -91,7 +91,7 @@ func (installmentProvider) Charge(amount Price) (string, error) {
 		months = 1
 	}
 	per := installmentMonthly(amount.Amount, months)
-	return fmt.Sprintf("Ratenzahlung über %s in %d Monatsraten à %s", amount.String(), months,
+	return fmt.Sprintf("Installments for %s in %d monthly payments of %s", amount.String(), months,
 		Price{Amount: per, Currency: amount.Currency}.String()), nil
 }
 

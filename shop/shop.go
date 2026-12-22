@@ -36,10 +36,10 @@ func Registrations() []site.Registration {
 	return []site.Registration{
 		{Template: "site/documents/shop-catalog.html", Controller: catalogPage},
 		{Template: "site/documents/shop-product.html", Controller: productPage},
-		{Template: "site/documents/shop-checkout.html", Controller: checkoutPage, Form: checkoutForm},
-		{Template: "site/documents/shop-cart.html", Controller: cartPage, Form: cartForm},
-		{Template: "site/documents/shop-confirm.html", Controller: confirmPage, Form: confirmForm},
-		{Template: "site/documents/shop-rental.html", Controller: rentalPage, Form: reservationForm},
+		{Template: "site/documents/shop-checkout.html", Controller: checkoutPage, Form: localizedForm(checkoutForm)},
+		{Template: "site/documents/shop-cart.html", Controller: cartPage, Form: localizedForm(cartForm)},
+		{Template: "site/documents/shop-confirm.html", Controller: confirmPage, Form: localizedForm(confirmForm)},
+		{Template: "site/documents/shop-rental.html", Controller: rentalPage, Form: localizedForm(reservationForm)},
 	}
 }
 
@@ -254,6 +254,7 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 	paymentMethods := []PaymentMethod{}
 	for _, method := range loadPaymentMethods(request.Objects) {
 		if method.availableFor("", "") {
+			method.Label = localize(request.Document.Language, method.Label)
 			paymentMethods = append(paymentMethods, method)
 		}
 	}
@@ -264,7 +265,7 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 		"ShippingMethods": methods,
 		"Countries":       shopCountryList(),
 		"PaymentMethods":  paymentMethods,
-		"PaymentLabel":    InvoiceProvider.Label(),
+		"PaymentLabel":    localize(request.Document.Language, InvoiceProvider.Label()),
 		"PaymentKey":      InvoiceProvider.Key(),
 	}
 	if len(lines) > 0 {
@@ -390,7 +391,7 @@ func confirmForm(ctx context.Context, request site.DocumentFormRequest) (site.Fo
 	orderID, token, ok := confirmParams(request.Values)
 	payload, payloadOK := decodeConfirmPayload(token)
 	if !ok || (!verifyConfirmToken(orderID, token) && !(payloadOK && payload.OrderID == orderID)) {
-		return site.FormResult{Errors: map[string]string{"order": "Ungültiger Bestätigungslink."}}, nil
+		return site.FormResult{Errors: map[string]string{"order": "Invalid confirmation link."}}, nil
 	}
 	unlock, err := lockStore(ctx, "order:"+strconv.FormatInt(orderID, 10))
 	if err != nil {
@@ -402,7 +403,7 @@ func confirmForm(ctx context.Context, request site.DocumentFormRequest) (site.Fo
 		return site.FormResult{}, fmt.Errorf("load shop order: %w", err)
 	}
 	if object == nil || object.ClassKey != classOrder {
-		return site.FormResult{Errors: map[string]string{"order": "Diese Bestellung gibt es nicht mehr."}}, nil
+		return site.FormResult{Errors: map[string]string{"order": "This order no longer exists."}}, nil
 	}
 	back := request.RequestPath + "?order=" + strconv.FormatInt(orderID, 10) + "&token=" + url.QueryEscape(token)
 	switch stringField(object.Data, "status", "open") {
@@ -410,8 +411,10 @@ func confirmForm(ctx context.Context, request site.DocumentFormRequest) (site.Fo
 	case "open", "requested":
 		data := maps.Clone(object.Data)
 		data["status"] = "confirmed"
-		if note, held := strings.CutPrefix(stringField(data, "payment_note", ""), heldTermsNote); held {
-			data["payment_note"] = note
+		for _, prefix := range []string{heldTermsNote, heldTermsNoteGerman} {
+			if note, held := strings.CutPrefix(stringField(data, "payment_note", ""), prefix); held {
+				data["payment_note"] = note
+			}
 		}
 		if err := request.Objects.Update(ctx, orderID, data); err != nil {
 			return site.FormResult{}, fmt.Errorf("confirm shop order: %w", err)
@@ -422,16 +425,20 @@ func confirmForm(ctx context.Context, request site.DocumentFormRequest) (site.Fo
 	default:
 		// Confirmation links stay valid for weeks; operator decisions
 		// (cancelled, paid, shipped) must not be reverted by them.
-		return site.FormResult{Redirect: back, Flash: "Diese Bestellung kann nicht mehr bestätigt werden."}, nil
+		return site.FormResult{Redirect: back, Flash: "This order can no longer be confirmed."}, nil
 	}
-	return site.FormResult{Redirect: back + "&confirmed=1", Flash: "Danke! Deine Bestellung ist bestätigt."}, nil
+	return site.FormResult{Redirect: back + "&confirmed=1", Flash: "Thank you! Your order is confirmed."}, nil
 }
 
 // heldTermsNote marks an order whose price, payment method or products
 // are only for one customer or customer group. Until the confirmation
 // link from the mail is used, nobody has shown that the order comes from
 // that customer.
-const heldTermsNote = "ACHTUNG, Kundenkonditionen: erst nach Bestätigung durch den Kunden ausführen. "
+const heldTermsNote = "ATTENTION, customer terms: carry out only after the customer has confirmed. "
+
+// heldTermsNoteGerman is the prefix of orders from before v0.2.0-beta.2;
+// their confirmation links are still valid.
+const heldTermsNoteGerman = "ACHTUNG, Kundenkonditionen: erst nach Bestätigung durch den Kunden ausführen. "
 
 // personalTerms reports whether the order differs from what an unknown
 // shopper would get.
@@ -506,16 +513,16 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	}
 	quantity, err := strconv.Atoi(strings.TrimSpace(values.Get("quantity")))
 	if err != nil || quantity < 1 || quantity > 99 {
-		errors["quantity"] = "Bitte eine Stückzahl zwischen 1 und 99 eingeben."
+		errors["quantity"] = "Please enter a quantity between 1 and 99."
 	} else {
 		input.Quantity = quantity
 	}
 	if input.Name == "" || utf8.RuneCountInString(input.Name) > 100 {
-		errors["name"] = "Bitte einen Namen mit höchstens 100 Zeichen eingeben."
+		errors["name"] = "Please enter a name with at most 100 characters."
 	}
 	address, err := mail.ParseAddress(input.Email)
 	if err != nil || address.Address != input.Email || len(input.Email) > 254 {
-		errors["email"] = "Bitte eine gültige E-Mail-Adresse eingeben."
+		errors["email"] = "Please enter a valid email address."
 	}
 	// Structured delivery/billing addresses (address_* / billing_*).
 	// The legacy free-text fields stay required-compatible: a legacy
@@ -526,13 +533,13 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	input.Address = input.Delivery.String()
 	input.BillingAddress = input.Billing.String()
 	if input.Address == "" || utf8.RuneCountInString(input.Address) > 500 {
-		errors["address"] = "Bitte eine Lieferadresse eingeben."
+		errors["address"] = "Please enter a delivery address."
 	}
 	if utf8.RuneCountInString(input.Code) > 50 {
-		errors["code"] = "Bitte einen Rabattcode mit höchstens 50 Zeichen eingeben."
+		errors["code"] = "Please enter a discount code with at most 50 characters."
 	}
 	if utf8.RuneCountInString(input.BillingAddress) > 500 {
-		errors["billing_address"] = "Bitte eine Rechnungsadresse mit höchstens 500 Zeichen eingeben."
+		errors["billing_address"] = "Please enter a billing address with at most 500 characters."
 	}
 	// Destination country: the structured address country wins; the
 	// dedicated Zielland select stays as the shipping input.
@@ -540,20 +547,20 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		input.Country = input.Delivery.Country
 	}
 	if input.Country != "" && !isCountryCode(input.Country) {
-		errors["country"] = "Bitte ein gültiges Zielland wählen."
+		errors["country"] = "Please choose a valid destination country."
 	} else if input.Country != "" && input.Delivery.Country == "" {
 		// Products, shipping fee and payment follow the destination, so
 		// it belongs to the address the order is delivered to.
 		input.Delivery.Country = input.Country
 		input.Address = input.Delivery.String()
 	} else if input.Country != input.Delivery.Country {
-		errors["country"] = "Das Zielland muss zum Land der Lieferadresse passen."
+		errors["country"] = "The destination country must match the country of the delivery address."
 	}
 	if utf8.RuneCountInString(input.ShippingMethod) > 100 {
-		errors["shipping"] = "Bitte eine Versandart wählen."
+		errors["shipping"] = "Please choose a shipping method."
 	}
 	if input.Slug == "" {
-		errors["product"] = "Bitte ein Produkt wählen."
+		errors["product"] = "Please choose a product."
 		return input, errors, nil
 	}
 	product, err := objects.ByPath(context.Background(), productsFolder+"/"+input.Slug)
@@ -561,11 +568,11 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		return input, errors, fmt.Errorf("load shop product: %w", err)
 	}
 	if product == nil || product.ClassKey != classProduct {
-		errors["product"] = "Bitte ein verfügbares Produkt wählen."
+		errors["product"] = "Please choose an available product."
 		return input, errors, nil
 	}
 	if isRentalProduct(product.Data) {
-		errors["product"] = "Mietprodukte sind nicht käuflich — bitte eine Reservierung anfragen."
+		errors["product"] = "Rental products cannot be bought. Please request a reservation."
 		return input, errors, nil
 	}
 	// Reprice the whole cart server-side (single-product checkout is
@@ -589,7 +596,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		}
 	}
 	if !currencyKnown {
-		errors["currency"] = "Bitte eine verfügbare Währung wählen."
+		errors["currency"] = "Please choose an available currency."
 		return input, errors, nil
 	}
 	group := customerForEmail(objects, input.Email)
@@ -604,7 +611,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	input.Cart = cart
 	input.Lines = lines
 	if cart.Empty {
-		errors["product"] = "Bitte ein verfügbares Produkt wählen."
+		errors["product"] = "Please choose an available product."
 		return input, errors, nil
 	}
 	// Coded discounts with a redemption cap: count the ledger before
@@ -656,7 +663,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		method, ok := findShippingMethod(methods, input.ShippingMethod)
 		if !ok {
 			if input.ShippingMethod != "" {
-				errors["shipping"] = "Bitte eine verfügbare Versandart wählen."
+				errors["shipping"] = "Please choose an available shipping method."
 				return input, errors, nil
 			}
 			method = methods[0]
@@ -670,7 +677,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	} else if input.ShippingMethod != "" {
 		// A method was submitted but none is available for this
 		// destination (all filtered out by currency/country).
-		errors["shipping"] = "Bitte eine verfügbare Versandart wählen."
+		errors["shipping"] = "Please choose an available shipping method."
 		return input, errors, nil
 	}
 	input.TotalAmount = input.GoodsAmount + input.ShippingAmount
@@ -683,7 +690,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	available := paymentMethodsForCountry(objects, input.Email, input.Country)
 	paymentMethod, ok := findPaymentMethod(available, input.Payment)
 	if !ok {
-		errors["payment"] = "Bitte eine verfügbare Zahlungsart wählen."
+		errors["payment"] = "Please choose an available payment method."
 		return input, errors, nil
 	}
 	input.Payment = paymentMethod.Key
@@ -698,6 +705,9 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 // key, create) and sends the optional confirmation email with Bcc.
 func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
 	input, errors, err := parseCheckout(request.Objects, request.Values)
+	if input != nil {
+		input.PaymentNote = localize(request.Language, input.PaymentNote)
+	}
 	if err != nil {
 		slog.ErrorContext(ctx, "shop checkout product lookup failed", "error", err)
 		return site.FormResult{}, err
@@ -786,7 +796,7 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 	}
 	return site.FormResult{
 		Redirect: request.RequestPath + "?product=" + url.QueryEscape(input.Slug) + "&ordered=1",
-		Flash:    "Danke für deine Bestellung! Die Bestätigung ist unterwegs.",
+		Flash:    "Thank you for your order! The confirmation is on its way.",
 	}, nil
 }
 

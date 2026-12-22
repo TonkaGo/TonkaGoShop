@@ -13,6 +13,12 @@ import (
 //go:embed shop-*.csv
 var Files embed.FS
 
+// Messages holds the visitor texts of the shop forms: the English text of
+// the code, followed by German, French, Italian and Spanish.
+//
+//go:embed messages.json
+var Messages []byte
+
 // Catalogs parses the embedded shop translation catalogs into the
 // bundle provider shape (same CSV dialect as the core catalogs:
 // domain;key;<texts...>, language from the file name shop-<lang>.csv).

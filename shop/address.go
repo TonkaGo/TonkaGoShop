@@ -111,22 +111,22 @@ func addressFromValues(values interface{ Get(string) string }, prefix string) Ad
 // legacy address field.
 func validateAddress(parts AddressParts, prefix string, required bool, errors map[string]string) {
 	if utf8RuneLen(parts.Street) > 200 {
-		errors[prefix+"_street"] = "Bitte eine Strasse mit höchstens 200 Zeichen eingeben."
+		errors[prefix+"_street"] = "Please enter a street with at most 200 characters."
 	}
 	if utf8RuneLen(parts.HouseNumber) > 20 {
-		errors[prefix+"_house_number"] = "Bitte eine Hausnummer mit höchstens 20 Zeichen eingeben."
+		errors[prefix+"_house_number"] = "Please enter a house number with at most 20 characters."
 	}
 	if utf8RuneLen(parts.PostalBox) > 30 {
-		errors[prefix+"_postal_box"] = "Bitte ein Postfach mit höchstens 30 Zeichen eingeben."
+		errors[prefix+"_postal_box"] = "Please enter a PO box with at most 30 characters."
 	}
 	if utf8RuneLen(parts.Zip) > 20 {
-		errors[prefix+"_zip"] = "Bitte eine PLZ mit höchstens 20 Zeichen eingeben."
+		errors[prefix+"_zip"] = "Please enter a postal code with at most 20 characters."
 	}
 	if utf8RuneLen(parts.City) > 100 {
-		errors[prefix+"_city"] = "Bitte einen Ort mit höchstens 100 Zeichen eingeben."
+		errors[prefix+"_city"] = "Please enter a city with at most 100 characters."
 	}
 	if parts.Country != "" && !isCountryCode(parts.Country) {
-		errors[prefix+"_country"] = "Bitte ein gültiges Land wählen."
+		errors[prefix+"_country"] = "Please choose a valid country."
 	}
 	if !required {
 		return
@@ -142,14 +142,14 @@ func validateAddress(parts AddressParts, prefix string, required bool, errors ma
 	structured := parts.HouseNumber != "" || parts.PostalBox != "" ||
 		parts.Zip != "" || parts.City != "" || parts.Country != ""
 	if parts.Street == "" && parts.PostalBox == "" {
-		errors[prefix+"_street"] = "Bitte eine Strasse oder ein Postfach eingeben."
+		errors[prefix+"_street"] = "Please enter a street or a PO box."
 	}
 	if structured {
 		if parts.Zip == "" {
-			errors[prefix+"_zip"] = "Bitte eine PLZ eingeben."
+			errors[prefix+"_zip"] = "Please enter a postal code."
 		}
 		if parts.City == "" {
-			errors[prefix+"_city"] = "Bitte einen Ort eingeben."
+			errors[prefix+"_city"] = "Please enter a city."
 		}
 	}
 }

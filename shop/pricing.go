@@ -220,7 +220,7 @@ func redemptionCap(objects site.ObjectReader, code string) int64 {
 	return 0
 }
 
-var errCodeExhausted = errors.New("Dieser Rabattcode ist nicht mehr gültig.")
+var errCodeExhausted = errors.New("This discount code is no longer valid.")
 
 // checkRedemptionCap refuses a code whose redemptions reached its cap.
 func checkRedemptionCap(ctx context.Context, objects site.ObjectReader, code string) error {

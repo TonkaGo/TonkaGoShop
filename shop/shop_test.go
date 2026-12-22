@@ -494,7 +494,7 @@ func TestCheckoutTargetedDiscountAndPayment(t *testing.T) {
 	if got := created.Data["payment"]; got != "invoice" {
 		t.Fatalf("payment = %v, want invoice", got)
 	}
-	if got := created.Data["payment_note"]; got == nil || !strings.Contains(got.(string), "Rechnung") {
+	if got := created.Data["payment_note"]; got == nil || !strings.Contains(got.(string), "Invoice") {
 		t.Fatalf("payment_note = %v", got)
 	}
 	// Same customer may pick the group installment method.
@@ -526,7 +526,7 @@ func TestCheckoutTargetedDiscountAndPayment(t *testing.T) {
 	if got := created.Data["payment"]; got != "prepay" {
 		t.Fatalf("payment = %v, want prepay", got)
 	}
-	if got := created.Data["payment_note"]; got == nil || !strings.Contains(got.(string), "Vorauskasse") {
+	if got := created.Data["payment_note"]; got == nil || !strings.Contains(got.(string), "Prepayment") {
 		t.Fatalf("payment_note = %v", got)
 	}
 }
@@ -914,7 +914,7 @@ func TestShippingPricing(t *testing.T) {
 		t.Fatalf("pickup must be free, got %d", got)
 	}
 	note, err := InvoiceProvider.Charge(Price{Amount: 4410, Currency: "CHF"})
-	if err != nil || note != "Rechnung über CHF 44.10" {
+	if err != nil || note != "Invoice for CHF 44.10" {
 		t.Fatalf("invoice note = %q err=%v", note, err)
 	}
 	if InvoiceProvider.Key() != "invoice" {
@@ -983,7 +983,7 @@ func TestCheckoutWithShipping(t *testing.T) {
 	if got := created.Data["payment"]; got != "invoice" {
 		t.Fatalf("payment = %v", got)
 	}
-	if got := created.Data["payment_note"]; got != "Rechnung über CHF 58.00" {
+	if got := created.Data["payment_note"]; got != "Invoice for CHF 58.00" {
 		t.Fatalf("payment_note = %v", got)
 	}
 	// Pickup is free.
