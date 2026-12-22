@@ -35,6 +35,7 @@ values of the templates, [roadmap](roadmap.md) the plans.
 - One instance holds one shop lock at a time. Do not nest locks, and do not call a
   payment service or send mail under one. Hooks use `runAfterUnlock`.
 - The setup needs an administrator. It adds what is missing and changes nothing else.
+- **Shop > Setup** shows the class status and total number of stored shop objects above the page list. On narrow screens, scroll the table sideways to see more languages.
 - Objects and classes belong to the operator. The shop does not delete them.
 
 ## Not included

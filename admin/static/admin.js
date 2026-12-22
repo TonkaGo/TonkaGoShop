@@ -2048,9 +2048,13 @@
   function initSetup() {
     var install = el("#setup-install"), remove = el("#setup-remove");
     function show(status) {
-      var html = "<p>" + (status.installed
+      var objects = Object.keys(status.objects).reduce(function (sum, key) { return sum + status.objects[key]; }, 0);
+      var state = status.installed
         ? badge(status.missing_classes.length ? t("Incomplete") : t("Classes installed"), status.missing_classes.length ? "draft" : "pub")
-        : badge(t("Not installed"), "draft")) + "</p>";
+        : badge(t("Not installed"), "draft");
+      var html = '<div class="shop-setup-summary" role="status">' + state +
+        '<span class="shop-setup-count"><span class="material-symbol" aria-hidden="true">category</span>' +
+        esc(t("{count} shop objects stored.", { count: objects })) + '</span></div><div class="shop-setup-pages">';
       html += tableHead([t("Page")].concat(status.languages.map(function (l) { return l.name + " (" + (l.root || "–") + ")"; })));
       var pages = 0;
       ((status.languages[0] || {}).pages || []).forEach(function (page, index) {
@@ -2061,8 +2065,7 @@
           return "<td><code>" + esc(p.path) + "</code> " + (p.published ? "" : badge(t("Draft"), "draft")) + "</td>";
         }).join("") + "</tr>";
       });
-      var objects = Object.keys(status.objects).reduce(function (sum, key) { return sum + status.objects[key]; }, 0);
-      html += "</tbody></table><p>" + esc(t("{count} shop objects stored.", { count: objects })) + "</p>";
+      html += "</tbody></table></div>";
       el("#setup-status").innerHTML = html;
       install.disabled = false;
       remove.hidden = !pages;

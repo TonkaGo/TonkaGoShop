@@ -1,3 +1,7 @@
+## v0.2.0-beta.6
+
+- Group the class installation status and object count above the setup table. Wide tables scroll within the card.
+
 ## v0.2.0-beta.5
 
 Needs TonkaGoCore v0.2.0-beta.11 or later. To update an existing shop:
