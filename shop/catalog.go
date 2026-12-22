@@ -154,10 +154,24 @@ func priceViewIn(data map[string]any, currency string, rates map[string]map[stri
 // view (quantity discounts apply per order; the catalog shows the
 // single-item price, so quantity is 1 here).
 func applyCatalogDiscounts(view PriceView, discounts []Discount) PriceView {
+	return applyDiscountsFor(view, discounts, "", "")
+}
+
+// catalogPrice is the price of a product for a shopper. A gift voucher
+// costs what it is worth.
+func catalogPrice(data map[string]any, currency string, rates map[string]map[string]float64, discounts []Discount, email, group string) PriceView {
+	view := priceViewIn(data, currency, rates)
+	if stringField(data, "product_type", "") == typeVoucher {
+		return view
+	}
+	return applyDiscountsFor(view, discounts, email, group)
+}
+
+func applyDiscountsFor(view PriceView, discounts []Discount, email, group string) PriceView {
 	if len(discounts) == 0 || view.Format == "" {
 		return view
 	}
-	resolved, applied := resolvePrice(view.Original, 1, "", discounts)
+	resolved, applied := resolvePriceFor(view.Original, 1, "", email, group, discounts)
 	if len(applied) == 0 {
 		return view
 	}
@@ -168,18 +182,10 @@ func applyCatalogDiscounts(view PriceView, discounts []Discount) PriceView {
 	return view
 }
 
-// catalogDataIn builds the view data for the catalog page: category tree
-// and product views, priced in an explicit currency
-// (shopper-selected; conversion via stored rates when a product
-// lacks the price_<ccy> field). Products hidden for the anonymous
-// shopper (country-restricted or customer/group-targeted, see
-// productVisibleFor) never reach the catalog.
-func catalogDataIn(objects site.ObjectReader, activeCategory, currency string) (map[string]any, error) {
-	return catalogDataVisible(objects, activeCategory, currency, "", "", "")
-}
-
-// catalogDataVisible is catalogDataIn additionally filtered by
-// product visibility for a known shopper (country/email/group).
+// catalogDataVisible builds the view data for the catalog page: category
+// tree and product views, priced in an explicit currency (conversion via
+// stored rates when a product lacks the price_<ccy> field). Products that
+// are hidden for the shopper (productVisibleFor) never reach the catalog.
 func catalogDataVisible(objects site.ObjectReader, activeCategory, currency, country, email, group string) (map[string]any, error) {
 	if currency == "" {
 		currency = defaultShopCurrency()
@@ -210,7 +216,7 @@ func catalogDataVisible(objects site.ObjectReader, activeCategory, currency, cou
 			continue
 		}
 		view := ProductView{
-			Object: object, Price: applyCatalogDiscounts(priceViewIn(object.Data, currency, rates), discounts),
+			Object: object, Price: catalogPrice(object.Data, currency, rates, discounts, email, group),
 			Type: stringField(object.Data, "product_type", ""),
 		}
 		view.Available, view.Limited = levels.available(strings.TrimPrefix(object.Path, productsFolder+"/"), object.Data)
@@ -228,7 +234,7 @@ func catalogDataVisible(objects site.ObjectReader, activeCategory, currency, cou
 			continue
 		}
 		view := &views[index]
-		price := applyCatalogDiscounts(priceViewIn(object.Data, currency, rates), discounts)
+		price := catalogPrice(object.Data, currency, rates, discounts, email, group)
 		left, limited := levels.available(strings.TrimPrefix(object.Path, productsFolder+"/"), object.Data)
 		if len(view.Variants) == 0 {
 			view.Price, view.Available, view.Limited = price, left, limited
@@ -376,21 +382,18 @@ func customerForEmail(objects site.ObjectReader, email string) string {
 	if email == "" {
 		return ""
 	}
-	page, err := objects.List(context.Background(), site.ObjectFilter{
-		ClassKey: classCustomer, PerPage: 200,
-		Fields: []site.ObjectCondition{{Field: "email", Value: email}},
-	})
-	if err != nil || len(page.Items) == 0 {
+	// The shop stores customers unpublished.
+	found, err := storedObjects(context.Background(), objects, classCustomer, "email", email)
+	if err != nil {
+		slog.Warn("shop: the customer group is not readable", "error", err)
 		return ""
 	}
-	// The condition match is exact on the stored value; a stored
-	// mixed-case address must still resolve for a lower-case input.
-	for _, object := range page.Items {
-		if strings.EqualFold(stringField(object.Data, "email", ""), email) {
-			return stringField(object.Data, "group", "")
+	for _, object := range found {
+		if group := stringField(object.Data, "group", ""); group != "" {
+			return group
 		}
 	}
-	return stringField(page.Items[0].Data, "group", "")
+	return ""
 }
 
 func stringField(data map[string]any, key, fallback string) string {

@@ -126,6 +126,13 @@
 .shop-facts dd { font-weight: 600; }
 .shop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 
+.shop-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 1.25rem; align-items: start; }
+.shop-stars { color: #8a4b00; letter-spacing: .08em; }
+.shop-review { padding: 1rem 0; border-bottom: 1px solid var(--_line); }
+.shop-review p { margin: .3rem 0; }
+.shop-codes { margin: 0; padding: 0; list-style: none; }
+.shop-codes code { font-size: 1.15rem; font-weight: 700; user-select: all; }
+
 @media (max-width: 52rem) {
   .shop-product, .shop-columns { grid-template-columns: minmax(0, 1fr); }
   .shop-summary { position: static; }

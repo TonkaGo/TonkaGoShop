@@ -94,5 +94,5 @@
   }
   // After an error the posted country can differ from the address.
   var checkout = document.querySelector("[data-shop-checkout]");
-  if (checkout && checkout.querySelector(".shop-error, .is-error")) refresh(checkout);
+  if (checkout && checkout.querySelector(".shop-error, .is-error, [data-shop-info]")) refresh(checkout);
 })();

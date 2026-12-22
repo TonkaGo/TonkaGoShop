@@ -420,7 +420,7 @@ func TestRegistrationsShape(t *testing.T) {
 	}
 	want := map[string]bool{
 		templateCatalog: false, templateProduct: true, templateCheckout: true, templateCart: true,
-		templateConfirm: true, templateInvoice: false, templateRental: true,
+		templateConfirm: true, templateInvoice: false, templateRental: true, templateAccount: true,
 	}
 	if !maps.Equal(forms, want) {
 		t.Fatalf("forms = %v, want %v", forms, want)
@@ -1210,7 +1210,7 @@ func TestBillingAddressMustBeComplete(t *testing.T) {
 			"address_street": {"Musterweg"}, "address_zip": {"3011"}, "address_city": {"Bern"},
 		}
 		maps.Copy(values, extra)
-		_, problems, err := parseCheckout(&objectsFake{products: map[string]*site.Object{"/shop/bohne-250g": testProduct()}}, values)
+		_, problems, err := parseCheckout(&objectsFake{products: map[string]*site.Object{"/shop/bohne-250g": testProduct()}}, values, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -121,7 +121,7 @@ func TestCheckoutCountryRestrictedProduct(t *testing.T) {
 		"address":  {"Bahnhofstrasse 1, 8001 Zürich"},
 		"country":  {"DE"},
 	}
-	_, errors, err := parseCheckout(fake, values)
+	_, errors, err := parseCheckout(fake, values, nil)
 	if err != nil {
 		t.Fatalf("parseCheckout: %v", err)
 	}
@@ -129,7 +129,7 @@ func TestCheckoutCountryRestrictedProduct(t *testing.T) {
 		t.Fatal("CH-only product must not be orderable into DE")
 	}
 	values.Set("country", "CH")
-	input, errors, err := parseCheckout(fake, values)
+	input, errors, err := parseCheckout(fake, values, nil)
 	if err != nil {
 		t.Fatalf("parseCheckout CH: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestPaymentCountryTarget(t *testing.T) {
 		"country":  {"DE"},
 		"payment":  {"invoice"},
 	}
-	_, errors, err := parseCheckout(product, values)
+	_, errors, err := parseCheckout(product, values, nil)
 	if err != nil {
 		t.Fatalf("parseCheckout payment: %v", err)
 	}

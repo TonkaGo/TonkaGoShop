@@ -1,0 +1,13 @@
+{{define "content"}}
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">business</span><h2>{{ t "Company" }}</h2></header>
+  <p class="hint">{{ t "Seller on the invoice. With a Swiss IBAN and a full address, invoices in CHF and EUR carry the Swiss QR bill." }}</p>
+  <div class="plugin-toolbar">
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
+    <button id="create" type="button" class="primary">{{ t "Add company" }}</button>
+  </div>
+  <div id="list" data-studio-list class="shop-list">{{ t "Loading…" }}</div>
+</section>
+{{template "settings-dialog" .}}
+{{end}}

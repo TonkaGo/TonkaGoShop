@@ -42,6 +42,10 @@ func serveAPI(w http.ResponseWriter, r *http.Request, caller bundle.Access, know
 			return
 		}
 		apiAnswer(w, r, map[string]any{}, shop.SetAvailable(ctx, strings.Trim(input.Product, "/"), input.Available))
+	case "GET gateways":
+		apiAnswer(w, r, map[string]any{"methods": shop.GatewayMethods()}, nil)
+	case "GET voucher-code":
+		apiAnswer(w, r, map[string]string{"code": shop.NewVoucherCode()}, nil)
 	case "GET setup", "POST setup":
 		if !caller.IsAdmin() {
 			apiFailure(w, r, bundle.ErrForbidden)

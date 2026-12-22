@@ -1,0 +1,12 @@
+{{define "content"}}
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">reviews</span><h2>{{ t "Reviews" }}</h2></header>
+  <p class="hint">{{ t "Only signed-in customers who bought the product can write a review. It appears on the product page once you publish it." }}</p>
+  <div class="plugin-toolbar">
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
+  </div>
+  <div id="list" data-studio-list class="shop-list">{{ t "Loading…" }}</div>
+</section>
+{{template "settings-dialog" .}}
+{{end}}

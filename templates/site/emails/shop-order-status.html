@@ -7,6 +7,10 @@
 <h1 style="margin:0 0 16px;font-size:24px;line-height:30px;">{{ $.Doc.Translation.Translate "Your order" "shop" }} {{ .Data.Number }}</h1>
 <p style="margin:0 0 16px;">{{ if .Data.Name }}{{ $.Doc.Translation.Translate "Hello {name}," "shop" (dict "name" .Data.Name) }}{{ else }}{{ $.Doc.Translation.Translate "Dear customer," "shop" }}{{ end }}</p>
 <p style="margin:0 0 16px;">{{ $.Doc.Translation.Translate "The status of your order is now:" "shop" }} <strong>{{ .Data.StatusText }}</strong></p>
+{{ with .Data.Lines }}<p style="margin:0 0 16px;">{{ range $i, $line := . }}{{ if $i }}<br>{{ end }}{{ $line }}{{ end }}</p>{{ end }}{{ with .Data.Message }}<p style="margin:0 0 16px;white-space:pre-line;">{{ . }}</p>{{ end }}
+{{ if .Data.Vouchers }}<p style="margin:0 0 8px;"><strong>{{ $.Doc.Translation.Translate "Your gift vouchers" "shop" }}</strong></p>
+{{ range .Data.Vouchers }}<p style="margin:0 0 8px;"><span style="font-family:Consolas,Menlo,monospace;font-size:18px;">{{ .Code }}</span> {{ .Amount }}</p>{{ end }}
+<p style="margin:0 0 16px;">{{ $.Doc.Translation.Translate "Enter the code at the checkout. Keep it like cash." "shop" }}</p>{{ end }}
 {{ if .Data.TrackingCode }}<p style="margin:0 0 16px;">{{ $.Doc.Translation.Translate "Shipment number" "shop" }}: {{ if .Data.Tracking }}<a href="{{ .Data.Tracking }}" style="color:#8a4b12;">{{ .Data.TrackingCode }}</a>{{ else }}{{ .Data.TrackingCode }}{{ end }}</p>{{ end }}
 {{ if .Data.Items }}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 {{ range .Data.Items }}<tr><td valign="top" style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;">{{ .Quantity }} × {{ .Title }}{{ if .Discounts }}<br><span style="color:#6d655c;">{{ .Discounts }}</span>{{ end }}</td><td align="right" valign="top" style="padding:8px 0;border-bottom:1px solid #e4ddd0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#2b2622;">{{ .TotalFormat }}</td></tr>

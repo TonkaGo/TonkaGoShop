@@ -2,9 +2,9 @@ package shop
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore"
@@ -26,20 +26,45 @@ func afterChange(ctx context.Context, event tonkago.HookEvent) error {
 		store.pages.clear()
 		return nil
 	}
-	if event.Kind != "object" || !strings.HasPrefix(event.Path, ordersFolder+"/") || !slices.Contains(changedFields(event.Data), "status") {
+	if event.Kind != "object" || !slices.Contains(changedFields(event.Data), "status") {
 		return nil
 	}
-	order, err := store.Object(ctx, event.ID)
+	follow := map[string]func(context.Context, int64) error{
+		ordersFolder: store.orderChanged, returnsFolder: store.returnChanged,
+	}[parentPath(event.Path)]
+	if follow == nil {
+		return nil
+	}
+	runAfterUnlock(ctx, func() {
+		if err := follow(ctx, event.ID); err != nil {
+			slog.ErrorContext(ctx, "shop: a new status was not carried out", "path", event.Path, "error", err)
+		}
+	})
+	return nil
+}
+
+// orderChanged carries out what a new status means.
+func (s *hostStore) orderChanged(ctx context.Context, id int64) error {
+	order, err := s.Object(ctx, id)
 	if err != nil || order == nil || order.ClassKey != classOrder {
 		return err
 	}
+	var vouchers []IssuedVoucher
 	status := stringField(order.Data, "status", "")
-	if (status == "cancelled" || status == "refunded") && boolField(order.Data, "stock_booked", false) {
-		if err := store.releaseOrder(ctx, order); err != nil {
-			slog.ErrorContext(ctx, "shop: pieces of a cancelled order were not returned", "order", order.ID, "error", err)
+	switch status {
+	case "cancelled", "refunded":
+		first := false
+		if boolField(order.Data, "stock_booked", false) {
+			first, err = s.releaseOrder(ctx, order)
 		}
+		if amount, _ := wholeField(order.Data, "voucher_amount"); first && amount > 0 {
+			err = errors.Join(err, s.refundVoucher(ctx, stringField(order.Data, "voucher_code", ""), amount))
+		}
+		err = errors.Join(err, s.blockVouchers(ctx, order.ID))
+	case "paid", "shipped":
+		vouchers, err = s.issueVouchers(ctx, order)
 	}
-	return store.sendStatus(ctx, order, status)
+	return errors.Join(err, s.sendStatus(ctx, order, status, vouchers))
 }
 
 // changedFields reads the names of the changed fields from a hook event.
@@ -61,7 +86,7 @@ func changedFields(data map[string]any) []string {
 
 // sendStatus mails a new status when the shop has a status mail. The
 // confirmation comes from the customer, so it needs no mail.
-func (s *hostStore) sendStatus(ctx context.Context, order *site.Object, status string) error {
+func (s *hostStore) sendStatus(ctx context.Context, order *site.Object, status string, vouchers []IssuedVoucher) error {
 	if !slices.Contains([]string{"paid", "shipped", "cancelled", "refunded"}, status) {
 		return nil
 	}
@@ -75,14 +100,14 @@ func (s *hostStore) sendStatus(ctx context.Context, order *site.Object, status s
 	data := map[string]any{
 		"Name": mailText(view.Name), "Number": view.Number, "Status": status, "StatusText": view.Status,
 		"TrackingCode": view.TrackingCode, "Tracking": view.Tracking, "Total": view.Total, "Items": view.Items,
-		"OrderLink": "",
+		"OrderLink": "", "Vouchers": vouchers,
 	}
 	if view.Held {
 		view = view.withoutTerms()
 		data["Total"], data["Items"] = "", view.Items
 	}
 	if link := absoluteLink(ctx, templateConfirm, siteKey, language, ""); link != "" {
-		data["OrderLink"] = link + orderQuery(order.ID, orderToken(linkView, order.ID, time.Now()))
+		data["OrderLink"] = link + orderQuery(order.ID, orderToken(linkConfirm, order.ID, time.Now()))
 	}
 	_, err := s.host.SendMail(ctx, site.EmailMessage{DocumentID: document.ID, Recipients: []string{recipient}, Data: data})
 	return err

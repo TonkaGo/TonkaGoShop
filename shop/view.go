@@ -65,6 +65,7 @@ func orderQuery(orderID int64, token string) string {
 // OrderItem is one line of a stored order.
 type OrderItem struct {
 	Product, Title, Discounts string
+	Type                      string // product type
 	Quantity                  int
 	UnitPrice, Total          int64
 	UnitFormat, TotalFormat   string
@@ -88,6 +89,8 @@ type OrderView struct {
 	// Held orders have terms of one customer or group: prices are only
 	// shown to who confirmed through the mail.
 	Held bool
+	// Voucher is what a gift voucher paid, Due the rest.
+	Voucher, Due string
 }
 
 func orderItems(data map[string]any) []OrderItem {
@@ -108,7 +111,7 @@ func orderItems(data map[string]any) []OrderItem {
 		total, _ := wholeField(row, "price")
 		items = append(items, OrderItem{
 			Product: product, Title: stringField(row, "title", product), Discounts: stringField(row, "discounts", ""),
-			Quantity: int(quantity), UnitPrice: unit, Total: total,
+			Type: stringField(row, "product_type", ""), Quantity: int(quantity), UnitPrice: unit, Total: total,
 			UnitFormat:  Price{Amount: unit, Currency: currency}.String(),
 			TotalFormat: Price{Amount: total, Currency: currency}.String(),
 		})
@@ -149,6 +152,10 @@ func viewOrder(order *site.Object, language string) OrderView {
 		Currency: currency, Cancelled: status == "cancelled" || status == "refunded", Open: status == "open" || status == "requested",
 		Pickup: boolField(data, "pickup", false), Held: held,
 	}
+	if voucher, _ := wholeField(data, "voucher_amount"); voucher > 0 {
+		due, _ := amountDue(data)
+		view.Voucher, view.Due = Price{Amount: voucher, Currency: currency}.String(), Price{Amount: due, Currency: currency}.String()
+	}
 	for i := range view.Items {
 		view.Items[i].Discounts = localizeDiscounts(language, view.Items[i].Discounts)
 	}
@@ -167,6 +174,7 @@ func (v OrderView) withoutTerms() OrderView {
 		v.Items[i].UnitFormat, v.Items[i].TotalFormat, v.Items[i].Discounts = "", "", ""
 	}
 	v.Goods, v.Shipping, v.Total, v.Discounts, v.Taxes, v.PaymentNote = "", "", "", "", nil, ""
+	v.Voucher, v.Due = "", ""
 	return v
 }
 
@@ -252,6 +260,9 @@ func invoicePage(ctx context.Context, request site.DocumentRequest) (map[string]
 		return data, nil
 	}
 	data["Valid"], data["View"], data["Back"] = true, view, links.Confirm+orderQuery(order.ID, token)
+	if _, known := loadCompany(ctx, request.Objects); known {
+		data["PDF"] = invoiceURL(order.ID, token)
+	}
 	return data, nil
 }
 

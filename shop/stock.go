@@ -239,31 +239,32 @@ func returnLocked(ctx context.Context, objects site.ObjectReader, writer ledgerW
 	return failed
 }
 
-// releaseOrder returns the pieces of a cancelled order, once.
-func (s *hostStore) releaseOrder(ctx context.Context, order *site.Object) error {
+// releaseOrder returns the pieces of a cancelled order, once; first is
+// false when that has happened before.
+func (s *hostStore) releaseOrder(ctx context.Context, order *site.Object) (first bool, err error) {
 	pieces := map[string]int64{}
 	for _, item := range orderItems(order.Data) {
 		pieces[item.Product] += int64(item.Quantity)
 	}
 	unlock, err := s.Lock(ctx, stockLock)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer unlock()
 	name := strconv.FormatInt(order.ID, 10)
 	done, err := s.Find(ctx, classLedger, "name", name)
 	if err != nil {
-		return err
+		return false, err
 	}
 	for _, row := range done {
 		if stringField(row.Data, "kind", "") == ledgerReleased {
-			return nil
+			return false, nil
 		}
 	}
 	if err := s.createRow(ctx, ledgerData(ledgerReleased, name, 0, 0)); err != nil {
-		return err
+		return false, err
 	}
-	return returnLocked(ctx, nil, s, pieces)
+	return true, returnLocked(ctx, nil, s, pieces)
 }
 
 // SetAvailable sets what can be sold of a product, without a new version

@@ -72,7 +72,8 @@ type CartPosition struct {
 	Limited, Short bool
 	Available      int64
 	TaxCategory    string
-	NoShipping     bool // a service, nothing to send
+	NoShipping     bool // a service or voucher, nothing to send
+	Type           string
 	data           map[string]any
 }
 
@@ -285,7 +286,11 @@ func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, cod
 			missing = append(missing, line.Product)
 			continue
 		}
-		resolved, applied := resolvePriceFor(base, int64(line.Quantity), code, email, group, discounts)
+		kind, rules := stringField(product.Data, "product_type", ""), discounts
+		if kind == typeVoucher {
+			rules = nil // costs what it is worth
+		}
+		resolved, applied := resolvePriceFor(base, int64(line.Quantity), code, email, group, rules)
 		if hasVariants(objects, product) {
 			// The visitor has to choose one of the variants.
 			missing = append(missing, line.Product)
@@ -304,7 +309,10 @@ func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, cod
 		}
 		position.data = product.Data
 		position.TaxCategory = stringField(product.Data, "tax_category", taxStandard)
-		position.NoShipping = stringField(product.Data, "product_type", "") == typeService
+		position.Type, position.NoShipping = kind, kind == typeService || kind == typeVoucher
+		if kind == typeVoucher {
+			position.TaxCategory = taxZero // taxed when it is used
+		}
 		position.Available, position.Limited = levels.available(line.Product, product.Data)
 		position.Short = position.Limited && position.Available < int64(line.Quantity)
 		view.Short = view.Short || position.Short
@@ -381,12 +389,13 @@ func cartDataField(positions []CartPosition) []any {
 		entries = append(entries, map[string]any{
 			"type": "position",
 			"data": map[string]any{
-				"product":    position.Product,
-				"title":      position.Title,
-				"quantity":   strconv.Itoa(position.Quantity),
-				"unit_price": strconv.FormatInt(position.UnitPrice, 10),
-				"price":      strconv.FormatInt(position.LineTotal, 10),
-				"discounts":  position.Discounts,
+				"product":      position.Product,
+				"title":        position.Title,
+				"quantity":     strconv.Itoa(position.Quantity),
+				"unit_price":   strconv.FormatInt(position.UnitPrice, 10),
+				"price":        strconv.FormatInt(position.LineTotal, 10),
+				"discounts":    position.Discounts,
+				"product_type": position.Type,
 			},
 		})
 	}

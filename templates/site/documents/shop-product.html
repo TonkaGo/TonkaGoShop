@@ -11,10 +11,11 @@
     </div>
     <div class="shop-buy">
       <h1>{{ $title }}</h1>
+      {{ if .Controller.Rating.Count }}<p><a href="#reviews"><span class="shop-stars" aria-hidden="true">{{ .Controller.Rating.Stars }}</span> {{ .Controller.Rating.Average }} / 5 ({{ .Controller.Rating.Count }})</a></p>{{ end }}
       {{ if $product.Data.teaser }}<p class="shop-lead">{{ $product.Data.teaser }}</p>{{ end }}
       {{ if .Controller.Price.Format }}<p class="shop-price is-large">{{ .Controller.Price.Format }}{{ if .Controller.Rental }} <small>{{ $.Doc.Translation.Translate "per day" "shop" }}</small>{{ end }}{{ if .Controller.Price.Before }} <s>{{ .Controller.Price.Before }}</s>{{ end }}</p>
-      {{ range .Controller.TaxLines }}<p class="shop-muted">{{ $.Doc.Translation.Translate "incl. {rate} % VAT" "shop" (dict "rate" .Rate) }}{{ if not $.Controller.Service }}{{ if not $.Controller.Rental }}, {{ $.Doc.Translation.Translate "plus shipping" "shop" }}{{ end }}{{ end }}</p>{{ end }}{{ end }}
-      {{ range .Controller.Volume }}<p class="shop-note">{{ $.Doc.Translation.Translate "From {quantity} pieces: {percent} % off" "shop" (dict "quantity" .MinQty "percent" .Percent) }}</p>{{ end }}
+      {{ range .Controller.TaxLines }}<p class="shop-muted">{{ $.Doc.Translation.Translate "incl. {rate} % VAT" "shop" (dict "rate" .Rate) }}{{ if not (or $.Controller.Service $.Controller.Rental $.Controller.Voucher) }}, {{ $.Doc.Translation.Translate "plus shipping" "shop" }}{{ end }}</p>{{ end }}{{ end }}
+      {{ if .Controller.Voucher }}<p class="shop-muted">{{ $.Doc.Translation.Translate "The code comes by email as soon as the order is paid." "shop" }}</p>{{ else }}{{ range .Controller.Volume }}<p class="shop-note">{{ $.Doc.Translation.Translate "From {quantity} pieces: {percent} % off" "shop" (dict "quantity" .MinQty "percent" .Percent) }}</p>{{ end }}{{ end }}
       {{ if .Controller.SoldOut }}<p class="shop-stock is-out">{{ $.Doc.Translation.Translate "Sold out" "shop" }}</p>
       {{ else if .Controller.Limited }}<p class="shop-stock{{ if le .Controller.Available 5 }} is-low{{ end }}">{{ $.Doc.Translation.Translate "{count} available" "shop" (dict "count" .Controller.Available) }}</p>{{ end }}
       {{ if $product.Data.delivery_time }}<p class="shop-muted">{{ $.Doc.Translation.Translate "Delivery time" "shop" }}: {{ $product.Data.delivery_time }}</p>{{ end }}
@@ -36,11 +37,23 @@
           {{ with index $.Form.Errors "product" }}<span class="shop-error" id="error-product">{{ . }}</span>{{ end }}
         </form>
       {{ end }}
+      {{ if .Controller.Links.Account }}<form method="post"><input type="hidden" name="_csrf" value="{{ .Form.Token }}"><input type="hidden" name="product" value="{{ .Controller.Slug }}">
+        <button type="submit" name="action" value="wish" class="shop-link" {{ if .Form.Preview }}disabled{{ end }}>{{ if .Controller.Wished }}{{ $.Doc.Translation.Translate "Remove from wish list" "shop" }}{{ else }}{{ $.Doc.Translation.Translate "Add to wish list" "shop" }}{{ end }}</button></form>{{ end }}
       {{ if $product.Data.sku }}<p class="shop-muted">{{ $.Doc.Translation.Translate "Article number" "shop" }}: {{ $product.Data.sku }}</p>{{ end }}
     </div>
   </div>
   {{ if $product.Data.description }}<div class="shop-text"><h2>{{ $.Doc.Translation.Translate "Description" "shop" }}</h2><p class="shop-lines">{{ $product.Data.description }}</p></div>{{ end }}
   {{ if $product.Data.details }}<div class="shop-text"><h2>{{ $.Doc.Translation.Translate "Details" "shop" }}</h2><p class="shop-lines">{{ $product.Data.details }}</p></div>{{ end }}
+  {{ if or .Controller.Reviews .Controller.CanReview }}<div class="shop-text" id="reviews"><h2>{{ $.Doc.Translation.Translate "Reviews" "shop" }}</h2>
+    {{ range .Controller.Reviews }}<article class="shop-review"><p><span class="shop-stars" role="img" aria-label="{{ .Rating }} / 5">{{ .Stars }}</span> {{ if .Title }}<strong>{{ .Title }}</strong>{{ end }}</p>{{ if .Text }}<p class="shop-lines">{{ .Text }}</p>{{ end }}<p class="shop-muted">{{ .Name }}{{ if .Date }}, {{ .Date }}{{ end }}</p></article>{{ end }}
+    {{ if .Controller.CanReview }}<form method="post" class="shop-box"><h3>{{ $.Doc.Translation.Translate "Rate this product" "shop" }}</h3>
+      <input type="hidden" name="_csrf" value="{{ .Form.Token }}"><input type="hidden" name="product" value="{{ .Controller.Slug }}">
+      <label class="shop-field is-short"><span>{{ $.Doc.Translation.Translate "Stars" "shop" }}</span><select name="rating">{{ $chosen := .Form.Values.Get "rating" }}<option{{ if eq "5" $chosen }} selected{{ end }}>5</option><option{{ if eq "4" $chosen }} selected{{ end }}>4</option><option{{ if eq "3" $chosen }} selected{{ end }}>3</option><option{{ if eq "2" $chosen }} selected{{ end }}>2</option><option{{ if eq "1" $chosen }} selected{{ end }}>1</option></select></label>
+      <label class="shop-field"><span>{{ $.Doc.Translation.Translate "Title (optional)" "shop" }}</span><input type="text" name="title" maxlength="100" value="{{ .Form.Values.Get "title" }}"></label>
+      <label class="shop-field"><span>{{ $.Doc.Translation.Translate "Your review (optional)" "shop" }}</span><textarea name="text" rows="4" maxlength="2000">{{ .Form.Values.Get "text" }}</textarea></label>
+      {{ with index .Form.Errors "review" }}<span class="shop-error" role="alert">{{ . }}</span>{{ end }}
+      <button type="submit" name="action" value="review" class="shop-button is-quiet" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Send review" "shop" }}</button></form>{{ end }}
+  </div>{{ end }}
   {{ if .Controller.Related }}
     <h2>{{ $.Doc.Translation.Translate "Related products" "shop" }}</h2>
     <ul class="shop-grid">{{ range .Controller.Related }}{{ template "shop-card" (dict "View" . "Page" $) }}{{ end }}</ul>

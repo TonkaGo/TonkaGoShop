@@ -58,7 +58,7 @@ func TestAdminPages(t *testing.T) {
 		}
 	}
 	// Without the access of a signed-in user the endpoints refuse.
-	for _, call := range [][2]string{{"GET", "summary"}, {"GET", "stock"}, {"POST", "stock"}, {"GET", "setup"}, {"POST", "setup"}} {
+	for _, call := range [][2]string{{"GET", "summary"}, {"GET", "stock"}, {"POST", "stock"}, {"GET", "gateways"}, {"GET", "voucher-code"}, {"GET", "setup"}, {"POST", "setup"}} {
 		if response := get(call[0], adminRoute+"/api/"+call[1]); response.Code != http.StatusForbidden {
 			t.Errorf("%v = %d", call, response.Code)
 		}
@@ -67,6 +67,15 @@ func TestAdminPages(t *testing.T) {
 
 func TestPublicFiles(t *testing.T) {
 	for _, route := range (shopBundle{}).PublicRoutes() {
+		if !strings.HasPrefix(route.Path, "/shop.") {
+			// Without a signed link or a gateway the other routes hide.
+			response := httptest.NewRecorder()
+			route.Handler.ServeHTTP(response, httptest.NewRequest(route.Method, "/x", nil))
+			if response.Code != http.StatusNotFound {
+				t.Errorf("%s: %d", route.Path, response.Code)
+			}
+			continue
+		}
 		response := httptest.NewRecorder()
 		route.Handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, route.Path, nil))
 		if response.Code != http.StatusOK || response.Header().Get("X-Content-Type-Options") != "nosniff" {

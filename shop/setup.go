@@ -148,8 +148,10 @@ var pageSpecs = []pageSpec{
 	{templateConfirm, "Order", [5]string{"order", "bestaetigung", "confirmation", "conferma", "confirmacion"}, [5]string{"Your order", "Deine Bestellung", "Votre commande", "Il tuo ordine", "Tu pedido"}, true},
 	{templateInvoice, "Invoice", [5]string{"invoice", "rechnung", "facture", "fattura", "factura"}, [5]string{"Invoice", "Rechnung", "Facture", "Fattura", "Factura"}, true},
 	{templateRental, "Rental", [5]string{"rental", "vermietung", "location", "noleggio", "alquiler"}, [5]string{"Rental", "Vermietung", "Location", "Noleggio", "Alquiler"}, true},
+	{templateAccount, "Account", [5]string{"account", "konto", "compte", "account", "cuenta"}, [5]string{"My account", "Mein Konto", "Mon compte", "Il mio account", "Mi cuenta"}, true},
 	{mailOrder, "Order mail", [5]string{"mail-order", "mail-bestellung", "mail-commande", "mail-ordine", "mail-pedido"}, [5]string{"Your order {{ Number }}", "Deine Bestellung {{ Number }}", "Votre commande {{ Number }}", "Il tuo ordine {{ Number }}", "Tu pedido {{ Number }}"}, true},
 	{mailStatus, "Status mail", [5]string{"mail-status", "mail-status", "mail-statut", "mail-stato", "mail-estado"}, [5]string{"News about your order {{ Number }}", "Neuigkeiten zu deiner Bestellung {{ Number }}", "Du nouveau pour votre commande {{ Number }}", "Novità sul tuo ordine {{ Number }}", "Novedades de tu pedido {{ Number }}"}, true},
+	{mailLogin, "Sign-in mail", [5]string{"mail-login", "mail-anmeldung", "mail-connexion", "mail-accesso", "mail-acceso"}, [5]string{"Your sign-in link", "Dein Anmeldelink", "Votre lien de connexion", "Il tuo link di accesso", "Tu enlace de acceso"}, true},
 }
 
 func isMail(template string) bool { return strings.HasPrefix(template, "site/emails/") }
@@ -371,6 +373,7 @@ func (s *Setup) installPages(ctx context.Context) error {
 var dataFolders = []string{
 	productsFolder, categoriesFolder, ordersFolder, customersFolder, "/shop-reservierungen", "/shop-rabatte",
 	"/shop-rabatte-einloesung", "/shop-versand", "/shop-zahlungsarten", "/shop-steuern", "/shop-waehrungen", ledgerFolder,
+	companyFolder, voucherFolder, returnsFolder, reviewsFolder,
 }
 
 // shopObjects visits all objects of the shop classes. Folders have no class

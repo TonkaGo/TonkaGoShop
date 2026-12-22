@@ -87,11 +87,12 @@
             "options": [
               "kauf",
               "vermietung",
-              "leistung"
+              "leistung",
+              "voucher"
             ],
             "required": true,
             "title": "Type",
-            "tooltip": "kauf = purchase, vermietung = rental, leistung = service without shipping"
+            "tooltip": "kauf = purchase, vermietung = rental, leistung = service without shipping, voucher = gift voucher"
           },
           {
             "name": "categories",
@@ -528,6 +529,52 @@
             "name": "stock_booked",
             "type": "checkbox",
             "title": "Stock booked"
+          },
+          {
+            "name": "voucher_code",
+            "type": "input",
+            "title": "Gift voucher"
+          },
+          {
+            "name": "voucher_amount",
+            "type": "number",
+            "title": "Paid with voucher (cents)"
+          },
+          {
+            "name": "payment_state",
+            "type": "select",
+            "title": "Online payment",
+            "options": [
+              "pending",
+              "paid",
+              "failed",
+              "check"
+            ]
+          },
+          {
+            "name": "payment_gateway",
+            "type": "input",
+            "title": "Payment service"
+          },
+          {
+            "name": "payment_ref",
+            "type": "input",
+            "title": "Payment number"
+          },
+          {
+            "name": "payment_attempt",
+            "type": "number",
+            "title": "Payment attempts"
+          },
+          {
+            "name": "paid_date",
+            "type": "date",
+            "title": "Paid on"
+          },
+          {
+            "name": "ordered_at",
+            "type": "number",
+            "title": "Ordered at (Unix time)"
           }
         ]
       }
@@ -826,6 +873,21 @@
             "type": "country",
             "title": "Billing: country",
             "width": "half"
+          },
+          {
+            "name": "wishlist",
+            "type": "textarea",
+            "title": "Wish list"
+          },
+          {
+            "name": "last_login",
+            "type": "number",
+            "title": "Last sign-in (Unix time)"
+          },
+          {
+            "name": "login_blocked",
+            "type": "checkbox",
+            "title": "Sign-in blocked"
           }
         ]
       }
@@ -1025,6 +1087,260 @@
           }
         ]
       }
+    },
+    {
+      "key": "shop_company",
+      "name": "ShopCompany",
+      "group_name": "Shop",
+      "icon": "business",
+      "definition": {
+        "fields": [
+          {
+            "name": "name",
+            "type": "input",
+            "title": "Company",
+            "required": true
+          },
+          {
+            "name": "address_street",
+            "type": "input",
+            "title": "Street",
+            "width": "half"
+          },
+          {
+            "name": "address_house_number",
+            "type": "input",
+            "title": "Number",
+            "width": "half"
+          },
+          {
+            "name": "address_postal_box",
+            "type": "input",
+            "title": "PO box",
+            "width": "half"
+          },
+          {
+            "name": "address_zip",
+            "type": "input",
+            "title": "Postal code",
+            "width": "half"
+          },
+          {
+            "name": "address_city",
+            "type": "input",
+            "title": "City",
+            "width": "half"
+          },
+          {
+            "name": "address_country",
+            "type": "country",
+            "title": "Country",
+            "width": "half"
+          },
+          {
+            "name": "vat_number",
+            "type": "input",
+            "title": "VAT number"
+          },
+          {
+            "name": "email",
+            "type": "email",
+            "title": "Email"
+          },
+          {
+            "name": "phone",
+            "type": "input",
+            "title": "Phone"
+          },
+          {
+            "name": "iban",
+            "type": "input",
+            "title": "IBAN"
+          },
+          {
+            "name": "terms",
+            "type": "textarea",
+            "title": "Payment terms"
+          },
+          {
+            "name": "active",
+            "type": "checkbox",
+            "title": "Active"
+          }
+        ]
+      }
+    },
+    {
+      "key": "shop_voucher",
+      "name": "ShopVoucher",
+      "group_name": "Shop",
+      "icon": "redeem",
+      "definition": {
+        "fields": [
+          {
+            "name": "code",
+            "type": "input",
+            "title": "Code",
+            "required": true
+          },
+          {
+            "name": "amount",
+            "type": "number",
+            "title": "Value (cents)",
+            "required": true
+          },
+          {
+            "name": "balance",
+            "type": "number",
+            "title": "Balance (cents)",
+            "required": true
+          },
+          {
+            "name": "currency",
+            "type": "input",
+            "title": "Currency",
+            "required": true
+          },
+          {
+            "name": "issued",
+            "type": "date",
+            "title": "Issued on"
+          },
+          {
+            "name": "valid_to",
+            "type": "date",
+            "title": "Valid until"
+          },
+          {
+            "name": "order",
+            "type": "input",
+            "title": "Order"
+          },
+          {
+            "name": "note",
+            "type": "textarea",
+            "title": "Note"
+          },
+          {
+            "name": "active",
+            "type": "checkbox",
+            "title": "Active"
+          }
+        ]
+      }
+    },
+    {
+      "key": "shop_return",
+      "name": "ShopReturn",
+      "group_name": "Shop",
+      "icon": "assignment_return",
+      "definition": {
+        "fields": [
+          {
+            "name": "order",
+            "type": "input",
+            "title": "Order",
+            "required": true
+          },
+          {
+            "name": "number",
+            "type": "input",
+            "title": "Order number"
+          },
+          {
+            "name": "name",
+            "type": "input",
+            "title": "Name"
+          },
+          {
+            "name": "email",
+            "type": "email",
+            "title": "Email",
+            "required": true
+          },
+          {
+            "name": "items",
+            "type": "textarea",
+            "title": "Items",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "type": "textarea",
+            "title": "Reason"
+          },
+          {
+            "name": "status",
+            "type": "select",
+            "title": "Status",
+            "options": [
+              "requested",
+              "approved",
+              "declined",
+              "received",
+              "refunded"
+            ],
+            "required": true
+          },
+          {
+            "name": "message",
+            "type": "textarea",
+            "title": "Message to the customer"
+          },
+          {
+            "name": "date",
+            "type": "date",
+            "title": "Date"
+          }
+        ]
+      }
+    },
+    {
+      "key": "shop_review",
+      "name": "ShopReview",
+      "group_name": "Shop",
+      "icon": "reviews",
+      "definition": {
+        "fields": [
+          {
+            "name": "product",
+            "type": "input",
+            "title": "Product",
+            "required": true
+          },
+          {
+            "name": "rating",
+            "type": "number",
+            "title": "Rating (1 to 5)",
+            "required": true
+          },
+          {
+            "name": "title",
+            "type": "input",
+            "title": "Title"
+          },
+          {
+            "name": "text",
+            "type": "textarea",
+            "title": "Text"
+          },
+          {
+            "name": "name",
+            "type": "input",
+            "title": "Name"
+          },
+          {
+            "name": "email",
+            "type": "email",
+            "title": "Email"
+          },
+          {
+            "name": "date",
+            "type": "date",
+            "title": "Date"
+          }
+        ]
+      }
     }
   ],
   "fieldcollections": [
@@ -1067,6 +1383,11 @@
             "name": "discounts",
             "type": "input",
             "title": "Discounts"
+          },
+          {
+            "name": "product_type",
+            "type": "input",
+            "title": "Type"
           }
         ]
       }
@@ -1093,6 +1414,14 @@
         {
           "value": "pickup",
           "label": "Payment on pickup"
+        },
+        {
+          "value": "card",
+          "label": "Credit or debit card"
+        },
+        {
+          "value": "twint",
+          "label": "TWINT"
         }
       ]
     }

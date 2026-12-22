@@ -1,0 +1,12 @@
+{{define "content"}}
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">assignment_return</span><h2>{{ t "Returns" }}</h2></header>
+  <p class="hint">{{ t "Customers ask for a return on the page of their order. Every new status goes to the customer by email. Refund the order itself under Orders." }}</p>
+  <div class="plugin-toolbar">
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
+  </div>
+  <div id="list" data-studio-list class="shop-list">{{ t "Loading…" }}</div>
+</section>
+{{template "settings-dialog" .}}
+{{end}}

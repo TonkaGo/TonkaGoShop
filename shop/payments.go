@@ -44,12 +44,14 @@ func (m PaymentMethod) Charge(amount Price) (string, error) {
 // --- built-in providers (behaviour only; availability is data) ---
 
 // paymentProviders is the built-in provider registry keyed by
-// provider key. External gateways (a future bundle) register here.
+// provider key. Card and TWINT need a gateway (RegisterGateway).
 var paymentProviders = map[string]PaymentProvider{
 	"invoice":     invoiceProvider{},
 	"prepay":      prepayProvider{},
 	"installment": installmentProvider{},
 	"pickup":      pickupProvider{},
+	MethodCard:    onlineProvider{MethodCard, "Credit or debit card"},
+	MethodTWINT:   onlineProvider{MethodTWINT, "TWINT"},
 }
 
 type invoiceProvider struct{}
@@ -161,7 +163,7 @@ func loadPaymentMethods(objects site.ObjectReader) []PaymentMethod {
 		}
 		key := strings.TrimSpace(stringField(data, "provider", ""))
 		provider, ok := providerByKey(key)
-		if !ok || seen[key] {
+		if !ok || seen[key] || isOnline(key) && gatewayForMethod(key) == nil {
 			continue
 		}
 		seen[key] = true

@@ -21,14 +21,16 @@ const (
 	templateConfirm  = "site/documents/shop-confirm.html"
 	templateInvoice  = "site/documents/shop-invoice.html"
 	templateRental   = "site/documents/shop-rental.html"
+	templateAccount  = "site/documents/shop-account.html"
 	mailOrder        = "site/emails/shop-order-confirm.html"
 	mailStatus       = "site/emails/shop-order-status.html"
+	mailLogin        = "site/emails/shop-login.html"
 )
 
 // Links are the addresses of the shop pages in one language. A page that
 // does not exist has no address.
 type Links struct {
-	Catalog, Product, Cart, Checkout, Confirm, Invoice, Rental string
+	Catalog, Product, Cart, Checkout, Confirm, Invoice, Rental, Account string
 }
 
 // legacyLinks are the fixed addresses of shops that were set up before the
@@ -99,7 +101,7 @@ func linksFor(ctx context.Context, site, language string) Links {
 	links := Links{
 		Catalog: path(templateCatalog), Product: path(templateProduct), Cart: path(templateCart),
 		Checkout: path(templateCheckout), Confirm: path(templateConfirm), Invoice: path(templateInvoice),
-		Rental: path(templateRental),
+		Rental: path(templateRental), Account: path(templateAccount),
 	}
 	if links == (Links{}) {
 		return legacyLinks
@@ -182,5 +184,5 @@ func (s *hostStore) pageURL(ctx context.Context, id int64) (string, error) {
 
 var shopTemplates = []string{
 	templateCatalog, templateProduct, templateCart, templateCheckout, templateConfirm,
-	templateInvoice, templateRental, mailOrder, mailStatus,
+	templateInvoice, templateRental, templateAccount, mailOrder, mailStatus, mailLogin,
 }

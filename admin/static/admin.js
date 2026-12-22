@@ -533,10 +533,16 @@
     var versions = detail.versions || [];
     return versions.length ? versions[0].number : 0;
   }
+  // Email, date and country fields refuse an empty text: leave it out.
+  function filled(data) {
+    var out = {};
+    Object.keys(data).forEach(function (key) { if (data[key] !== "" && data[key] != null) out[key] = data[key]; });
+    return out;
+  }
   function saveObject(id, data, note) {
     return getObject(id).then(function (detail) {
       var obj = detail.object || detail;
-      var merged = Object.assign({}, obj.data || {}, data);
+      var merged = filled(Object.assign({}, obj.data || {}, data));
       return api("/objects/" + id, {
         method: "PUT",
         json: { data: merged, base_version: baseVersion(detail), note: note || null }
@@ -634,7 +640,7 @@
   }
 
   // Display names of the stored product types; other values show as stored.
-  var PRODUCT_TYPES = { kauf: t("Purchase"), vermietung: t("Rental"), leistung: t("Service") };
+  var PRODUCT_TYPES = { kauf: t("Purchase"), vermietung: t("Rental"), leistung: t("Service"), voucher: t("Gift voucher") };
 
   function initProducts() {
     var list = el("#list"), q = el("#q"), pub = el("#published");
@@ -833,6 +839,7 @@
     return html;
   }
 
+  var PAYMENT_STATES = { pending: t("Waiting for payment"), paid: t("Paid"), failed: t("Payment failed"), check: t("Please check: the payment does not match the order") };
   function initOrders() {
     var list = el("#list"), q = el("#q"), status = el("#status"), summary = el("#summary");
     var dlg = el("#order-dialog"), editing = null;
@@ -934,6 +941,8 @@
       if (d.discounts) defs.push([t("Discounts"), String(d.discounts)]);
       if (d.code) defs.push([t("Discount code"), d.code]);
       if (d.shipping_method) defs.push([t("Shipping method"), String(d.shipping_method)]);
+      if (d.voucher_code) defs.push([t("Gift voucher"), d.voucher_code + " (" + money(d.voucher_amount, d.currency) + ")"]);
+      if (d.payment_state) defs.push([t("Online payment"), PAYMENT_STATES[d.payment_state] || d.payment_state]);
       if (d.payment_note) defs.push([t("Payment"), String(d.payment_note)]);
       else if (d.payment) defs.push([t("Payment"), String(d.payment)]);
       if (d.billing_address) defs.push([t("Billing address"), String(d.billing_address)]);
@@ -1315,7 +1324,8 @@
       if (!dlgEditing || !dlgEditing.save) return;
       var btn = el("#dlg-save");
       btn.disabled = true;
-      dlgEditing.save(dialogFieldValues()).then(function () {
+      // A field can refuse its value.
+      Promise.resolve().then(function () { return dlgEditing.save(dialogFieldValues()); }).then(function () {
         closeSettingsDialog();
         if (typeof dlgEditing.load === "function") dlgEditing.load();
       }).catch(function (e) {
@@ -1328,7 +1338,7 @@
   function createRootObject(classKey, key, data) {
     return api("/objects", {
       method: "POST",
-      json: { kind: "object", key: key, class: classKey, data: localizeShipping(data) }
+      json: { kind: "object", key: key, class: classKey, data: filled(classKey === "shop_shipping" ? localizeShipping(data) : data) }
     });
   }
   // shop_shipping.title is a localized field: the core expects a
@@ -1736,7 +1746,10 @@
   var PAYMENT_PROVIDER_KINDS = [
     ["invoice", t("Invoice")],
     ["prepay", t("Prepayment")],
-    ["installment", t("Payment in instalments")]
+    ["installment", t("Payment in instalments")],
+    ["pickup", t("Payment on pickup")],
+    ["card", t("Credit or debit card")],
+    ["twint", t("TWINT")]
   ];
   function paymentProviderLabel(key) {
     var label = key || "";
@@ -1858,6 +1871,10 @@
     bindSettingsDialog();
     dlgEditing = dlgEditing || {};
     dlgEditing.load = load;
+    shopApi("gateways").then(function (answer) {
+      var off = ["card", "twint"].filter(function (key) { return !answer.methods[key]; }).map(paymentProviderLabel);
+      el("#gateways").textContent = off.length ? t("Not connected: {names}.", { names: off.join(", ") }) : t("A payment service is connected.");
+    }).catch(function () { /* the list works without it */ });
     load();
   }
 
@@ -2064,7 +2081,7 @@
       return out.concat([
         { name: "title", label: t("Title"), value: d.title || "" },
         { name: "rate", label: t("Rate in percent"), value: d.rate, parse: function (v) { return v === "" ? 0 : Number(v); } },
-        { name: "category", label: t("Tax"), type: "select", value: d.category || "standard", options: Object.keys(CATEGORIES).map(function (key) { return { value: key, label: CATEGORIES[key] }; }) },
+        { name: "category", label: t("Tax"), type: "select", value: d.category || "standard", options: Object.keys(CATEGORIES).map(function (key) { return [key, CATEGORIES[key]]; }) },
         countryField(d),
         { name: "active", label: t("Active"), type: "checkbox", value: d.active !== false }
       ]);
@@ -2118,6 +2135,176 @@
     load();
   }
 
+  // --- Simple lists: company, gift vouchers, returns, reviews ---
+  // options: cls, columns (title -> html of a row), fields(data), create,
+  // publish (saving also publishes), actions(row) -> [label, run].
+  function initSimple(options) {
+    var list = el("#list"), rows = [];
+    function rowOf(btn, name) { return rows.filter(function (r) { return String(r.id) === btn.getAttribute(name); })[0]; }
+    function failed(e) { notice(t("Saving failed: {error}", { error: e.message }), "error"); }
+    function saved() { notice(t("Saved."), "success"); }
+    function render() {
+      if (!rows.length) {
+        list.innerHTML = '<p class="muted">' + esc(options.empty) + "</p>";
+        return;
+      }
+      var titles = Object.keys(options.columns);
+      list.innerHTML = tableHead(titles.concat([""])) + rows.map(function (r) {
+        return "<tr>" + titles.map(function (title) { return "<td>" + options.columns[title](r.data || {}, r) + "</td>"; }).join("") + "<td>" + openObjectBtn(r.id, t("Open in Studio")) +
+          (options.actions ? options.actions(r).map(function (action, i) { return ' <button type="button" data-action="' + r.id + '" data-index="' + i + '">' + esc(action[0]) + "</button>"; }).join("") : "") +
+          (options.fields ? ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button>" : "") +
+          ' <button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td></tr>";
+      }).join("") + "</tbody></table>";
+      list.querySelectorAll("[data-action]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          options.actions(rowOf(btn, "data-action"))[Number(btn.getAttribute("data-index"))][1]().then(function () { saved(); load(true); }).catch(function (e) { failed(e); btn.disabled = false; });
+        });
+      });
+      list.querySelectorAll("[data-edit]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var row = rowOf(btn, "data-edit");
+          openSettingsDialog({ title: options.title, meta: row.key, fields: options.fields(row.data || {}), save: function (values) {
+            if (options.clean) options.clean(values);
+            return saveObject(row.id, values, null).then(function () { return options.publish ? publishAction(row.id, true) : null; }).then(saved);
+          } });
+        });
+      });
+      list.querySelectorAll("[data-del]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var row = rowOf(btn, "data-del");
+          if (!window.confirm(t("Delete “{name}”?", { name: row.key }))) return;
+          deleteObject(row.id).then(function () { load(); }).catch(function (e) { notice(t("Deleting failed: {error}", { error: e.message }), "error"); });
+        });
+      });
+    }
+    function load(keep) {
+      if (!keep) clearNotice();
+      gridAll(options.cls).then(function (items) {
+        rows = items.sort(function (a, b) { return b.id - a.id; });
+        render();
+      }).catch(function (e) {
+        list.innerHTML = "";
+        notice(t("Could not load the list: {error}", { error: e.message }), "error");
+      });
+    }
+    if (el("#create")) el("#create").addEventListener("click", function () {
+      Promise.resolve(options.draft ? options.draft() : {}).then(function (draft) {
+        openSettingsDialog({ title: options.title, meta: "", fields: options.fields(draft, true), save: function (values) {
+          if (options.clean) options.clean(values);
+          return createRootObject(options.cls, options.key(values), values).then(function (answer) {
+            var object = answer.object || answer;
+            return options.publish ? publishAction(object.id, true) : null;
+          }).then(saved);
+        } });
+      }).catch(failed);
+    });
+    el("#reload").addEventListener("click", function () { load(); });
+    bindSettingsDialog();
+    dlgEditing = dlgEditing || {};
+    dlgEditing.load = function () { load(true); };
+    load();
+  }
+
+  function initCompany() {
+    initSimple({
+      cls: "shop_company", title: t("Company"), publish: true, empty: t("No company yet. Invoices as PDF need one."),
+      key: function (values) { return slugKey(values.name); },
+      clean: function (values) { delete values.address; }, // only the parts are stored
+      columns: (function () {
+        var c = {};
+        c[t("Company")] = function (d, r) { return "<strong>" + esc(d.name) + "</strong>" + (r.published ? "" : " " + badge(t("Draft"), "draft")); };
+        c[t("Address")] = function (d) { return esc(formatAddressParts(addressPartsFromData(d, "address"))); };
+        c[t("IBAN")] = function (d) { return esc(d.iban); };
+        c[t("VAT number")] = function (d) { return esc(d.vat_number); };
+        return c;
+      })(),
+      fields: function (d) {
+        return [
+          { name: "name", label: t("Company"), value: d.name },
+          { name: "address", label: t("Address"), type: "address", prefix: "address", value: d },
+          { name: "vat_number", label: t("VAT number"), value: d.vat_number },
+          { name: "email", label: t("Email"), type: "email", value: d.email },
+          { name: "phone", label: t("Phone"), value: d.phone },
+          { name: "iban", label: t("IBAN"), value: d.iban, hint: t("Account for the QR bill. Normal and QR-IBAN work.") },
+          { name: "terms", label: t("Payment terms"), type: "textarea", value: d.terms, hint: t("e.g. Payable within 30 days.") },
+          { name: "active", label: t("Active"), type: "checkbox", value: d.active !== false }
+        ];
+      }
+    });
+  }
+
+  function amountField(name, label, value) {
+    return { name: name, label: label, value: value == null ? "" : (Number(value) / 100).toFixed(2), parse: function (text) {
+      var amount = Number(String(text).replace(",", ".").replace(/['\u2019\s]/g, ""));
+      if (!(amount >= 0)) throw new Error(t("Please check the input."));
+      return Math.round(amount * 100);
+    } };
+  }
+  function initVouchers() {
+    initSimple({
+      cls: "shop_voucher", title: t("Gift voucher"), empty: t("No gift vouchers yet."),
+      draft: function () { return shopApi("voucher-code").then(function (answer) { return { code: answer.code, currency: "CHF" }; }); },
+      key: function () { return "gutschein-" + Date.now().toString(36); },
+      columns: (function () {
+        var c = {};
+        c[t("Code")] = function (d) { return "<code>" + esc(d.code) + "</code>"; };
+        c[t("Balance")] = function (d) { return esc(money(d.balance, d.currency)); };
+        c[t("Value")] = function (d) { return esc(money(d.amount, d.currency)); };
+        c[t("Valid until")] = function (d) { return esc(String(d.valid_to || "").slice(0, 10)); };
+        c[t("Status")] = function (d) { return d.active ? badge(t("Active"), "pub") : badge(t("Inactive"), "draft"); };
+        return c;
+      })(),
+      fields: function (d, create) {
+        return (create ? [{ name: "code", label: t("Code"), value: d.code }] : []).concat([
+          amountField("amount", t("Value"), d.amount), amountField("balance", t("Balance"), d.balance),
+          { name: "currency", label: t("Currency"), value: d.currency },
+          { name: "valid_to", label: t("Valid until"), type: "date", value: String(d.valid_to || "").slice(0, 10) },
+          { name: "note", label: t("Note (internal)"), type: "textarea", rows: 2, value: d.note },
+          { name: "active", label: t("Active"), type: "checkbox", value: d.active !== false }
+        ]);
+      }
+    });
+  }
+
+  function initReturns() {
+    var NAMES = { requested: t("Requested"), approved: t("Approved"), declined: t("Declined"), received: t("Goods received"), refunded: t("Refunded") };
+    initSimple({
+      cls: "shop_return", title: t("Return"), empty: t("No returns yet."),
+      columns: (function () {
+        var c = {};
+        c[t("Order")] = function (d) { return "<strong>" + esc(d.number || d.order) + "</strong><br>" + esc(String(d.date || "").slice(0, 10)); };
+        c[t("Customer")] = function (d) { return esc(d.name) + "<br>" + esc(d.email); };
+        c[t("Items")] = function (d) { return esc(d.items).replace(/\n/g, "<br>"); };
+        c[t("Reason")] = function (d) { return esc(d.reason); };
+        c[t("Status")] = function (d) { return badge(NAMES[d.status] || d.status, d.status === "requested" ? "draft" : "pub"); };
+        return c;
+      })(),
+      fields: function (d) {
+        return [
+          { name: "status", label: t("Status"), type: "select", options: Object.keys(NAMES).map(function (key) { return [key, NAMES[key]]; }), value: d.status },
+          { name: "message", label: t("Message to the customer"), type: "textarea", value: d.message, hint: t("Goes into the email about the new status, e.g. the address for the parcel.") }
+        ];
+      }
+    });
+  }
+
+  function initReviews() {
+    initSimple({
+      cls: "shop_review", title: t("Review"), empty: t("No reviews yet."),
+      columns: (function () {
+        var c = {};
+        c[t("Product")] = function (d) { return "<strong>" + esc(d.product) + "</strong>"; };
+        c[t("Rating")] = function (d) { return esc(d.rating) + " / 5"; };
+        c[t("Review")] = function (d) { return (d.title ? "<strong>" + esc(d.title) + "</strong><br>" : "") + esc(d.text); };
+        c[t("Customer")] = function (d) { return esc(d.name) + "<br>" + esc(d.email); };
+        c[t("Status")] = function (d, r) { return r.published ? badge(t("Published"), "pub") : badge(t("Waiting"), "draft"); };
+        return c;
+      })(),
+      actions: function (r) { return [[r.published ? t("Unpublish") : t("Publish"), function () { return publishAction(r.id, !r.published); }]]; }
+    });
+  }
+
   loadCSRF().then(function () {
     if (el("#published")) initProducts();
     if (el("#status")) {
@@ -2131,6 +2318,10 @@
       else if (location.pathname.indexOf("/payments") >= 0) initPayments();
       else if (location.pathname.indexOf("/currencies") >= 0) initCurrencies();
       else if (location.pathname.indexOf("/taxes") >= 0) initTaxes();
+      else if (location.pathname.indexOf("/company") >= 0) initCompany();
+      else if (location.pathname.indexOf("/vouchers") >= 0) initVouchers();
+      else if (location.pathname.indexOf("/returns") >= 0) initReturns();
+      else if (location.pathname.indexOf("/reviews") >= 0) initReviews();
     }
     if (el("[data-redemptions]")) initRedemptions();
     if (el("#overview")) initOverview();

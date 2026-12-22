@@ -17,7 +17,7 @@ import (
 )
 
 // Version of the bundle, shown in the Studio.
-const Version = "0.2.0-beta.4"
+const Version = "0.2.0-beta.5"
 
 const (
 	adminRoute       = "/admin/plugins/shop"
@@ -47,13 +47,17 @@ var sections = []section{
 	{"orders", "Orders", "receipt_long"},
 	{"products", "Products", "category"},
 	{"reservations", "Reservations", "event"},
+	{"returns", "Returns", "assignment_return"},
+	{"reviews", "Reviews", "reviews"},
 	{"customers", "Customers", "group"},
 	{"discounts", "Discounts", "percent"},
 	{"redemptions", "Redemptions", "confirmation_number"},
+	{"vouchers", "Gift vouchers", "redeem"},
 	{"shipping", "Shipping", "local_shipping"},
 	{"payments", "Payments", "payments"},
 	{"taxes", "Taxes", "account_balance"},
 	{"currencies", "Currencies", "currency_exchange"},
+	{"company", "Company", "business"},
 	{"setup", "Setup", "settings"},
 }
 
@@ -70,6 +74,7 @@ var BundleManifest = tonkago.BundleManifest{
 	ClassKeys: []string{
 		"shop_product", "shop_category", "shop_order", "shop_customer", "shop_reservation", "shop_reservation_contact",
 		"shop_shipping", "shop_payment", "shop_discount", "shopredemption", "shop_currency", "shop_tax", "shop_ledger",
+		"shop_company", "shop_voucher", "shop_return", "shop_review",
 	},
 	// The three shop bricks ship inside this bundle (bricks/); a
 	// project bricks folder with the same key overrides them.
@@ -94,6 +99,8 @@ func routes() []tonkago.BundleRoute {
 		{Method: "GET", Path: adminRoute + "/api/summary"},
 		{Method: "GET", Path: adminRoute + "/api/stock"},
 		{Method: "POST", Path: adminRoute + "/api/stock"},
+		{Method: "GET", Path: adminRoute + "/api/gateways"},
+		{Method: "GET", Path: adminRoute + "/api/voucher-code"},
 		{Method: "GET", Path: adminRoute + "/api/setup"},
 		{Method: "POST", Path: adminRoute + "/api/setup"},
 	}
@@ -112,6 +119,7 @@ var (
 	_ bundle.PageControllerProvider = shopBundle{}
 	_ bundle.PublicRouteProvider    = shopBundle{}
 	_ tonkago.HookProvider          = shopBundle{}
+	_ bundle.CronJobProvider        = shopBundle{}
 )
 
 type shopBundle struct{}
@@ -137,11 +145,20 @@ func (shopBundle) PageControllers() []site.Registration { return shop.Registrati
 // Hooks keep stock and status mails in step with changed orders.
 func (shopBundle) Hooks() []tonkago.HookRegistration { return shop.Hooks() }
 
-// PublicRoutes serves the style sheet and script of the shop pages.
+// CronJobs cancel orders that nobody paid online.
+func (shopBundle) CronJobs() []bundle.CronJob {
+	return []bundle.CronJob{{Name: "cancel-unpaid", Every: time.Hour, Run: shop.CancelUnpaid}}
+}
+
+// PublicRoutes serves the style sheet and script of the shop pages, the
+// invoice file and the way to a payment service.
 func (shopBundle) PublicRoutes() []bundle.PublicRoute {
 	return []bundle.PublicRoute{
 		{Method: http.MethodGet, Path: "/shop.css", Handler: publicFile("shop.css", "text/css; charset=utf-8")},
 		{Method: http.MethodGet, Path: "/shop.js", Handler: publicFile("shop.js", "text/javascript; charset=utf-8")},
+		{Method: http.MethodGet, Path: "/invoice.pdf", Handler: http.HandlerFunc(shop.ServeInvoice)},
+		{Method: http.MethodGet, Path: "/pay", Handler: http.HandlerFunc(shop.ServePayment)},
+		{Method: http.MethodPost, Path: "/payments/{gateway}", Handler: http.HandlerFunc(shop.ServeNotification)},
 	}
 }
 

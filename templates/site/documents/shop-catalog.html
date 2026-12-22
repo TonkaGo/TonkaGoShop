@@ -3,7 +3,8 @@
 <script src="/b/shop/shop.js" defer></script>
 <section class="shop-section">
   <div class="shop-head"><h1>{{ if .Document.Title }}{{ .Document.Title }}{{ else }}{{ $.Doc.Translation.Translate "Shop" "shop" }}{{ end }}</h1>
-    {{ with .Controller.Links.Cart }}<a class="shop-cart-link" href="{{ . }}" data-shop-cart>{{ $.Doc.Translation.Translate "Cart" "shop" }} <span data-shop-count hidden></span></a>{{ end }}</div>
+    <span class="shop-actions">{{ with .Controller.Links.Account }}<a href="{{ . }}">{{ $.Doc.Translation.Translate "My account" "shop" }}</a>{{ end }}
+    {{ with .Controller.Links.Cart }}<a class="shop-cart-link" href="{{ . }}" data-shop-cart>{{ $.Doc.Translation.Translate "Cart" "shop" }} <span data-shop-count hidden></span></a>{{ end }}</span></div>
   {{ .Doc.Editable.Wysiwyg "intro" }}
   {{ if .Controller.Categories }}
     <nav class="shop-categories" aria-label="{{ $.Doc.Translation.Translate "Categories" "shop" }}">

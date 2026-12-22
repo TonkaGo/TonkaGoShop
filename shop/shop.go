@@ -42,6 +42,7 @@ func Registrations() []site.Registration {
 		{Template: templateCart, Controller: cartPage, Form: localizedForm(cartForm)},
 		{Template: templateConfirm, Controller: confirmPage, Form: localizedForm(confirmForm)},
 		{Template: templateInvoice, Controller: invoicePage},
+		{Template: templateAccount, Controller: accountPage, Form: localizedForm(accountForm)},
 		{Template: templateRental, Controller: rentalPage, Form: localizedForm(reservationForm)},
 	}
 }
@@ -51,7 +52,8 @@ func Registrations() []site.Registration {
 func catalogPage(ctx context.Context, request site.DocumentRequest) (map[string]any, error) {
 	query := request.Query
 	currency := requestedCurrency(request.Objects, query.Get("currency"))
-	data, err := catalogDataIn(request.Objects, strings.TrimSpace(query.Get("category")), currency)
+	shopper := accountOf(request.Flows)
+	data, err := catalogDataVisible(request.Objects, strings.TrimSpace(query.Get("category")), currency, "", shopper.email(), shopper.group())
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +167,9 @@ func productPage(ctx context.Context, request site.DocumentRequest) (map[string]
 	// Visibility: a product for one country, customer or group does not
 	// exist for the anonymous shopper, as in the catalog.
 	country := strings.ToUpper(strings.TrimSpace(request.Query.Get("country")))
-	if object == nil || object.ClassKey != "" && object.ClassKey != classProduct || !productVisibleFor(object.Data, country, "", "") {
+	account := accountOf(request.Flows)
+	email, group := account.email(), account.group()
+	if object == nil || object.ClassKey != "" && object.ClassKey != classProduct || !productVisibleFor(object.Data, country, email, group) {
 		if request.Response != nil {
 			request.Response.SetStatus(404)
 		}
@@ -180,22 +184,31 @@ func productPage(ctx context.Context, request site.DocumentRequest) (map[string]
 	variants := productVariants(request.Objects, object)
 	choices := make([]VariantView, 0, len(variants))
 	for _, variant := range variants {
-		if !productVisibleFor(variant.Data, country, "", "") {
+		if !productVisibleFor(variant.Data, country, email, group) {
 			continue
 		}
 		path := strings.TrimPrefix(variant.Path, productsFolder+"/")
 		left, limited := levels.available(path, variant.Data)
 		choices = append(choices, VariantView{
 			Slug: path, Title: displayTitle(variant), Limited: limited, Available: left, SoldOut: limited && left == 0,
-			Format: applyCatalogDiscounts(priceViewIn(variant.Data, currency, rates), discounts).Format,
+			Format: catalogPrice(variant.Data, currency, rates, discounts, email, group).Format,
 		})
 	}
 	left, limited := levels.available(slug, object.Data)
-	price := applyCatalogDiscounts(priceViewIn(object.Data, currency, rates), discounts)
+	price := catalogPrice(object.Data, currency, rates, discounts, email, group)
 	kind := stringField(object.Data, "product_type", "")
 	if kind == typeRental {
 		limited = false
 		price = rentalPriceView(object.Data, currency, rates)
+	}
+	taxCategory := stringField(object.Data, "tax_category", taxStandard)
+	if kind == typeVoucher {
+		taxCategory = taxZero
+	}
+	reviews, rating := productReviews(ctx, request.Objects, slug)
+	reviewable, err := mayReview(ctx, request.Objects, account, slug)
+	if err != nil {
+		slog.WarnContext(ctx, "shop: reviews are not readable", "error", err)
 	}
 	related := relatedProducts(ctx, request.Objects, object.Key)
 	for i := range related {
@@ -216,8 +229,14 @@ func productPage(ctx context.Context, request site.DocumentRequest) (map[string]
 		"SoldOut":   limited && left == 0 && len(choices) == 0,
 		"Rental":    kind == typeRental,
 		"Service":   kind == typeService,
+		"Voucher":   kind == typeVoucher,
+		"Account":   account,
+		"Wished":    slices.Contains(wishes(account), slug),
+		"Reviews":   reviews,
+		"Rating":    rating,
+		"CanReview": reviewable,
 		"Volume":    volumeDiscounts(discounts),
-		"TaxLines":  taxLines(loadTaxes(ctx, request.Objects), country, currency, map[string]int64{stringField(object.Data, "tax_category", taxStandard): price.Price.Amount}),
+		"TaxLines":  taxLines(loadTaxes(ctx, request.Objects), country, currency, map[string]int64{taxCategory: price.Price.Amount}),
 	}, nil
 }
 
@@ -369,11 +388,19 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 	lines := parseCartLines(query)
 	currency := requestedCurrency(objects, query.Get("currency"))
 	country := strings.ToUpper(strings.TrimSpace(query.Get("country")))
+	account := accountOf(request.Flows)
+	email, group := account.email(), account.group()
 	if !isCountryCode(country) {
 		country = shopCountry()
+		if account != nil {
+			home := stringField(account.Data, "address_country", "")
+			if slices.Contains(deliveryCountries(objects), home) {
+				country = home
+			}
+		}
 	}
 	code := previewCode(query)
-	cart, missing := repriceCartCurrencyCountry(objects, lines, code, "", "", currency, country)
+	cart, missing := repriceCartCurrencyCountry(objects, lines, code, email, group, currency, country)
 	addImages(request, &cart)
 	methods := shippingFor(objects, cart, currency, country)
 	chosen := ShippingMethod{}
@@ -383,10 +410,10 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 		// Delivery comes first; the visitor chooses to pick the order up.
 		chosen = methods[max(slices.IndexFunc(methods, func(method ShippingMethod) bool { return !method.Pickup }), 0)]
 	}
-	// The page knows no address yet, so only methods for everyone are
-	// listed. Methods for one customer or group appear in the order when
+	// Without an account the page knows no address yet, so only methods
+	// for everyone are listed. Methods for one customer or group appear in the order when
 	// the submitted email address has them.
-	payments := methodsForShipping(paymentMethodsForCountry(objects, "", country), chosen.Pickup)
+	payments := methodsForShipping(paymentMethodsForCountry(objects, email, country), chosen.Pickup)
 	for i := range payments {
 		payments[i].Label = localize(request.Language, payments[i].Label)
 	}
@@ -405,6 +432,7 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 		"TotalAmount": strconv.FormatInt(total, 10), "TotalFormat": Price{Amount: total, Currency: cart.Currency}.String(),
 		"TaxLines": cartTaxes(loadTaxes(ctx, objects), cart, chosen.Fee, country),
 		"Links":    linksFor(ctx, request.SiteKey, request.Language),
+		"Account":  account, "Fill": prefill(account), "NoFill": map[string]string{},
 	}
 	if len(lines) > 0 {
 		object, err := objects.ByPath(ctx, productsFolder+"/"+lines[0].Product)
@@ -413,9 +441,9 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 		}
 		// Other objects and products hidden from this visitor do not
 		// exist here, as on the product page.
-		if object != nil && object.ClassKey == classProduct && productVisibleFor(object.Data, strings.ToUpper(strings.TrimSpace(query.Get("country"))), "", "") {
+		if object != nil && object.ClassKey == classProduct && productVisibleFor(object.Data, strings.ToUpper(strings.TrimSpace(query.Get("country"))), email, group) {
 			data["Product"] = object
-			data["Price"] = applyCatalogDiscounts(priceViewIn(object.Data, currency, exchangeRates(objects)), loadDiscounts(objects))
+			data["Price"] = catalogPrice(object.Data, currency, exchangeRates(objects), loadDiscounts(objects), email, group)
 		}
 	}
 	return data, nil
@@ -464,7 +492,8 @@ func cartPage(ctx context.Context, request site.DocumentRequest) (map[string]any
 	privatePage(request)
 	currency := requestedCurrency(request.Objects, request.Query.Get("currency"))
 	code := previewCode(request.Query)
-	cart, missing := repriceCartCurrency(request.Objects, parseCartLines(request.Query), code, "", "", currency)
+	account := accountOf(request.Flows)
+	cart, missing := repriceCartCurrency(request.Objects, parseCartLines(request.Query), code, account.email(), account.group(), currency)
 	addImages(request, &cart)
 	state := url.Values{"cart": {cart.Token}}
 	if code != "" {
@@ -498,6 +527,14 @@ func confirmPage(ctx context.Context, request site.DocumentRequest) (map[string]
 	if order == nil {
 		return map[string]any{"Valid": false, "Links": links}, nil
 	}
+	store, _ := currentStore().(*hostStore)
+	if store != nil && !request.Preview && paymentState(order.Data) == PaymentPending && stringField(order.Data, "payment_ref", "") != "" && maySync(order.ID) {
+		if err := store.syncPayment(ctx, order.ID); err != nil {
+			slog.WarnContext(ctx, "shop: the payment state is not readable", "order", order.ID, "error", err)
+		} else if fresh, err := store.Object(ctx, order.ID); err == nil && fresh != nil {
+			order = fresh
+		}
+	}
 	view := viewOrder(order, request.Language)
 	if !confirm {
 		view = view.withoutTerms()
@@ -506,13 +543,43 @@ func confirmPage(ctx context.Context, request site.DocumentRequest) (map[string]
 	if links.Invoice != "" && !view.Cancelled && (confirm || !view.Held) {
 		invoice = links.Invoice + orderQuery(order.ID, token)
 	}
+	pay, file := "", ""
+	if mayPay(order, confirm) && gatewayForMethod(stringField(order.Data, "payment", "")) != nil {
+		pay = "/b/shop/pay" + orderQuery(order.ID, token)
+	}
+	if !view.Cancelled && (confirm || !view.Held) {
+		if _, known := loadCompany(ctx, request.Objects); known && store != nil {
+			file = invoiceURL(order.ID, token)
+		}
+	}
+	// What only the owner of the address may see or do.
+	returnable, back, issued := []ReturnItem{}, "", []IssuedVoucher{}
+	if confirm {
+		existing, err := returnOf(ctx, request.Objects, order.ID)
+		if err != nil {
+			return nil, fmt.Errorf("load shop return: %w", err)
+		}
+		if existing != nil {
+			back = localize(request.Language, returnStatusTexts[stringField(existing.Data, "status", "")])
+		}
+		if existing == nil || stringField(existing.Data, "status", "") == "declined" {
+			returnable = returnItems(order.Data)
+		}
+		vouchers, err := storedObjects(ctx, request.Objects, classVoucher, "order", strconv.FormatInt(order.ID, 10))
+		if err != nil {
+			return nil, fmt.Errorf("load gift vouchers: %w", err)
+		}
+		issued = viewVouchers(vouchers)
+	}
 	return map[string]any{
+		"PayURL": pay, "PDF": file, "PaymentError": pay != "" && (request.Query.Get("payment") == "error" || paymentState(order.Data) == PaymentFailed),
+		"Online": isOnline(stringField(order.Data, "payment", "")), "Returnable": returnable, "Return": back, "Vouchers": issued,
 		"Valid":      true,
 		"OrderID":    order.ID,
 		"Token":      token,
 		"Order":      order,
 		"Already":    stringField(order.Data, "status", "") == "confirmed",
-		"CanConfirm": confirm && view.Open,
+		"CanConfirm": confirm && view.Open && (view.Held || !isOnline(stringField(order.Data, "payment", ""))),
 		"View":       view,
 		"InvoiceURL": invoice,
 		"Ordered":    request.Query.Get("ordered") != "",
@@ -531,6 +598,9 @@ func confirmParams(values url.Values) (int64, string, bool) {
 // addForm puts a product from its page into the cart and opens the cart.
 func addForm(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
 	product := strings.Trim(strings.TrimSpace(request.Values.Get("product")), "/")
+	if action := request.Values.Get("action"); action == "wish" || action == "review" {
+		return accountAction(ctx, request, action, product)
+	}
 	object, err := request.Objects.ByPath(ctx, productsFolder+"/"+product)
 	if err != nil {
 		return site.FormResult{}, fmt.Errorf("load shop product: %w", err)
@@ -563,6 +633,7 @@ func changeCart(ctx context.Context, request site.DocumentFormRequest, cartPath 
 		quantity = parsed
 	}
 	code, flash := strings.TrimSpace(values.Get("code")), ""
+	account := accountOf(request.Flows)
 	index := slices.IndexFunc(lines, func(line CartLine) bool { return line.Product == product })
 	switch strings.TrimSpace(values.Get("action")) {
 	case "remove":
@@ -591,7 +662,7 @@ func changeCart(ctx context.Context, request site.DocumentFormRequest, cartPath 
 		}
 	}
 	// More than the stock goes back to what is there.
-	cart, _ := repriceCart(request.Objects, lines, "")
+	cart, _ := repriceCartCurrency(request.Objects, lines, "", account.email(), account.group(), "")
 	for _, position := range cart.Positions {
 		if !position.Short {
 			continue
@@ -629,24 +700,37 @@ func confirmForm(ctx context.Context, request site.DocumentFormRequest) (site.Fo
 	if !ok || !mayConfirm(orderID, token) {
 		return site.FormResult{Errors: map[string]string{"order": "Invalid confirmation link."}}, nil
 	}
-	unlock, err := lockStore(ctx, "order:"+strconv.FormatInt(orderID, 10))
-	if err != nil {
-		return site.FormResult{}, err
-	}
-	defer unlock()
-	object, err := storedObject(ctx, request.Objects, orderID)
-	if err != nil {
-		return site.FormResult{}, fmt.Errorf("load shop order: %w", err)
-	}
-	if object == nil || object.ClassKey != classOrder {
+	var result site.FormResult
+	err := withOrder(ctx, request.Objects, orderID, func(ctx context.Context, order *site.Object) (err error) {
+		if request.Values.Get("action") == "return" {
+			result, err = requestReturn(ctx, request, order)
+		} else {
+			result, err = confirmOrder(ctx, request, order, token)
+		}
+		return err
+	})
+	if goerrors.Is(err, errOrderGone) {
 		return site.FormResult{Errors: map[string]string{"order": "This order no longer exists."}}, nil
 	}
+	if err == nil && result.Redirect == "" && len(result.Errors) == 0 {
+		result.Redirect = request.RequestPath + orderQuery(orderID, token)
+	}
+	return result, err
+}
+
+func confirmOrder(ctx context.Context, request site.DocumentFormRequest, object *site.Object, token string) (site.FormResult, error) {
+	orderID := object.ID
 	back := request.RequestPath + "?order=" + strconv.FormatInt(orderID, 10) + "&token=" + url.QueryEscape(token)
 	switch stringField(object.Data, "status", "open") {
 	case "confirmed":
 	case "open", "requested":
 		data := maps.Clone(object.Data)
 		data["status"] = "confirmed"
+		if voucher, _ := wholeField(data, "voucher_amount"); voucher > 0 {
+			if due, _ := amountDue(data); due == 0 {
+				data["status"], data["paid_date"] = "paid", currentDay()
+			}
+		}
 		for _, prefix := range []string{heldTermsNote, heldTermsNoteGerman} {
 			if note, held := strings.CutPrefix(stringField(data, "payment_note", ""), prefix); held {
 				data["payment_note"] = note
@@ -725,11 +809,20 @@ type checkoutInput struct {
 	Taxes         []TaxLine
 	Number        string
 	Date          string
+	// Voucher is a gift voucher; VoucherAmount is what it pays.
+	Voucher       string
+	VoucherAmount int64
+	// Proven orders come from a customer who is signed in.
+	Proven bool
+}
+
+func (input *checkoutInput) due() Price {
+	return Price{Amount: input.TotalAmount - input.VoucherAmount, Currency: input.Currency}
 }
 
 // parseCheckout validates the submitted order; Errors carries
 // per-field messages, productErrors the catalog level problem.
-func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput, map[string]string, error) {
+func parseCheckout(objects site.FormObjects, values url.Values, account *Account) (*checkoutInput, map[string]string, error) {
 	errors := map[string]string{}
 	input := &checkoutInput{
 		Slug:           strings.TrimSpace(values.Get("product")),
@@ -752,6 +845,7 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 	if input.Currency == "" {
 		input.Currency = defaultShopCurrency()
 	}
+	input.Voucher, input.Proven = strings.TrimSpace(values.Get("voucher")), account.owns(input.Email)
 	input.Company, input.Phone = strings.TrimSpace(values.Get("company")), strings.TrimSpace(values.Get("phone"))
 	input.Note, input.BillingName = strings.TrimSpace(values.Get("note")), strings.TrimSpace(values.Get("billing_name"))
 	for field, limit := range map[string]int{"company": 100, "phone": 40, "note": 1000, "billing_name": 200} {
@@ -933,10 +1027,24 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 		return input, errors, nil
 	}
 	input.Payment, input.PaymentLabel = paymentMethod.Key, paymentMethod.Label
-	if note, err := paymentMethod.Charge(Price{Amount: input.TotalAmount, Currency: input.Currency}); err == nil {
+	if input.Voucher != "" {
+		voucher, balance, err := usableVoucher(context.Background(), objects, input.Voucher, input.Currency)
+		if err != nil {
+			return input, errors, err
+		}
+		if voucher == nil {
+			errors["voucher"] = voucherInvalid
+			return input, errors, nil
+		}
+		input.VoucherAmount = min(balance, input.TotalAmount)
+	}
+	if input.VoucherAmount > 0 && input.due().Amount == 0 {
+		input.PaymentNote = "Paid with a gift voucher."
+	} else if note, err := paymentMethod.Charge(input.due()); err == nil {
 		input.PaymentNote = note
 	}
-	input.PersonalTerms = personalTerms(objects, input, paymentMethod)
+	// A signed-in customer has shown that the address is theirs.
+	input.PersonalTerms = !input.Proven && personalTerms(objects, input, paymentMethod)
 	input.Taxes = cartTaxes(loadTaxes(context.Background(), objects), cart, input.ShippingAmount, input.Country)
 	// Nobody orders at a price that was not on the screen. Terms of a
 	// customer are not shown to an unproven address; the mail has them.
@@ -950,7 +1058,10 @@ func parseCheckout(objects site.FormObjects, values url.Values) (*checkoutInput,
 // checkoutForm files the order (editor-style: folder by path, unique
 // key, create) and sends the optional confirmation email with Bcc.
 func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
-	input, errors, err := parseCheckout(request.Objects, request.Values)
+	if request.Values.Get("action") == "voucher" {
+		return checkVoucher(ctx, request)
+	}
+	input, errors, err := parseCheckout(request.Objects, request.Values, accountOf(request.Flows))
 	if input != nil {
 		input.PaymentNote = localize(request.Language, input.PaymentNote)
 	}
@@ -1023,8 +1134,15 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 	if input.Billing.Country != "" {
 		orderData["billing_country"] = input.Billing.Country
 	}
-	if input.PersonalTerms {
+	switch {
+	case input.PersonalTerms:
 		orderData["payment_note"] = heldTermsNote + input.PaymentNote
+	case input.Proven:
+		orderData["status"] = "confirmed"
+	}
+	online := isOnline(input.Payment) && input.due().Amount > 0
+	if online {
+		orderData["payment_state"], orderData["ordered_at"] = string(PaymentPending), strconv.FormatInt(time.Now().Unix(), 10)
 	}
 	// The code and the pieces are booked before the order exists: their
 	// rows reserve the use.
@@ -1054,6 +1172,23 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 		input.Date = currentDay()
 		orderData["number"], orderData["order_date"], orderData["stock_booked"] = input.Number, input.Date, true
 	}
+	undoVoucher := func() {}
+	if input.VoucherAmount > 0 {
+		code, amount, undo, err := spendVoucher(ctx, request.Objects, input.Voucher, input.Currency, input.TotalAmount)
+		if undo != nil {
+			undoVoucher = undo
+		}
+		if err != nil || amount != input.VoucherAmount {
+			undoVoucher()
+			undoStock()
+			undoRedemption()
+			if err != nil {
+				return site.FormResult{}, err
+			}
+			return site.FormResult{Errors: map[string]string{"voucher": voucherUsed}}, nil
+		}
+		orderData["voucher_code"], orderData["voucher_amount"] = code, strconv.FormatInt(amount, 10)
+	}
 	created, err := request.Objects.Create(ctx, site.NewObject{
 		ParentID: &folder,
 		Key:      key,
@@ -1061,6 +1196,7 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 		Data:     orderData,
 	})
 	if err != nil {
+		undoVoucher()
 		undoStock()
 		undoRedemption()
 		return site.FormResult{}, fmt.Errorf("create shop order: %w", err)
@@ -1070,17 +1206,26 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 	if err := createCustomer(ctx, request.Objects, input); err != nil {
 		slog.WarnContext(ctx, "shop customer create failed", "error", err)
 	}
-	if err := sendOrderConfirmation(ctx, request, created.ID, input); err != nil {
+	if err := sendOrderConfirmation(ctx, request, &site.Object{ID: created.ID, ClassKey: classOrder, Data: orderData}, input); err != nil {
 		return site.FormResult{}, err
+	}
+	if store, ok := currentStore().(*hostStore); ok && input.VoucherAmount > 0 && input.due().Amount == 0 && !input.PersonalTerms {
+		if err := store.settleOrder(ctx, created.ID); err != nil {
+			slog.ErrorContext(ctx, "shop: an order paid with a voucher is not marked as paid", "order", created.ID, "error", err)
+		}
 	}
 	target := request.RequestPath + "?product=" + url.QueryEscape(input.Slug) + "&ordered=1"
 	if links := linksFor(ctx, request.SiteKey, request.Language); links != legacyLinks && links.Confirm != "" {
 		target = links.Confirm + orderQuery(created.ID, orderToken(linkView, created.ID, time.Now())) + "&ordered=1"
+		if online && !input.PersonalTerms {
+			return site.FormResult{Redirect: target, Flash: "Thank you for your order! Please pay now."}, nil
+		}
 	}
 	return site.FormResult{Redirect: target, Flash: "Thank you for your order! The confirmation is on its way."}, nil
 }
 
-func sendOrderConfirmation(ctx context.Context, request site.DocumentFormRequest, orderID int64, input *checkoutInput) error {
+func sendOrderConfirmation(ctx context.Context, request site.DocumentFormRequest, order *site.Object, input *checkoutInput) error {
+	orderID := order.ID
 	if request.Email == nil {
 		return nil
 	}
@@ -1102,17 +1247,31 @@ func sendOrderConfirmation(ctx context.Context, request site.DocumentFormRequest
 		total = Price{Amount: input.TotalAmount, Currency: input.Currency}.String()
 		unit = Price{Amount: input.UnitAmount, Currency: input.Currency}.String()
 	}
+	// Payment and sign-in confirm an order too; the link then only shows it.
+	confirm, show := confirmLink(ctx, request.SiteKey, request.Language, request.RequestPath, orderID), ""
+	if !input.PersonalTerms && (input.Proven || isOnline(input.Payment) || input.due().Amount == 0) {
+		confirm, show = "", confirm
+	}
+	voucher := ""
+	if input.VoucherAmount > 0 {
+		voucher = Price{Amount: input.VoucherAmount, Currency: input.Currency}.String()
+	}
 	if _, err := request.Email.Send(ctx, site.EmailMessage{
-		DocumentID: documentID,
-		Recipients: []string{input.Email},
-		Bcc:        bcc,
+		DocumentID:  documentID,
+		Recipients:  []string{input.Email},
+		Bcc:         bcc,
+		Attachments: invoiceAttachment(ctx, request.Objects, order, request.Language),
 		Data: map[string]any{
 			"Name": mailText(input.Name), "Product": input.Slug,
 			"Quantity": strconv.Itoa(input.Quantity), "Price": total,
 			"UnitPrice": unit, "Discounts": input.Discounts, "Code": mailText(input.Code),
 			"OrderID":        strconv.FormatInt(orderID, 10),
 			"CartItems":      cartSummary(input.Cart.Positions),
-			"ConfirmLink":    confirmLink(ctx, request.SiteKey, request.Language, request.RequestPath, orderID),
+			"ConfirmLink":    confirm,
+			"OrderLink":      show,
+			"PayNow":         show != "" && isOnline(input.Payment) && input.due().Amount > 0,
+			"Voucher":        voucher,
+			"Due":            input.due().String(),
 			"ShippingMethod": input.ShippingTitle,
 			"ShippingPrice":  Price{Amount: input.ShippingAmount, Currency: input.Currency}.String(),
 			"Payment":        input.PaymentNote,
@@ -1141,4 +1300,30 @@ func mailItems(language string, input *checkoutInput) []OrderItem {
 		})
 	}
 	return items
+}
+
+// checkVoucher answers the button beside the voucher field. The order
+// checks the voucher again.
+func checkVoucher(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
+	currency := requestedCurrency(request.Objects, request.Values.Get("currency"))
+	voucher, balance, err := usableVoucher(ctx, request.Objects, request.Values.Get("voucher"), currency)
+	if err != nil {
+		return site.FormResult{}, err
+	}
+	if voucher == nil {
+		return site.FormResult{Errors: map[string]string{"voucher": voucherInvalid}}, nil
+	}
+	return site.FormResult{Errors: map[string]string{
+		"voucher_ok": fmt.Sprintf("This gift voucher pays up to %s.", Price{Amount: balance, Currency: currency}),
+	}}, nil
+}
+
+// settleOrder marks an order as paid that a voucher covers completely.
+func (s *hostStore) settleOrder(ctx context.Context, orderID int64) error {
+	return withOrder(ctx, nil, orderID, func(ctx context.Context, order *site.Object) error {
+		if due, _ := amountDue(order.Data); due > 0 {
+			return nil
+		}
+		return s.changeOrder(ctx, order, map[string]any{"status": "paid", "paid_date": currentDay()})
+	})
 }
