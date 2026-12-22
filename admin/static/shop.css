@@ -235,3 +235,8 @@
 
   .is-wide { grid-column: 1 / -1; }
 }
+
+/* Prices, stock and row actions stay on one line. */
+.nowrap {
+  white-space: nowrap;
+}

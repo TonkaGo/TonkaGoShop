@@ -1,3 +1,10 @@
+## v0.2.0-beta.9
+
+- Weight bands of a shipping method use `max_weight_kg`. The dialog suggested `max_weight`, which the checkout ignored, so orders could get the wrong shipping fee. Existing entries with either name now work, and the dialog refuses invalid bands.
+- Editing a shipping method keeps its title in the other languages. Before, saving left only one German title.
+- Saving in the shop area starts from the newest draft of an object, not from its published state.
+- Titles appear in the Studio language. The hints of the shop pages are complete sentences in all five languages.
+
 ## v0.2.0-beta.8
 
 Requires TonkaGoCore v0.2.0-beta.19.

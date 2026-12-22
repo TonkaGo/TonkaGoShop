@@ -2,9 +2,7 @@
   <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">currency_exchange</span><h2>{{ t "Currency and exchange rates" }}</h2></header>
-  <p class="hint">{{ t "The shop-default currency comes from the area ()" }}<code>TONKAGO_SHOP_CURRENCY</code>{{ t ", default CHF). Products store a price in the default currency (" }}<code>price</code>{{ t ") and optionally in other currencies (" }}<code>price_eur</code>,
-  <code>price_usd</code> {{ t "…). If a price is missing, the shop uses the saved exchange rate." }} <strong>{{ t "Important:" }}</strong> {{ t "Only" }}
-  <em>{{ t "Published" }}</em> {{ t "Courses work in the shop — design courses (\"unpublished\") please publish in the studio (↗ icon) or publish here after creation." }}</p>
+  <p class="hint">{{ t "The shop uses CHF unless TONKAGO_SHOP_CURRENCY sets another default currency. A product can have its own price per currency. Without one, the shop converts the default price with the rate saved here. Only published rates apply." }}</p>
   <div class="plugin-toolbar">
     <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (From, To, Key) ..." }}" aria-label="{{ t "Search" }}">
     <button id="reload" type="button">{{ t "Refresh" }}</button>

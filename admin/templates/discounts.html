@@ -2,10 +2,7 @@
   <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">percent</span><h2>{{ t "Discounts" }}</h2></header>
-  <p class="hint">{{ t "Discount Rules from Class" }} <code>shop_discount</code>{{ t ". The cart and checkout apply active quantity, time and coupon discounts within their validity period." }} <code>shopredemption</code>
-  {{ t "before applying it. The class contains these fields" }} <code>kind</code>,
-  <code>percent</code>, <code>min_quantity</code>, <code>valid_from</code>,
-  <code>valid_to</code>, <code>code</code> {{ t "and" }} <code>active</code>.</p>
+  <p class="hint">{{ t "The cart and the checkout apply active quantity, time and code discounts within their period. Redeemed codes appear under Redemptions." }}</p>
   <div class="plugin-toolbar">
     <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (code, key) ..." }}" aria-label="{{ t "Search" }}">
     <button id="reload" type="button">{{ t "Refresh" }}</button>

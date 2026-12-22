@@ -2,8 +2,7 @@
   <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">event</span><h2>{{ t "Reservations" }}</h2></header>
-  <p class="hint">{{ t "Reservation requests for rental products (Class objects)" }}
-  <code>shop_reservation</code>{{ t "). A request only reserves the period when the status changes to" }} <em>{{ t "Confirmed" }}</em>{{ t "If a request overlaps with a confirmed reservation, it cannot be confirmed." }}</p>
+  <p class="hint">{{ t "Booking requests for rental products. A request reserves its period once you confirm it. It cannot be confirmed if it overlaps a confirmed reservation." }}</p>
   <div class="plugin-toolbar">
     <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (product, name, email) ..." }}" aria-label="{{ t "Search" }}">
     <label>{{ t "Status:" }}

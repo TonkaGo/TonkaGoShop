@@ -10,6 +10,7 @@
     catch (e) { return {}; }
   })();
   var LANG = document.documentElement.lang || "en";
+  var WEIGHT_EXAMPLE = '[{"max_weight_kg":1,"price":590}]';
   var LOCALE = LANG === "de" ? "de-CH" : LANG;
   // t translates an English text and fills its {name} placeholders.
   function t(text, vars) {
@@ -468,13 +469,16 @@
     });
   }
 
+  // titleLanguage picks the shown language of a localized title: the Studio
+  // language, then English, then the first one with a text.
+  function titleLanguage(title) {
+    return [LANG, "en"].concat(Object.keys(title).sort()).filter(function (key) { return title[key]; })[0] || "";
+  }
   function displayTitle(data, fallback) {
     var title = data && data.title;
     if (title && typeof title === "object") {
-      var keys = Object.keys(title).sort();
-      for (var i = 0; i < keys.length; i++) {
-        if (title[keys[i]]) return String(title[keys[i]]);
-      }
+      var key = titleLanguage(title);
+      return key ? String(title[key]) : fallback || "";
     }
     if (typeof title === "string" && title) return title;
     return fallback || "";
@@ -542,7 +546,8 @@
   function saveObject(id, data, note) {
     return getObject(id).then(function (detail) {
       var obj = detail.object || detail;
-      var merged = filled(Object.assign({}, obj.data || {}, data));
+      // The newest draft is the base, not the published state.
+      var merged = filled(Object.assign({}, detail.working_data || obj.data || {}, data));
       return api("/objects/" + id, {
         method: "PUT",
         json: { data: merged, base_version: baseVersion(detail), note: note || null }
@@ -693,12 +698,12 @@
           "<td><strong>" + esc(displayTitle(d, r.key)) + "</strong><br>" +
             '<span class="muted">/' + esc(slug) + " &middot; " + esc(r.path || "") + "</span></td>" +
           "<td>" + esc(PRODUCT_TYPES[d.product_type || "kauf"] || d.product_type) + "</td>" +
-          "<td>" + esc(price) + eur + "</td>" +
-          "<td>" + stockEditor(r) + "</td>" +
+          '<td class="nowrap">' + esc(price) + eur + "</td>" +
+          '<td class="nowrap">' + stockEditor(r) + "</td>" +
           "<td>" + esc(visibilityText(d)) + "</td>" +
           "<td>" + esc(categoryText(d.categories)) + "</td>" +
           "<td>" + (r.published ? badge(t("published"), "pub") : badge(t("Draft"), "draft")) + "</td>" +
-          '<td>' + openObjectBtn(r.id, t("Open product in Studio")) + ' <button type="button" data-pub="' + r.id + '">' +
+          '<td class="nowrap">' + openObjectBtn(r.id, t("Open product in Studio")) + ' <button type="button" data-pub="' + r.id + '">' +
             esc(r.published ? t("Unpublish") : t("Publish")) + "</button></td>" +
           "</tr>";
       });
@@ -1092,7 +1097,7 @@
           "<td>" + esc(d.days != null ? d.days : "") + "</td>" +
           "<td>" + esc(money(d.price, d.currency)) + "</td>" +
           "<td>" + statusBadge(d.status) + "</td>" +
-          '<td>' + openObjectBtn(r.id, t("Open reservation in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button></td>" +
+          '<td class="nowrap">' + openObjectBtn(r.id, t("Open reservation in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button></td>" +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -1353,17 +1358,40 @@
   function createRootObject(classKey, key, data) {
     return api("/objects", {
       method: "POST",
-      json: { kind: "object", key: key, class: classKey, data: filled(classKey === "shop_shipping" ? localizeShipping(data) : data) }
+      json: { kind: "object", key: key, class: classKey, data: filled(data) }
     });
   }
-  // shop_shipping.title is a localized field: the core expects a
-  // language map, so a plain string is wrapped into the default language.
-  function localizeShipping(data) {
-    if (data && typeof data.title === "string") {
-      data = Object.assign({}, data);
-      data.title = { de: data.title };
+  // contentLanguage is the Studio language if content uses it, otherwise
+  // the default language of the content.
+  function contentLanguage() {
+    return api("/languages").then(function (list) {
+      var active = list.filter(function (row) { return row.Active; });
+      var match = active.filter(function (row) { return row.Code === LANG; })[0] ||
+        active.filter(function (row) { return row.IsDefault; })[0];
+      return match ? match.Code : "en";
+    });
+  }
+  // withTitle stores the edited text in one language of the localized title
+  // and keeps the other languages.
+  function withTitle(values, title, language) {
+    var titles = Object.assign({}, title && typeof title === "object" ? title : {});
+    titles[language] = values.title;
+    return Object.assign({}, values, { title: titles });
+  }
+  // The shop reads max_weight_kg; max_weight is the name of older entries.
+  function bandWeight(band) { return band.max_weight_kg != null ? band.max_weight_kg : band.max_weight; }
+  function weightBands(text) {
+    var bands = text && text.trim() ? JSON.parse(text) : [];
+    if (!Array.isArray(bands) || bands.some(function (band) { return !band || !(bandWeight(band) > 0) || !(band.price >= 0); })) {
+      throw new Error("weight bands");
     }
-    return data;
+    return bands;
+  }
+  function checkWeightBands(values) {
+    try { weightBands(values.weight_grid); } catch (e) {
+      return Promise.reject(new Error(t("Weight bands need a list with max_weight_kg and price, for example {example}.", { example: WEIGHT_EXAMPLE })));
+    }
+    return Promise.resolve();
   }
   function deleteObject(id) {
     return api("/objects/" + id, { method: "DELETE" });
@@ -1393,12 +1421,9 @@
         var d = r.data || {};
         var grid = "";
         try {
-          var parsed = JSON.parse(d.weight_grid || "");
-          if (Array.isArray(parsed) && parsed.length) {
-            grid = parsed.map(function (s) {
-              return t("up to {weight} kg: {price}", { weight: s.max_weight != null ? s.max_weight : "?", price: money(s.price, d.currency) });
-            }).join(", ");
-          }
+          grid = weightBands(d.weight_grid).map(function (s) {
+            return t("up to {weight} kg: {price}", { weight: bandWeight(s), price: money(s.price, d.currency) });
+          }).join(", ");
         } catch (e) { grid = t("(invalid JSON)"); }
         var destinations = "";
         try {
@@ -1418,7 +1443,7 @@
           "<td>" + esc(destinations || t("All countries")) + "</td>" +
           "<td>" + esc(d.pickup ? t("yes") : t("no")) + "</td>" +
           "<td>" + liveBadge(d.active, r.published) + "</td>" +
-          '<td>' + openObjectBtn(r.id, t("Open shipping method in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
+          '<td class="nowrap">' + openObjectBtn(r.id, t("Open shipping method in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
             '<button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td>" +
           "</tr>";
       });
@@ -1456,13 +1481,18 @@
           { name: "price", label: t("Base price (cents)"), type: "number", value: d.price, parse: function (v) { return v === "" ? 0 : Number(v); } },
           { name: "currency", label: t("Currency"), value: d.currency || "CHF" },
           { name: "pickup", label: t("Pickup (no shipping)"), type: "checkbox", value: d.pickup },
-          { name: "weight_grid", label: t("Weight bands (JSON)"), type: "textarea", rows: 3, value: d.weight_grid || "", placeholder: '[{"max_weight":1,"price":590}]' },
+          { name: "weight_grid", label: t("Weight bands (JSON)"), type: "textarea", rows: 3, value: d.weight_grid || "", placeholder: WEIGHT_EXAMPLE },
           { name: "countries", label: t("Destination countries (comma-separated, empty = all)"), value: Array.isArray(d.countries) ? d.countries.join(", ") : (d.countries || ""), hint: t("ISO codes, e.g. CH, DE, AT — also editable with the country selector in Studio."), parse: function (v) { return v.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } },
           { name: "country_prices", label: t("Prices per country"), type: "countryprices", value: typeof d.country_prices === "string" ? d.country_prices : JSON.stringify(d.country_prices || []), hint: t("Overrides the base price and weight bands for this destination country.") },
           { name: "active", label: t("Active at checkout"), type: "checkbox", value: d.active }
         ],
         save: function (values) {
-          return saveLive(row, localizeShipping(values), "shipping").then(function () {
+          return checkWeightBands(values).then(function () {
+            var shown = d.title && typeof d.title === "object" ? titleLanguage(d.title) : "";
+            return shown || contentLanguage();
+          }).then(function (language) {
+            return saveLive(row, withTitle(values, d.title, language), "shipping");
+          }).then(function () {
             notice(t("Shipping method saved."), "success");
           });
         }
@@ -1478,7 +1508,7 @@
           { name: "price", label: t("Base price (cents)"), type: "number", value: 0, parse: function (v) { return v === "" ? 0 : Number(v); } },
           { name: "currency", label: t("Currency"), value: "CHF" },
           { name: "pickup", label: t("Pickup (no shipping)"), type: "checkbox", value: false },
-          { name: "weight_grid", label: t("Weight bands (JSON)"), type: "textarea", rows: 3, value: "", placeholder: '[{"max_weight":1,"price":590}]' },
+          { name: "weight_grid", label: t("Weight bands (JSON)"), type: "textarea", rows: 3, value: "", placeholder: WEIGHT_EXAMPLE },
           { name: "countries", label: t("Destination countries (comma-separated, empty = all)"), value: "", hint: t("ISO codes, e.g. CH, DE, AT."), parse: function (v) { return v.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } },
           { name: "country_prices", label: t("Prices per country"), type: "countryprices", value: "[]", hint: t("Overrides the base price and weight bands for this destination country.") },
           { name: "active", label: t("Active at checkout"), type: "checkbox", value: true }
@@ -1486,7 +1516,9 @@
         save: function (values) {
           var key = slugKey(values.key);
           delete values.key;
-          return createLive("shop_shipping", key, values).then(function () {
+          return checkWeightBands(values).then(contentLanguage).then(function (language) {
+            return createLive("shop_shipping", key, withTitle(values, null, language));
+          }).then(function () {
             notice(t("Shipping method “{key}” created.", { key: key }), "success");
           });
         }
@@ -1541,7 +1573,7 @@
           "<td>" + esc(d.code || "") + "</td>" +
           "<td>" + esc(targetLabel(d.target, d.customer_email, d.group)) + "</td>" +
           "<td>" + liveBadge(d.active, r.published) + "</td>" +
-          '<td>' + openObjectBtn(r.id, t("Open discount in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
+          '<td class="nowrap">' + openObjectBtn(r.id, t("Open discount in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
             '<button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td>" +
           "</tr>";
       });
@@ -1656,7 +1688,7 @@
           "<td>" + esc(d.group || "") + "</td>" +
           "<td>" + esc(String(d.address || "").replace(/\n/g, " \u00b7 ")) + "</td>" +
           "<td>" + esc(String(d.billing_address || "").replace(/\n/g, " \u00b7 ")) + "</td>" +
-          '<td>' + openObjectBtn(r.id, t("Open customer in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button></td>" +
+          '<td class="nowrap">' + openObjectBtn(r.id, t("Open customer in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button></td>" +
           "</tr>";
       });
       html += "</tbody></table>";
@@ -1802,7 +1834,7 @@
           "<td>" + esc(targetLabel(d.target, d.customer_email, d.group)) + "</td>" +
           "<td>" + esc(d.note || "") + "</td>" +
           "<td>" + liveBadge(d.active, r.published) + "</td>" +
-          '<td>' + openObjectBtn(r.id, t("Open payment method in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
+          '<td class="nowrap">' + openObjectBtn(r.id, t("Open payment method in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
             '<button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td>" +
           "</tr>";
       });
@@ -1920,7 +1952,7 @@
           "<td><code>" + esc(d.from || "") + "</code></td>" +
           "<td><code>" + esc(d.to || "") + "</code></td>" +
           "<td>" + esc(d.rate != null ? d.rate : "") + "</td>" +
-          '<td>' + openObjectBtn(r.id, t("Open exchange rate in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
+          '<td class="nowrap">' + openObjectBtn(r.id, t("Open exchange rate in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
             '<button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td>" +
           "</tr>";
       });
@@ -2112,7 +2144,7 @@
       list.innerHTML = tableHead([t("Title"), t("Rate in percent"), t("Tax"), t("Countries"), t("Status"), ""]) + rows.map(function (r) {
         var d = r.data || {};
         return "<tr><td><strong>" + esc(displayTitle(d, r.key)) + "</strong></td><td>" + esc(d.rate) + "</td><td>" + esc(CATEGORIES[d.category] || d.category || "") + "</td><td>" + esc(listText(d.countries) || t("All")) + "</td><td>" +
-          liveBadge(d.active !== false, r.published) + "</td><td>" + openObjectBtn(r.id, t("Open in Studio")) +
+          liveBadge(d.active !== false, r.published) + '</td><td class="nowrap">' + openObjectBtn(r.id, t("Open in Studio")) +
           ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + '</button> <button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td></tr>";
       }).join("") + "</tbody></table>";
       function rowOf(id) { return rows.filter(function (r) { return String(r.id) === id; })[0]; }
@@ -2168,7 +2200,7 @@
       }
       var titles = Object.keys(options.columns);
       list.innerHTML = tableHead(titles.concat([""])) + rows.map(function (r) {
-        return "<tr>" + titles.map(function (title) { return "<td>" + options.columns[title](r.data || {}, r) + "</td>"; }).join("") + "<td>" + openObjectBtn(r.id, t("Open in Studio")) +
+        return "<tr>" + titles.map(function (title) { return "<td>" + options.columns[title](r.data || {}, r) + "</td>"; }).join("") + '<td class="nowrap">' + openObjectBtn(r.id, t("Open in Studio")) +
           (options.actions ? options.actions(r).map(function (action, i) { return ' <button type="button" data-action="' + r.id + '" data-index="' + i + '">' + esc(action[0]) + "</button>"; }).join("") : "") +
           (options.fields ? ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button>" : "") +
           ' <button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td></tr>";

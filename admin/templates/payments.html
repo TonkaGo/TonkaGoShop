@@ -2,8 +2,7 @@
   <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">payment</span><h2>{{ t "Payment methods" }}</h2></header>
-  <p class="hint">{{ t "Which payment methods the checkout offers is in class" }} <code>shop_payment</code> {{ t "— one object per method. Built-in providers" }} <strong>{{ t "Invoice" }}</strong>, <strong>{{ t "Prepayment" }}</strong>,
-  <strong>{{ t "Payment in instalments" }}</strong>{{ t "Per method, you can specify to whom it applies: all customers, only one customer (email) or only one group of customers (e.g. invoice only for regular customers who know you well); without entries, the fallback applies: invoice for all." }}</p>
+  <p class="hint">{{ t "Each method applies to all customers, to one customer or to a customer group, for example invoice only for regular customers. Without any method, the checkout offers invoice to everyone." }}</p>
   <p class="hint">{{ t "Card and TWINT need a payment service that is connected in the project. Without one the checkout does not offer them." }} <span id="gateways"></span></p>
   <div class="plugin-toolbar">
     <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (provider, key) ..." }}" aria-label="{{ t "Search" }}">

@@ -69,6 +69,24 @@ type WeightStep struct {
 	Price     int64   `json:"price"`
 }
 
+// UnmarshalJSON also reads max_weight, the name that the Studio dialog
+// suggested up to v0.2.0-beta.8.
+func (s *WeightStep) UnmarshalJSON(data []byte) error {
+	type plain WeightStep
+	step := struct {
+		plain
+		Former float64 `json:"max_weight"`
+	}{}
+	if err := json.Unmarshal(data, &step); err != nil {
+		return err
+	}
+	*s = WeightStep(step.plain)
+	if s.MaxWeight == 0 {
+		s.MaxWeight = step.Former
+	}
+	return nil
+}
+
 // CountryPriceRow is one row of the country_prices JSON field
 // (admin-editable in the shop backend; also storable as a structured
 // fieldcollection in the studio).

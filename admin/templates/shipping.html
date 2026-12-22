@@ -2,8 +2,7 @@
   <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
 <section class="studio-card">
   <header><span class="material-symbol" aria-hidden="true">local_shipping</span><h2>{{ t "Shipping methods" }}</h2></header>
-  <p class="hint">{{ t "Active consignment types from the class" }} <code>shop_shipping</code>{{ t ". Checkout calculates shipping on the server using the base price and optional weight bands (" }} <code>weight_grid</code>{{ t "), with free collection. Only objects with the following option enabled" }} <code>active</code>
-  {{ t "appear at checkout. Each method can specify destination countries (" }}<code>countries</code>{{ t ", leave blank for all) and prices (" }}<code>country_prices</code>{{ t ") per country. Country prices override the base price and weight bands." }}</p>
+  <p class="hint">{{ t "The checkout offers every active method. A matching weight band replaces the base price, and a price for the destination country replaces both. Without countries, a method applies everywhere." }}</p>
   <div class="plugin-toolbar">
     <input id="q" data-studio-search="{{ t "Clear search" }}" type="search" placeholder="{{ t "Search (title, key) ..." }}" aria-label="{{ t "Search" }}">
     <button id="reload" type="button">{{ t "Refresh" }}</button>
