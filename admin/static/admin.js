@@ -1337,14 +1337,12 @@
       }).then(function () { btn.disabled = false; });
     });
   }
-  // Root object create: the core places parentless objects at the tree
-  // root, so no folder lookup is needed.
   // The shop reads published settings only, so an active one is published.
   function goLive(id, data) {
     return data.active === false ? Promise.resolve() : publishAction(id, true);
   }
   function createLive(classKey, key, data) {
-    return createRootObject(classKey, key, data).then(function (answer) {
+    return createEntry(classKey, key, data).then(function (answer) {
       return goLive((answer.object || answer).id, data);
     });
   }
@@ -1355,10 +1353,18 @@
     if (!active) return badge(t("inactive"), "draft");
     return published ? badge(t("active"), "pub") : badge(t("Draft"), "draft");
   }
-  function createRootObject(classKey, key, data) {
-    return api("/objects", {
-      method: "POST",
-      json: { kind: "object", key: key, class: classKey, data: filled(data) }
+  // New entries go into the folder that the setup created for their class.
+  // Without that folder they are placed at the tree root.
+  var CLASS_FOLDERS = {
+    shop_shipping: "/shop-versand", shop_discount: "/shop-rabatte", shop_payment: "/shop-zahlungsarten",
+    shop_currency: "/shop-waehrungen", shop_tax: "/shop-steuern", shop_company: "/shop-firma", shop_voucher: "/shop-gutscheine"
+  };
+  function createEntry(classKey, key, data) {
+    return api("/objects").then(function (roots) {
+      var folder = roots.filter(function (row) { return row.path === CLASS_FOLDERS[classKey]; })[0];
+      var body = { kind: "object", key: key, class: classKey, data: filled(data) };
+      if (folder) body.parent_id = folder.id;
+      return api("/objects", { method: "POST", json: body });
     });
   }
   // contentLanguage is the Studio language if content uses it, otherwise
@@ -2242,7 +2248,7 @@
       Promise.resolve(options.draft ? options.draft() : {}).then(function (draft) {
         openSettingsDialog({ title: options.title, meta: "", fields: options.fields(draft, true), save: function (values) {
           if (options.clean) options.clean(values);
-          return createRootObject(options.cls, options.key(values), values).then(function (answer) {
+          return createEntry(options.cls, options.key(values), values).then(function (answer) {
             var object = answer.object || answer;
             return options.publish ? publishAction(object.id, true) : null;
           }).then(saved);

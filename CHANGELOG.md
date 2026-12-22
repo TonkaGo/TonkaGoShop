@@ -1,3 +1,7 @@
+## v0.2.0-beta.10
+
+- New vouchers, discounts, shipping methods, payment methods, currencies and taxes go into their folder from the setup. Before, they appeared at the top of the object tree.
+
 ## v0.2.0-beta.9
 
 - Weight bands of a shipping method use `max_weight_kg`. The dialog suggested `max_weight`, which the checkout ignored, so orders could get the wrong shipping fee. Existing entries with either name now work, and the dialog refuses invalid bands.
