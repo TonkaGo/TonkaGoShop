@@ -1,3 +1,7 @@
+## v0.2.0-beta.7
+
+- Use the shared Studio tab strip for shop sections. Swipe horizontally on small screens.
+
 ## v0.2.0-beta.6
 
 - Group the class installation status and object count above the setup table. Wide tables scroll within the card.
