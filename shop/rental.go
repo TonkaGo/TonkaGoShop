@@ -359,10 +359,7 @@ func reservationForm(ctx context.Context, request site.DocumentFormRequest) (sit
 	if err != nil {
 		return site.FormResult{}, fmt.Errorf("ensure reservations folder: %w", err)
 	}
-	key, err := request.Objects.UniqueKey(ctx, &folder, "reservierung")
-	if err != nil {
-		return site.FormResult{}, fmt.Errorf("reservation key: %w", err)
-	}
+	key := newKey("reservierung")
 	// The published reservation carries the window only: any theme
 	// could render reservation objects, so customer PII lives on an
 	// unpublished contact record.

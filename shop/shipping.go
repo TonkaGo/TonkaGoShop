@@ -348,14 +348,6 @@ func createCustomer(ctx context.Context, objects site.FormObjects, input *checko
 	if existing, err := findCustomer(ctx, objects, input.Email); err != nil || existing != nil {
 		return err
 	}
-	folder, err := objects.EnsureFolder(ctx, customersFolder)
-	if err != nil {
-		return fmt.Errorf("ensure customers folder: %w", err)
-	}
-	key, err := objects.UniqueKey(ctx, &folder, "kunde")
-	if err != nil {
-		return fmt.Errorf("customer key: %w", err)
-	}
 	data := map[string]any{
 		"name":    input.Name,
 		"email":   input.Email,
@@ -375,11 +367,6 @@ func createCustomer(ctx context.Context, objects site.FormObjects, input *checko
 			data[key] = value
 		}
 	}
-	_, err = objects.Create(ctx, site.NewObject{
-		ParentID: &folder,
-		Key:      key,
-		ClassKey: classCustomer,
-		Data:     data,
-	})
+	_, err := storeNew(ctx, objects, customersFolder, "kunde", classCustomer, data)
 	return err
 }

@@ -278,24 +278,11 @@ func redeemCode(ctx context.Context, objects site.FormObjects, input *checkoutIn
 
 // recordRedemption writes one ledger row for a used code.
 func recordRedemption(ctx context.Context, objects site.FormObjects, input *checkoutInput) (int64, error) {
-	folder, err := objects.EnsureFolder(ctx, "/shop-rabatte-einloesung")
-	if err != nil {
-		return 0, err
-	}
-	key, err := objects.UniqueKey(ctx, &folder, "einloesung")
-	if err != nil {
-		return 0, err
-	}
-	created, err := objects.Create(ctx, site.NewObject{
-		ParentID: &folder,
-		Key:      key,
-		ClassKey: classRedemption,
-		Data: map[string]any{
-			"code":   strings.ToLower(input.Code),
-			"order":  input.Slug,
-			"email":  input.Email,
-			"amount": "0",
-		},
+	created, err := storeNew(ctx, objects, "/shop-rabatte-einloesung", "einloesung", classRedemption, map[string]any{
+		"code":   strings.ToLower(input.Code),
+		"order":  input.Slug,
+		"email":  input.Email,
+		"amount": "0",
 	})
 	return created.ID, err
 }

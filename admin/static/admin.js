@@ -1335,6 +1335,22 @@
   }
   // Root object create: the core places parentless objects at the tree
   // root, so no folder lookup is needed.
+  // The shop reads published settings only, so an active one is published.
+  function goLive(id, data) {
+    return data.active === false ? Promise.resolve() : publishAction(id, true);
+  }
+  function createLive(classKey, key, data) {
+    return createRootObject(classKey, key, data).then(function (answer) {
+      return goLive((answer.object || answer).id, data);
+    });
+  }
+  function saveLive(row, data, note) {
+    return saveObject(row.id, data, note).then(function () { return goLive(row.id, data); });
+  }
+  function liveBadge(active, published) {
+    if (!active) return badge(t("inactive"), "draft");
+    return published ? badge(t("active"), "pub") : badge(t("Draft"), "draft");
+  }
   function createRootObject(classKey, key, data) {
     return api("/objects", {
       method: "POST",
@@ -1402,7 +1418,7 @@
           "<td>" + esc(grid) + "</td>" +
           "<td>" + esc(destinations || t("All countries")) + "</td>" +
           "<td>" + esc(d.pickup ? t("yes") : t("no")) + "</td>" +
-          "<td>" + (d.active ? badge(t("active"), "pub") : badge(t("inactive"), "draft")) + "</td>" +
+          "<td>" + liveBadge(d.active, r.published) + "</td>" +
           '<td>' + openObjectBtn(r.id, t("Open shipping method in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
             '<button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td>" +
           "</tr>";
@@ -1447,7 +1463,7 @@
           { name: "active", label: t("Active at checkout"), type: "checkbox", value: d.active }
         ],
         save: function (values) {
-          return saveObject(row.id, localizeShipping(values), "shipping").then(function () {
+          return saveLive(row, localizeShipping(values), "shipping").then(function () {
             notice(t("Shipping method saved."), "success");
           });
         }
@@ -1456,7 +1472,7 @@
     function openCreate() {
       openSettingsDialog({
         title: t("Add shipping method"),
-        meta: t("Created unpublished; the checkout only uses active shipping methods."),
+        meta: t("An active entry applies in the shop as soon as you save it."),
         fields: [
           { name: "key", label: t("Key"), value: "", hint: t("Lower-case letters, digits and hyphens — e.g. shipping-standard.") },
           { name: "title", label: t("Title"), value: "" },
@@ -1471,7 +1487,7 @@
         save: function (values) {
           var key = slugKey(values.key);
           delete values.key;
-          return createRootObject("shop_shipping", key, values).then(function () {
+          return createLive("shop_shipping", key, values).then(function () {
             notice(t("Shipping method “{key}” created.", { key: key }), "success");
           });
         }
@@ -1525,7 +1541,7 @@
           "<td>" + esc(period) + "</td>" +
           "<td>" + esc(d.code || "") + "</td>" +
           "<td>" + esc(targetLabel(d.target, d.customer_email, d.group)) + "</td>" +
-          "<td>" + (d.active ? badge(t("active"), "pub") : badge(t("inactive"), "draft")) + "</td>" +
+          "<td>" + liveBadge(d.active, r.published) + "</td>" +
           '<td>' + openObjectBtn(r.id, t("Open discount in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
             '<button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td>" +
           "</tr>";
@@ -1569,7 +1585,7 @@
           { name: "active", label: t("Active"), type: "checkbox", value: d.active }
         ].concat(targetFields(d)),
         save: function (values) {
-          return saveObject(row.id, values, "discount").then(function () {
+          return saveLive(row, values, "discount").then(function () {
             notice(t("Discount saved."), "success");
           });
         }
@@ -1578,7 +1594,7 @@
     function openCreate() {
       openSettingsDialog({
         title: t("Add discount"),
-        meta: t("Created unpublished; the switch makes the discount active."),
+        meta: t("An active entry applies in the shop as soon as you save it."),
         fields: [
           { name: "key", label: t("Key"), value: "", hint: t("e.g. discount-christmas.") },
           { name: "kind", label: t("Kind"), type: "select", options: DISCOUNT_KINDS, value: "quantity" },
@@ -1592,7 +1608,7 @@
         save: function (values) {
           var key = slugKey(values.key);
           delete values.key;
-          return createRootObject("shop_discount", key, values).then(function () {
+          return createLive("shop_discount", key, values).then(function () {
             notice(t("Discount “{key}” created.", { key: key }), "success");
           });
         }
@@ -1786,7 +1802,7 @@
           "<td><code>" + esc(d.provider || "") + "</code></td>" +
           "<td>" + esc(targetLabel(d.target, d.customer_email, d.group)) + "</td>" +
           "<td>" + esc(d.note || "") + "</td>" +
-          "<td>" + (d.active ? badge(t("active"), "pub") : badge(t("inactive"), "draft")) + "</td>" +
+          "<td>" + liveBadge(d.active, r.published) + "</td>" +
           '<td>' + openObjectBtn(r.id, t("Open payment method in Studio")) + ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + "</button> " +
             '<button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td>" +
           "</tr>";
@@ -1827,7 +1843,7 @@
           { name: "active", label: t("Active at checkout"), type: "checkbox", value: d.active }
         ].concat(targetFields(d)).concat([countryField(d)]),
         save: function (values) {
-          return saveObject(row.id, values, "payment").then(function () {
+          return saveLive(row, values, "payment").then(function () {
             notice(t("Payment method saved."), "success");
           });
         }
@@ -1836,7 +1852,7 @@
     function openCreate() {
       openSettingsDialog({
         title: t("Add payment method"),
-        meta: t("Created unpublished; the switch makes it active. With “One customer only” or “One customer group only” it applies to these buyers only."),
+        meta: t("An active entry applies in the shop as soon as you save it. With “One customer only” or “One customer group only” it applies to these buyers only."),
         fields: [
           { name: "key", label: t("Key"), value: "", hint: t("e.g. prepayment-all or invoice-regulars.") },
           { name: "provider", label: t("Provider"), type: "select", options: PAYMENT_PROVIDER_KINDS, value: "prepay" },
@@ -1847,7 +1863,7 @@
         save: function (values) {
           var key = slugKey(values.key);
           delete values.key;
-          return createRootObject("shop_payment", key, values).then(function () {
+          return createLive("shop_payment", key, values).then(function () {
             notice(t("Payment method “{key}” created.", { key: key }), "success");
           });
         }
@@ -1946,7 +1962,7 @@
         save: function (values) {
           values.from = (values.from || "").toUpperCase();
           values.to = (values.to || "").toUpperCase();
-          return saveObject(row.id, values, "currency").then(function () {
+          return saveLive(row, values, "currency").then(function () {
             notice(t("Exchange rate saved."), "success");
           });
         }
@@ -1955,7 +1971,7 @@
     function openCreate() {
       openSettingsDialog({
         title: t("Add exchange rate"),
-        meta: t("Created unpublished — only published rates take effect in the shop (↗ icon → Publish). The inverse rate is derived automatically."),
+        meta: t("The rate applies in the shop as soon as you save it. The inverse rate is derived automatically."),
         fields: [
           { name: "key", label: t("Key"), value: "", hint: t("e.g. chf-eur.") },
           { name: "from", label: t("From (currency)"), value: "CHF" },
@@ -1967,7 +1983,7 @@
           delete values.key;
           values.from = (values.from || "").toUpperCase();
           values.to = (values.to || "").toUpperCase();
-          return createRootObject("shop_currency", key, values).then(function () {
+          return createLive("shop_currency", key, values).then(function () {
             notice(t("Exchange rate “{key}” created.", { key: key }), "success");
           });
         }
@@ -2094,7 +2110,7 @@
       list.innerHTML = tableHead([t("Title"), t("Rate in percent"), t("Tax"), t("Countries"), t("Status"), ""]) + rows.map(function (r) {
         var d = r.data || {};
         return "<tr><td><strong>" + esc(displayTitle(d, r.key)) + "</strong></td><td>" + esc(d.rate) + "</td><td>" + esc(CATEGORIES[d.category] || d.category || "") + "</td><td>" + esc(listText(d.countries) || t("All")) + "</td><td>" +
-          (d.active !== false && r.published ? badge(t("Active"), "pub") : badge(t("Inactive"), "draft")) + "</td><td>" + openObjectBtn(r.id, t("Open in Studio")) +
+          liveBadge(d.active !== false, r.published) + "</td><td>" + openObjectBtn(r.id, t("Open in Studio")) +
           ' <button type="button" data-edit="' + r.id + '">' + esc(t("Edit")) + '</button> <button type="button" data-del="' + r.id + '">' + esc(t("Delete")) + "</button></td></tr>";
       }).join("") + "</tbody></table>";
       function rowOf(id) { return rows.filter(function (r) { return String(r.id) === id; })[0]; }
@@ -2102,7 +2118,7 @@
         btn.addEventListener("click", function () {
           var row = rowOf(btn.getAttribute("data-edit"));
           openSettingsDialog({ title: t("Edit tax rate"), meta: row.key, fields: fields(row.data || {}), save: function (values) {
-            return saveObject(row.id, values, "tax").then(function () { notice(t("Tax rate saved."), "success"); });
+            return saveLive(row, values, "tax").then(function () { notice(t("Tax rate saved."), "success"); });
           } });
         });
       });
@@ -2122,10 +2138,10 @@
       });
     }
     el("#create").addEventListener("click", function () {
-      openSettingsDialog({ title: t("Add tax rate"), meta: t("Publish the new rate afterwards, then it applies."), fields: fields({}, true), save: function (values) {
+      openSettingsDialog({ title: t("Add tax rate"), meta: t("An active entry applies in the shop as soon as you save it."), fields: fields({}, true), save: function (values) {
         var key = slugKey(values.key || values.title);
         delete values.key;
-        return createRootObject("shop_tax", key, values).then(function () { notice(t("Tax rate created."), "success"); });
+        return createLive("shop_tax", key, values).then(function () { notice(t("Tax rate created."), "success"); });
       } });
     });
     el("#reload").addEventListener("click", load);

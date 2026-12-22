@@ -96,20 +96,12 @@ func requestReturn(ctx context.Context, request site.DocumentFormRequest, order 
 	if utf8.RuneCountInString(reason) > 1000 {
 		return site.FormResult{Errors: map[string]string{"return": "Please enter at most 1000 characters."}}, nil
 	}
-	folder, err := request.Objects.EnsureFolder(ctx, returnsFolder)
-	if err != nil {
-		return site.FormResult{}, fmt.Errorf("returns folder: %w", err)
-	}
-	key, err := request.Objects.UniqueKey(ctx, &folder, "retoure")
-	if err != nil {
-		return site.FormResult{}, fmt.Errorf("return key: %w", err)
-	}
 	data := map[string]any{
 		"order": strconv.FormatInt(order.ID, 10), "number": stringField(order.Data, "number", ""),
 		"name": stringField(order.Data, "name", ""), "email": stringField(order.Data, "email", ""),
 		"items": strings.Join(lines, "\n"), "reason": reason, "status": "requested", "date": currentDay(),
 	}
-	if _, err := request.Objects.Create(ctx, site.NewObject{ParentID: &folder, Key: key, ClassKey: classReturn, Data: data}); err != nil {
+	if _, err := storeNew(ctx, request.Objects, returnsFolder, "retoure", classReturn, data); err != nil {
 		return site.FormResult{}, fmt.Errorf("create return: %w", err)
 	}
 	if store, ok := currentStore().(*hostStore); ok {

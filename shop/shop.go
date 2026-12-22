@@ -1072,14 +1072,6 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 	if len(errors) > 0 {
 		return site.FormResult{Errors: errors}, nil
 	}
-	folder, err := request.Objects.EnsureFolder(ctx, ordersFolder)
-	if err != nil {
-		return site.FormResult{}, fmt.Errorf("ensure orders folder: %w", err)
-	}
-	key, err := request.Objects.UniqueKey(ctx, &folder, "bestellung")
-	if err != nil {
-		return site.FormResult{}, fmt.Errorf("order key: %w", err)
-	}
 	orderData := map[string]any{
 		"product":         input.Slug,
 		"quantity":        fmt.Sprint(input.Quantity),
@@ -1189,12 +1181,7 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 		}
 		orderData["voucher_code"], orderData["voucher_amount"] = code, strconv.FormatInt(amount, 10)
 	}
-	created, err := request.Objects.Create(ctx, site.NewObject{
-		ParentID: &folder,
-		Key:      key,
-		ClassKey: classOrder,
-		Data:     orderData,
-	})
+	created, err := storeNew(ctx, request.Objects, ordersFolder, strings.TrimSuffix("bestellung-"+input.Number, "-"), classOrder, orderData)
 	if err != nil {
 		undoVoucher()
 		undoStock()

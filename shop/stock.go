@@ -39,15 +39,7 @@ type ledgerWriter interface {
 type formLedger struct{ objects site.FormObjects }
 
 func (l formLedger) createRow(ctx context.Context, data map[string]any) error {
-	folder, err := l.objects.EnsureFolder(ctx, ledgerFolder)
-	if err != nil {
-		return err
-	}
-	key, err := l.objects.UniqueKey(ctx, &folder, "eintrag")
-	if err != nil {
-		return err
-	}
-	_, err = l.objects.Create(ctx, site.NewObject{ParentID: &folder, Key: key, ClassKey: classLedger, Data: data})
+	_, err := storeNew(ctx, l.objects, ledgerFolder, "eintrag", classLedger, data)
 	return err
 }
 

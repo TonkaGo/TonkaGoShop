@@ -2,6 +2,8 @@ package shop
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -74,6 +76,23 @@ func storedObjects(ctx context.Context, objects site.ObjectReader, classKey, fie
 			return found, nil
 		}
 	}
+}
+
+// newKey is a key for a new object. Its random end keeps two requests at
+// the same moment from choosing the same one.
+func newKey(name string) string {
+	suffix := make([]byte, 6)
+	_, _ = rand.Read(suffix) // never fails
+	return name + "-" + hex.EncodeToString(suffix)
+}
+
+// storeNew creates an object of a visitor.
+func storeNew(ctx context.Context, objects site.FormObjects, folderPath, name, classKey string, data map[string]any) (site.CreatedObject, error) {
+	folder, err := objects.EnsureFolder(ctx, folderPath)
+	if err != nil {
+		return site.CreatedObject{}, fmt.Errorf("ensure folder %s: %w", folderPath, err)
+	}
+	return objects.Create(ctx, site.NewObject{ParentID: &folder, Key: newKey(name), ClassKey: classKey, Data: data})
 }
 
 // lockStore runs one request after the other for the same name.

@@ -229,18 +229,10 @@ func signIn(ctx context.Context, request site.DocumentFormRequest) (site.FormRes
 	}
 	now := strconv.FormatInt(time.Now().Unix(), 10)
 	if customer == nil {
-		folder, err := request.Objects.EnsureFolder(ctx, customersFolder)
-		if err != nil {
-			return site.FormResult{}, fmt.Errorf("sign in: %w", err)
-		}
-		key, err := request.Objects.UniqueKey(ctx, &folder, "kunde")
-		if err != nil {
-			return site.FormResult{}, fmt.Errorf("sign in: %w", err)
-		}
-		created, err := request.Objects.Create(ctx, site.NewObject{ParentID: &folder, Key: key, ClassKey: classCustomer, Data: map[string]any{
+		created, err := storeNew(ctx, request.Objects, customersFolder, "kunde", classCustomer, map[string]any{
 			// Name and address are required; they follow with the first order.
 			"name": login.Email, "address": "-", "email": login.Email, "last_login": now,
-		}})
+		})
 		if err != nil {
 			return site.FormResult{}, fmt.Errorf("sign in: %w", err)
 		}

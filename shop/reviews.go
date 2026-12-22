@@ -123,18 +123,10 @@ func writeReview(ctx context.Context, request site.DocumentFormRequest, account 
 	case utf8.RuneCountInString(title) > 100 || utf8.RuneCountInString(text) > 2000:
 		return site.FormResult{Errors: map[string]string{"review": "Please enter at most 2000 characters."}}, nil
 	}
-	folder, err := request.Objects.EnsureFolder(ctx, reviewsFolder)
-	if err != nil {
-		return site.FormResult{}, fmt.Errorf("reviews folder: %w", err)
-	}
-	key, err := request.Objects.UniqueKey(ctx, &folder, "bewertung")
-	if err != nil {
-		return site.FormResult{}, fmt.Errorf("review key: %w", err)
-	}
-	_, err = request.Objects.Create(ctx, site.NewObject{ParentID: &folder, Key: key, ClassKey: classReview, Data: map[string]any{
+	_, err = storeNew(ctx, request.Objects, reviewsFolder, "bewertung", classReview, map[string]any{
 		"product": slug, "rating": strconv.Itoa(rating), "title": title, "text": text,
 		"name": publicName(account.Name), "email": account.Email, "date": currentDay(),
-	}})
+	})
 	if err != nil {
 		return site.FormResult{}, fmt.Errorf("create review: %w", err)
 	}

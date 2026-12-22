@@ -119,7 +119,7 @@
 
 .shop-table { width: 100%; margin: 1.5rem 0; border-collapse: collapse; }
 .shop-table :is(th, td) { padding: .65rem .5rem; border-bottom: 1px solid var(--_line); text-align: left; vertical-align: top; }
-.shop-table :is(th, td):not(:first-child) { text-align: right; }
+.shop-table :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; }
 .shop-table .is-total { font-size: 1.15rem; font-weight: 700; }
 .shop-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem 2rem; margin: 1.25rem 0; }
 .shop-facts dt { color: var(--_muted); font-size: .92rem; }
@@ -136,6 +136,11 @@
 @media (max-width: 52rem) {
   .shop-product, .shop-columns { grid-template-columns: minmax(0, 1fr); }
   .shop-summary { position: static; }
+}
+@media (max-width: 34rem) {
+  .shop-table { font-size: .85rem; }
+  .shop-table :is(th, td) { padding-inline: .2rem; hyphens: auto; }
+  .shop-table thead th { white-space: normal !important; }
 }
 @media print {
   body > :not(main), .shop-invoice .shop-actions { display: none !important; }
