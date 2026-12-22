@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -120,30 +121,48 @@ func BindHost(host bundle.Host) {
 	store.upgradeSchema()
 }
 
-// eachObject visits the objects of a class in the order of their id.
-func (s *hostStore) eachObject(ctx context.Context, classKey string, published bool, visit func(site.Object)) error {
+// query visits the matching objects of one class in the order of their id.
+func (s *hostStore) query(ctx context.Context, classKey string, query bundle.ObjectQuery, visit func(site.Object)) error {
 	queries, ok := s.host.(bundle.ObjectQueryHost)
 	if !ok {
 		return errors.New("shop: the TonkaGo host is too old for this bundle")
 	}
-	query := bundle.ObjectQuery{}
-	if published {
-		query.Published = &published
+	classes, err := s.host.Classes(ctx)
+	if err != nil {
+		return err
 	}
+	index := slices.IndexFunc(classes, func(class bundle.ClassInfo) bool { return class.Key == classKey })
+	if index < 0 {
+		return nil // the class is not installed, so it has no objects
+	}
+	query.ClassID = classes[index].ID
 	return queries.EachObject(ctx, s.access, query, func(object bundle.Object) bool {
-		if object.ClassKey == classKey {
-			visit(site.Object{ID: object.ID, Key: object.Key, Path: object.Path, ClassKey: object.ClassKey, Data: object.Data})
-		}
+		visit(site.Object{ID: object.ID, Key: object.Key, Path: object.Path, ClassKey: object.ClassKey, Data: object.Data})
 		return true
 	})
 }
 
+// eachObject visits the objects of a class. Published variants come with
+// the values of their product.
+func (s *hostStore) eachObject(ctx context.Context, classKey string, published bool, visit func(site.Object)) error {
+	query := bundle.ObjectQuery{}
+	if published {
+		query.Published, query.Inherited = &published, true
+	}
+	return s.query(ctx, classKey, query, visit)
+}
+
 func (s *hostStore) productBySlug(ctx context.Context, slug string) (found *site.Object, err error) {
-	err = s.eachObject(ctx, classProduct, true, func(object site.Object) {
+	published, id := true, int64(0)
+	err = s.query(ctx, classProduct, bundle.ObjectQuery{Published: &published, WithoutData: true}, func(object site.Object) {
 		if object.Path == productsFolder+"/"+slug {
-			found = &object
+			id = object.ID
 		}
 	})
+	if err != nil || id == 0 {
+		return nil, err
+	}
+	err = s.query(ctx, classProduct, bundle.ObjectQuery{IDs: []int64{id}, Published: &published, Inherited: true}, func(object site.Object) { found = &object })
 	return found, err
 }
 
@@ -159,22 +178,12 @@ func (s *hostStore) Object(ctx context.Context, id int64) (*site.Object, error) 
 }
 
 func (s *hostStore) Find(ctx context.Context, classKey, field, value string) ([]site.Object, error) {
-	queries, ok := s.host.(bundle.ObjectQueryHost)
-	if !ok {
-		return nil, errors.New("shop: the TonkaGo host is too old for this bundle")
-	}
 	data, err := json.Marshal(map[string]string{field: value})
 	if err != nil {
 		return nil, err
 	}
 	found := []site.Object{}
-	err = queries.EachObject(ctx, s.access, bundle.ObjectQuery{Data: data}, func(object bundle.Object) bool {
-		if object.ClassKey == classKey {
-			found = append(found, site.Object{ID: object.ID, Key: object.Key, Path: object.Path, ClassKey: object.ClassKey, Data: object.Data})
-		}
-		return true
-	})
-	if err != nil {
+	if err := s.query(ctx, classKey, bundle.ObjectQuery{Data: data}, func(object site.Object) { found = append(found, object) }); err != nil {
 		return nil, fmt.Errorf("find %s: %w", classKey, err)
 	}
 	return found, nil

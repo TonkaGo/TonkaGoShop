@@ -15,7 +15,6 @@ import (
 
 const (
 	classCategory = "shop_category"
-	classVariant  = "shop_variant"
 	// CurrencyEnv selects the display currency (TONKAGO_SHOP_CURRENCY).
 	currencyEnv = "TONKAGO_SHOP_CURRENCY"
 )
@@ -42,7 +41,7 @@ type PriceView struct {
 type ProductView struct {
 	Object   site.Object
 	Price    PriceView
-	Variants []site.Object // child variant objects (empty until inheritance ships)
+	Variants []site.Object // published variants, the products below it
 	Image    string
 	// Limited products have a stock; Available is what is left of it.
 	Limited   bool

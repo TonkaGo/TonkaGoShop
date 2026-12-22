@@ -1,3 +1,10 @@
+## v0.2.0-beta.8
+
+Requires TonkaGoCore v0.2.0-beta.19.
+
+- The stock list shows the stock that a variant takes from its product and lets you correct it. Before, such a variant was shown as always available.
+- Orders, products and vouchers are read by class instead of from all objects.
+
 ## v0.2.0-beta.7
 
 - Use the shared Studio tab strip for shop sections. Swipe horizontally on small screens.

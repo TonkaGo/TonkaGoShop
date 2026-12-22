@@ -99,20 +99,51 @@ func (h *hostFake) ClassDetail(context.Context, bundle.Access, int64) (*bundle.C
 	return nil, nil
 }
 
-func (h *hostFake) EachObject(_ context.Context, _ bundle.Access, query bundle.ObjectQuery, visit func(bundle.Object) bool) error {
+// fakeClasses are numbered by their place in the list.
+var fakeClasses = []string{classOrder, classProduct, classLedger, classVoucher, "shop_customer", "shop_return", "shop_review", "shop_settings"}
+
+func (h *hostFake) Classes(context.Context) ([]bundle.ClassInfo, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	keys := slices.Clone(fakeClasses)
+	for _, object := range h.objects {
+		if !slices.Contains(keys, object.ClassKey) {
+			keys = append(keys, object.ClassKey)
+		}
+	}
+	list := []bundle.ClassInfo{}
+	for i, key := range keys {
+		list = append(list, bundle.ClassInfo{ID: int64(i + 1), Key: key})
+	}
+	return list, nil
+}
+
+func (h *hostFake) EachObject(ctx context.Context, _ bundle.Access, query bundle.ObjectQuery, visit func(bundle.Object) bool) error {
 	want := map[string]any{}
 	_ = json.Unmarshal(query.Data, &want)
+	classKey := ""
+	if classes, _ := h.Classes(ctx); query.ClassID > 0 {
+		classKey = classes[query.ClassID-1].Key
+	}
 	h.mu.Lock()
 	objects := slices.Clone(h.objects)
 	h.mu.Unlock()
 	for _, object := range objects {
 		match := query.Published == nil || h.published[object.ID] == *query.Published
+		match = match && (classKey == "" || object.ClassKey == classKey) && (len(query.IDs) == 0 || slices.Contains(query.IDs, object.ID))
 		for key, value := range want {
 			match = match && object.Data[key] == value
 		}
 		if match {
 			found := *object
 			found.Data = maps.Clone(object.Data)
+			// Like the core: a variant stores only its own values.
+			for _, parent := range objects {
+				if query.Inherited && object.ClassKey == classProduct && parent.Path == parentPath(object.Path) {
+					found.Data = maps.Clone(parent.Data)
+					maps.Copy(found.Data, object.Data)
+				}
+			}
 			visit(found)
 		}
 	}

@@ -314,7 +314,11 @@ func StockLevels(ctx context.Context) ([]StockLevel, error) {
 	})
 	// "Size 41" says little: a variant carries the name of its product.
 	for i := range list {
-		if parent, _, found := strings.Cut(list[i].Product, "/"); found && titles[parent] != "" {
+		if parent, key, found := strings.Cut(list[i].Product, "/"); found && titles[parent] != "" {
+			// With the title of the product only the key tells them apart.
+			if list[i].Title == titles[parent] {
+				list[i].Title = key
+			}
 			list[i].Title = titles[parent] + ", " + list[i].Title
 		}
 	}
