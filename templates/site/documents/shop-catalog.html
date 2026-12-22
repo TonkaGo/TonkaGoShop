@@ -1,9 +1,9 @@
 {{ define "content" }}
 <section class="shop-section">
-  <h1>Shop</h1>
+  <h1>{{ $.Doc.Translation.Translate "Shop" "shop" }}</h1>
   {{ if .Controller.Categories }}
     <nav class="shop-categories">
-      <a href="/shop" {{ if not .Controller.Category }}class="active"{{ end }}>Alle</a>
+      <a href="/shop" {{ if not .Controller.Category }}class="active"{{ end }}>{{ $.Doc.Translation.Translate "All" "shop" }}</a>
       {{ range .Controller.Categories }}
         {{ template "category-link" (dict "Category" . "Active" $.Controller.Category) }}
       {{ end }}
@@ -15,14 +15,14 @@
         <li>
           <strong>{{ if .Object.Data.title }}{{ .Object.Data.title }}{{ else }}{{ .Object.Key }}{{ end }}</strong>
           {{ if .Price.Format }} — {{ .Price.Format }}
-            {{ if .Price.Applied }} <em>(statt {{ .Price.Original.Format }})</em>{{ end }}
+            {{ if .Price.Applied }} <em>({{ $.Doc.Translation.Translate "instead of {price}" "shop" (dict "price" .Price.Original.Format) }})</em>{{ end }}
           {{ end }}
-          <a href="/shop/produkt?product={{ .Object.Key }}">Details &amp; Bestellen</a>
+          <a href="/shop/produkt?product={{ .Object.Key }}">{{ $.Doc.Translation.Translate "Details and order" "shop" }}</a>
         </li>
       {{ end }}
     </ul>
   {{ else }}
-    <p>Noch keine Produkte im Katalog.</p>
+    <p>{{ $.Doc.Translation.Translate "There are no products in the catalog yet." "shop" }}</p>
   {{ end }}
 </section>
 {{ end }}

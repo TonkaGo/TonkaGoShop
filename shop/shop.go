@@ -804,8 +804,8 @@ func sendOrderConfirmation(ctx context.Context, request site.DocumentFormRequest
 	if request.Email == nil {
 		return nil
 	}
-	documentID, err := strconv.ParseInt(os.Getenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID"), 10, 64)
-	if err != nil || documentID < 1 {
+	documentID := orderDocumentID(request.Language)
+	if documentID < 1 {
 		slog.InfoContext(ctx, "shop confirmation email skipped (no document id)")
 		return nil
 	}

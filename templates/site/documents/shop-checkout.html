@@ -10,48 +10,48 @@
           <li>{{ .Title }} × {{ .Quantity }} = {{ .LineFormat }}{{ if .Discounts }} <em>({{ .Discounts }})</em>{{ end }}</li>
         {{ end }}
       </ul>
-      <p><strong>Gesamt: {{ .Controller.Cart.TotalFormat }}</strong></p>
+      <p><strong>{{ $.Doc.Translation.Translate "Total" "shop" }}: {{ .Controller.Cart.TotalFormat }}</strong></p>
     {{ else if .Controller.Product }}
       {{ $product := .Controller.Product }}
-      <p>Produkt: <strong>{{ if $product.Data.title }}{{ $product.Data.title }}{{ else }}{{ $product.Key }}{{ end }}</strong>
+      <p>{{ $.Doc.Translation.Translate "Product" "shop" }}: <strong>{{ if $product.Data.title }}{{ $product.Data.title }}{{ else }}{{ $product.Key }}{{ end }}</strong>
         {{ if .Controller.Price.Format }} — {{ .Controller.Price.Format }}{{ end }}</p>
     {{ end }}
   {{ end }}
   <form method="post">
     <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
     {{ if .Controller.Cart }}<input type="hidden" name="cart" value="{{ .Controller.Cart.Token }}">{{ end }}
-    <p><label>Produkt-Schlüssel
+    <p><label>{{ $.Doc.Translation.Translate "Product key" "shop" }}
       <input name="product" required value="{{ .Form.Values.Get "product" }}">
     </label> {{ index .Form.Errors "product" }}</p>
-    <p><label>Stückzahl
+    <p><label>{{ $.Doc.Translation.Translate "Quantity" "shop" }}
       <input type="number" name="quantity" min="1" max="99" required value="{{ if .Form.Values }}{{ .Form.Values.Get "quantity" }}{{ else }}1{{ end }}">
     </label> {{ index .Form.Errors "quantity" }}</p>
-    <p><label>Rabattcode (optional)
+    <p><label>{{ $.Doc.Translation.Translate "Discount code (optional)" "shop" }}
       <input name="code" maxlength="50" value="{{ .Form.Values.Get "code" }}">
     </label> {{ index .Form.Errors "code" }}</p>
-    <p><label>Name
+    <p><label>{{ $.Doc.Translation.Translate "Name" "shop" }}
       <input name="name" maxlength="100" required value="{{ .Form.Values.Get "name" }}">
     </label> {{ index .Form.Errors "name" }}</p>
-    <p><label>E-Mail
+    <p><label>{{ $.Doc.Translation.Translate "Email" "shop" }}
       <input type="email" name="email" maxlength="254" required value="{{ .Form.Values.Get "email" }}">
     </label> {{ index .Form.Errors "email" }}</p>
-    <p><label>Lieferadresse
+    <p><label>{{ $.Doc.Translation.Translate "Delivery address" "shop" }}
       <textarea name="address" maxlength="500" required>{{ .Form.Values.Get "address" }}</textarea>
     </label> {{ index .Form.Errors "address" }}</p>
-    <p><label>Rechnungsadresse (optional, falls abweichend)
+    <p><label>{{ $.Doc.Translation.Translate "Billing address (optional, if different)" "shop" }}
       <textarea name="billing_address" maxlength="500">{{ .Form.Values.Get "billing_address" }}</textarea>
     </label> {{ index .Form.Errors "billing_address" }}</p>
     {{ if .Controller.ShippingMethods }}
-      <p><label>Versandart
+      <p><label>{{ $.Doc.Translation.Translate "Shipping method" "shop" }}
         <select name="shipping">
           {{ range .Controller.ShippingMethods }}
-            <option value="{{ .Key }}">{{ .Title }} — {{ if .Pickup }}kostenlos (Abholung){{ else }}{{ .BasePrice }}{{ end }}</option>
+            <option value="{{ .Key }}">{{ .Title }} — {{ if .Pickup }}{{ $.Doc.Translation.Translate "free (pickup)" "shop" }}{{ else }}{{ .BasePrice }}{{ end }}</option>
           {{ end }}
         </select>
       </label> {{ index .Form.Errors "shipping" }}</p>
     {{ end }}
-    <p>Zahlung: {{ .Controller.PaymentLabel }} ({{ .Controller.PaymentKey }})</p>
-    <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>Bestellen</button>
+    <p>{{ $.Doc.Translation.Translate "Payment" "shop" }}: {{ .Controller.PaymentLabel }} ({{ .Controller.PaymentKey }})</p>
+    <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Order now" "shop" }}</button>
   </form>
 </section>
 {{ end }}

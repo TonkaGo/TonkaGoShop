@@ -1,21 +1,21 @@
 {{ define "content" }}
 <section class="shop-section">
-  <h1>Bestellung bestätigen</h1>
+  <h1>{{ $.Doc.Translation.Translate "Confirm order" "shop" }}</h1>
   {{ if .Form.Flash }}<p class="shop-note"><strong>{{ .Form.Flash }}</strong></p>{{ end }}
   {{ if .Controller.Valid }}
     {{ if .Controller.Already }}
-      <p>Diese Bestellung ist bereits bestätigt. Vielen Dank!</p>
+      <p>{{ $.Doc.Translation.Translate "This order is already confirmed. Thank you!" "shop" }}</p>
     {{ else }}
-      <p>Bitte bestätige deine Bestellanfrage mit einem Klick:</p>
+      <p>{{ $.Doc.Translation.Translate "Please confirm your order with one click:" "shop" }}</p>
       <form method="post">
         <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
         <input type="hidden" name="order" value="{{ .Controller.OrderID }}">
         <input type="hidden" name="token" value="{{ .Controller.Token }}">
-        <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>Bestellung bestätigen</button>
+        <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Confirm order" "shop" }}</button>
       </form>
     {{ end }}
   {{ else }}
-    <p>Dieser Bestätigungslink ist ungültig oder abgelaufen.</p>
+    <p>{{ $.Doc.Translation.Translate "This confirmation link is invalid or has expired." "shop" }}</p>
   {{ end }}
 </section>
 {{ end }}

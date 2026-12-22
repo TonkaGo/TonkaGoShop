@@ -1,25 +1,25 @@
 <!doctype html>
-<html lang="de">
+{{ $language := "en" }}{{ with .Document }}{{ with .Language }}{{ $language = . }}{{ end }}{{ end }}<html lang="{{ $language }}">
 <head><meta charset="utf-8"><title>{{ .Subject }}</title></head>
 <body>
-<h2>Danke für deine Bestellung</h2>
-<p>Hallo {{ if .Data.Name }}{{ .Data.Name }}{{ else }}liebe Kundin, lieber Kunde{{ end }},</p>
-<p>wir haben deine Bestellung erhalten:</p>
-{{ if .Data.CartItems }}<p>Deine Positionen:</p>
+<h2>{{ $.Doc.Translation.Translate "Thank you for your order" "shop" }}</h2>
+<p>{{ if .Data.Name }}{{ $.Doc.Translation.Translate "Hello {name}," "shop" (dict "name" .Data.Name) }}{{ else }}{{ $.Doc.Translation.Translate "Dear customer," "shop" }}{{ end }}</p>
+<p>{{ $.Doc.Translation.Translate "We have received your order:" "shop" }}</p>
+{{ if .Data.CartItems }}<p>{{ $.Doc.Translation.Translate "Your items:" "shop" }}</p>
 <pre>{{ .Data.CartItems }}</pre>{{ end }}
 <ul>
-  <li>Produkt: {{ .Data.Product }}</li>
-  <li>Stückzahl: {{ .Data.Quantity }}</li>
-  <li>Stückpreis: {{ if .Data.UnitPrice }}{{ .Data.UnitPrice }}{{ else }}CHF {{ .Data.Price }}{{ end }}</li>
-  <li>Gesamtpreis: {{ .Data.Price }}</li>
-  {{ if .Data.Discounts }}<li>Rabatte: {{ .Data.Discounts }}</li>{{ end }}
-  {{ if .Data.Code }}<li>Rabattcode: {{ .Data.Code }}</li>{{ end }}
-  {{ if .Data.ShippingMethod }}<li>Versand: {{ .Data.ShippingMethod }} ({{ .Data.ShippingPrice }})</li>{{ end }}
-  {{ if .Data.Payment }}<li>Zahlung: {{ .Data.Payment }}</li>{{ end }}
-  {{ if .Data.BillingAddress }}<li>Rechnungsadresse: {{ .Data.BillingAddress }}</li>{{ end }}
-  <li>Bestellnummer: {{ .Data.OrderID }}</li>
+  <li>{{ $.Doc.Translation.Translate "Product" "shop" }}: {{ .Data.Product }}</li>
+  <li>{{ $.Doc.Translation.Translate "Quantity" "shop" }}: {{ .Data.Quantity }}</li>
+  <li>{{ $.Doc.Translation.Translate "Unit price" "shop" }}: {{ if .Data.UnitPrice }}{{ .Data.UnitPrice }}{{ else }}CHF {{ .Data.Price }}{{ end }}</li>
+  <li>{{ $.Doc.Translation.Translate "Total price" "shop" }}: {{ .Data.Price }}</li>
+  {{ if .Data.Discounts }}<li>{{ $.Doc.Translation.Translate "Discounts" "shop" }}: {{ .Data.Discounts }}</li>{{ end }}
+  {{ if .Data.Code }}<li>{{ $.Doc.Translation.Translate "Discount code" "shop" }}: {{ .Data.Code }}</li>{{ end }}
+  {{ if .Data.ShippingMethod }}<li>{{ $.Doc.Translation.Translate "Shipping" "shop" }}: {{ .Data.ShippingMethod }} ({{ .Data.ShippingPrice }})</li>{{ end }}
+  {{ if .Data.Payment }}<li>{{ $.Doc.Translation.Translate "Payment" "shop" }}: {{ .Data.Payment }}</li>{{ end }}
+  {{ if .Data.BillingAddress }}<li>{{ $.Doc.Translation.Translate "Billing address" "shop" }}: {{ .Data.BillingAddress }}</li>{{ end }}
+  <li>{{ $.Doc.Translation.Translate "Order number" "shop" }}: {{ .Data.OrderID }}</li>
 </ul>
-{{ if .Data.ConfirmLink }}<p>Bitte bestätige deine Bestellung: <a href="{{ .Data.ConfirmLink }}">{{ .Data.ConfirmLink }}</a></p>{{ end }}
-<p>Dein TonkaGo-Shop-Team</p>
+{{ if .Data.ConfirmLink }}<p>{{ $.Doc.Translation.Translate "Please confirm your order:" "shop" }} <a href="{{ .Data.ConfirmLink }}">{{ .Data.ConfirmLink }}</a></p>{{ end }}
+<p>{{ $.Doc.Translation.Translate "Your shop team" "shop" }}</p>
 </body>
 </html>

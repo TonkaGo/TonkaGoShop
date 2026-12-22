@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"embed"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/TonkaGo/TonkaGoCore/bundle"
@@ -18,6 +21,31 @@ var Files embed.FS
 //
 //go:embed messages.json
 var Messages []byte
+
+// templateTexts holds the texts of the page, mail and brick templates in
+// the same form. They are installed in the domain "shop", so operators can
+// change them in the studio.
+//
+//go:embed templates.json
+var templateTexts []byte
+
+var rowLanguages = []string{"de", "fr", "it", "es"}
+
+func templateCatalog() (bundle.TranslationCatalog, error) {
+	catalog := bundle.TranslationCatalog{Domain: "shop"}
+	rows := map[string][4]string{}
+	if err := json.Unmarshal(templateTexts, &rows); err != nil {
+		return catalog, fmt.Errorf("shop template texts: %w", err)
+	}
+	for _, key := range slices.Sorted(maps.Keys(rows)) {
+		// The English row keeps the fallback chain from another language.
+		catalog.Rows = append(catalog.Rows, bundle.TranslationRow{Key: key, Language: "en", Text: key})
+		for i, language := range rowLanguages {
+			catalog.Rows = append(catalog.Rows, bundle.TranslationRow{Key: key, Language: language, Text: rows[key][i]})
+		}
+	}
+	return catalog, nil
+}
 
 // Catalogs parses the embedded shop translation catalogs into the
 // bundle provider shape (same CSV dialect as the core catalogs:
@@ -52,7 +80,11 @@ func Catalogs() ([]bundle.TranslationCatalog, error) {
 			catalogs = append(catalogs, catalog)
 		}
 	}
-	return catalogs, nil
+	texts, err := templateCatalog()
+	if err != nil {
+		return nil, err
+	}
+	return append(catalogs, texts), nil
 }
 
 type parsedRow struct {

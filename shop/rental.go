@@ -413,8 +413,8 @@ func sendReservationMail(ctx context.Context, request site.DocumentFormRequest, 
 	if request.Email == nil {
 		return nil
 	}
-	documentID, err := strconv.ParseInt(os.Getenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID"), 10, 64)
-	if err != nil || documentID < 1 {
+	documentID := orderDocumentID(request.Language)
+	if documentID < 1 {
 		return nil
 	}
 	if !mailAllowed(ctx, input.Email, "reservation", reservationID) {
@@ -424,7 +424,7 @@ func sendReservationMail(ctx context.Context, request site.DocumentFormRequest, 
 	if operator := os.Getenv("TONKAGO_SHOP_BCC"); operator != "" {
 		bcc = []string{operator}
 	}
-	_, err = request.Email.Send(ctx, site.EmailMessage{
+	_, err := request.Email.Send(ctx, site.EmailMessage{
 		DocumentID: documentID,
 		Recipients: []string{input.Email},
 		Bcc:        bcc,

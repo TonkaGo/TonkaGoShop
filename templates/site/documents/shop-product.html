@@ -1,16 +1,16 @@
 {{ define "content" }}
 <section class="shop-section">
-  <h1>Produkt</h1>
+  <h1>{{ $.Doc.Translation.Translate "Product" "shop" }}</h1>
   {{ if .Controller.Product }}
     {{ $product := .Controller.Product }}
     <h2>{{ if $product.Data.title }}{{ $product.Data.title }}{{ else }}{{ $product.Key }}{{ end }}</h2>
     {{ if .Controller.Price.Format }}
       <p><strong>{{ .Controller.Price.Format }}</strong>
-      {{ if .Controller.Price.Applied }} <em>(statt {{ .Controller.Price.Original.Format }})</em>{{ end }}</p>
+      {{ if .Controller.Price.Applied }} <em>({{ $.Doc.Translation.Translate "instead of {price}" "shop" (dict "price" .Controller.Price.Original.Format) }})</em>{{ end }}</p>
     {{ end }}
     {{ if $product.Data.description }}<p>{{ $product.Data.description }}</p>{{ end }}
     {{ if .Controller.Variants }}
-      <h3>Varianten</h3>
+      <h3>{{ $.Doc.Translation.Translate "Variants" "shop" }}</h3>
       <ul class="shop-variants">
         {{ range .Controller.Variants }}
           <li>
@@ -21,19 +21,19 @@
       </ul>
     {{ end }}
     {{ if eq $product.Data.product_type "vermietung" }}
-      <p><a href="../vermietung?product={{ $product.Key }}">Verfügbarkeit prüfen &amp; reservieren</a></p>
+      <p><a href="../vermietung?product={{ $product.Key }}">{{ $.Doc.Translation.Translate "Check availability and reserve" "shop" }}</a></p>
     {{ else }}
       <form method="post" action="../warenkorb">
         <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
         <input type="hidden" name="action" value="add">
         <input type="hidden" name="product" value="{{ $product.Key }}">
-        <label>Stückzahl <input type="number" name="quantity" min="1" max="99" value="1"></label>
-        <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>In den Warenkorb</button>
+        <label>{{ $.Doc.Translation.Translate "Quantity" "shop" }} <input type="number" name="quantity" min="1" max="99" value="1"></label>
+        <button type="submit" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Add to cart" "shop" }}</button>
       </form>
-      <p><a href="../bestellung?product={{ $product.Key }}">Jetzt bestellen</a> · <a href="../warenkorb">Warenkorb</a></p>
+      <p><a href="../bestellung?product={{ $product.Key }}">{{ $.Doc.Translation.Translate "Order now" "shop" }}</a> · <a href="../warenkorb">{{ $.Doc.Translation.Translate "Cart" "shop" }}</a></p>
     {{ end }}
     {{ if .Controller.Related }}
-      <h3>Passend dazu</h3>
+      <h3>{{ $.Doc.Translation.Translate "Related products" "shop" }}</h3>
       <ul class="shop-related">
         {{ range .Controller.Related }}
           <li><a href="?product={{ .Object.Key }}">{{ if .Object.Data.title }}{{ .Object.Data.title }}{{ else }}{{ .Object.Key }}{{ end }}</a>
@@ -42,7 +42,7 @@
       </ul>
     {{ end }}
   {{ else }}
-    <p>Produkt nicht gefunden. <a href="/shop">Zurück zum Katalog</a>.</p>
+    <p>{{ $.Doc.Translation.Translate "Product not found." "shop" }} <a href="/shop">{{ $.Doc.Translation.Translate "Back to the catalog" "shop" }}</a></p>
   {{ end }}
 </section>
 {{ end }}

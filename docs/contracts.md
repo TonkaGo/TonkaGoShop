@@ -110,7 +110,7 @@ The template is a **Full HTML document** (the core runs email templates directly
 | `OrderID` | Order number |
 | `ConfirmLink` | **Absolute** confirmation link (signed; email URLs must be absolute — `TONKAGO_SHOP_SITE_URL` or `http://localhost:8080`) |
 
-Document ID via ENV `TONKAGO_SHOP_ORDER_DOCUMENT_ID`, operator copy via `TONKAGO_SHOP_BCC`.
+Document ID via ENV `TONKAGO_SHOP_ORDER_DOCUMENT_ID`. A language can have its own document: `TONKAGO_SHOP_ORDER_DOCUMENT_ID_FR` applies to orders from French pages. The texts of the template follow the language of the email document. Set the subject in each document, operator copy via `TONKAGO_SHOP_BCC`.
 
 ## Bricks
 
@@ -124,4 +124,4 @@ Bricks are **purely representing**: No new writing path, no price acceptance fro
 
 ## Translations
 
-Visible shop texts in bundles templates run via `.Doc.Translation.Translate "<englisch>"` or `.T "<key>"`; English (`en`) is fallback. Key scheme `shop.<bereich>.<name>` (e.g. `shop.cart.title`). Catalog files are located in the bundles under `translations/shop-<lang>.csv` and are installed via the core catalogue mechanism (`merge` import, no overwrite).
+Visible shop texts in bundles templates run via `.Doc.Translation.Translate "<englisch>"` or `.T "<key>"`; English (`en`) is fallback. Key scheme `shop.<bereich>.<name>` (e.g. `shop.cart.title`). The English texts and their translations are rows in `translations/templates.json`, technical keys are in `translations/shop-<lang>.csv`. Both are installed via the core catalogue mechanism (`merge` import, no overwrite).

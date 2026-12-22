@@ -3,7 +3,9 @@ package shop
 import (
 	"context"
 	"log/slog"
+	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -46,6 +48,21 @@ func (c *recipientCounter) allow(address string, now time.Time) bool {
 	}
 	c.sent[address] = append(recent, now)
 	return true
+}
+
+// orderDocumentID is the email document for a visitor of a page in the
+// language: TONKAGO_SHOP_ORDER_DOCUMENT_ID_<LANGUAGE>, otherwise
+// TONKAGO_SHOP_ORDER_DOCUMENT_ID. 0 sends no mail.
+func orderDocumentID(language string) int64 {
+	name := "TONKAGO_SHOP_ORDER_DOCUMENT_ID"
+	full := strings.ToUpper(strings.ReplaceAll(language, "-", "_"))
+	base, _, _ := strings.Cut(full, "_")
+	for _, suffix := range []string{"_" + full, "_" + base, ""} {
+		if id, err := strconv.ParseInt(strings.TrimSpace(os.Getenv(name+suffix)), 10, 64); err == nil && id > 0 {
+			return id
+		}
+	}
+	return 0
 }
 
 // mailAllowed applies the limit per recipient and logs a skipped mail.

@@ -107,6 +107,7 @@ receives is described in [docs/contracts.md](docs/contracts.md).
 | `TONKAGO_SHOP_CART_SECRET` | key for cart and confirmation link; set it in production: `openssl rand -hex 32`. Without it, the shop uses `TONKAGO_SESSION_SECRET` |
 | `TONKAGO_SHOP_SITE_URL` | address of the website for links in mails, otherwise `http://localhost:8080` |
 | `TONKAGO_SHOP_ORDER_DOCUMENT_ID` | ID of the e-mail document for the confirmation; without it, no mail is sent |
+| `TONKAGO_SHOP_ORDER_DOCUMENT_ID_<LANGUAGE>` | Optional e-mail document for one page language, e.g. `_FR` |
 | `TONKAGO_SHOP_BCC` | copy of every order mail to the operator |
 | `TONKAGO_SHOP_CURRENCY` | default currency, otherwise `CHF` |
 | `TONKAGO_SHOP_TIMEZONE` | time zone in which a discount period starts and ends, otherwise `Europe/Zurich` |

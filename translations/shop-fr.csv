@@ -1,0 +1,9 @@
+domain;key;fr
+shop;shop.currency;CHF
+shop;shop.cart.title;Panier
+shop;shop.cart.empty;Votre panier est vide.
+shop;shop.product_list.empty;Aucun produit disponible pour le moment.
+shop;shop.add_to_cart;Ajouter au panier
+shop;shop.quantity;Quantité
+shop;shop.checkout.title;Commande
+shop;shop.rental.title;Louer et réserver

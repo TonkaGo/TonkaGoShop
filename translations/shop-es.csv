@@ -1,0 +1,9 @@
+domain;key;es
+shop;shop.currency;CHF
+shop;shop.cart.title;Carrito
+shop;shop.cart.empty;Tu carrito está vacío.
+shop;shop.product_list.empty;Todavía no hay productos disponibles.
+shop;shop.add_to_cart;Añadir al carrito
+shop;shop.quantity;Cantidad
+shop;shop.checkout.title;Pedido
+shop;shop.rental.title;Alquilar y reservar

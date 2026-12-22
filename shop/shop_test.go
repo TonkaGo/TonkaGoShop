@@ -4,14 +4,19 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/url"
 	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/TonkaGo/TonkaGoCore"
 	"github.com/TonkaGo/TonkaGoCore/site"
+	"github.com/TonkaGo/TonkaGoShop/translations"
 )
 
 // objectsFake implements site.FormObjects for the shop tests.
@@ -297,20 +302,118 @@ func TestTemplatesParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, err := template.New("email").Parse(string(source))
+	view, err := template.New("email").Funcs(tonkago.TemplateFuncs()).Parse(string(source))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var output bytes.Buffer
-	if err := view.Execute(&output, map[string]any{"Data": map[string]any{
-		"Name": "Maria", "Product": "bohne-250g", "Quantity": "2", "Price": "24.50", "OrderID": "9",
-	}}); err != nil {
+	// Core before v0.2.0-beta.7 sends mails without .Document.
+	for lang, document := range map[string]any{"de": map[string]any{"Language": "de"}, "en": nil} {
+		data := map[string]any{
+			"Doc":  templateDoc{language: "de"},
+			"Data": map[string]any{"Name": "Maria", "Product": "bohne-250g", "Quantity": "2", "Price": "24.50", "OrderID": "9"},
+		}
+		if document != nil {
+			data["Document"] = document
+		}
+		var output bytes.Buffer
+		if err := view.Execute(&output, data); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{`lang="` + lang + `"`, "Hallo Maria,", "bohne-250g", "Bestellnummer: 9"} {
+			if !strings.Contains(output.String(), want) {
+				t.Fatalf("email missing %q: %s", want, output.String())
+			}
+		}
+	}
+}
+
+// templateDoc stands in for the document view with the shipped texts.
+type templateDoc struct{ language string }
+
+func (d templateDoc) Translation() templateDoc { return d }
+
+func (d templateDoc) Translate(key, domain string, values ...map[string]any) (string, error) {
+	catalogs, err := translations.Catalogs()
+	if err != nil {
+		return "", err
+	}
+	for _, catalog := range catalogs {
+		for _, row := range catalog.Rows {
+			if catalog.Domain != domain || row.Key != key || row.Language != d.language {
+				continue
+			}
+			text := row.Text
+			for _, set := range values {
+				for name, value := range set {
+					text = strings.ReplaceAll(text, "{"+name+"}", fmt.Sprint(value))
+				}
+			}
+			return text, nil
+		}
+	}
+	return "", fmt.Errorf("no %s text for %q", d.language, key)
+}
+
+// Every text of the templates and bricks has a row in all languages with
+// the same placeholders, and every row is used.
+func TestTemplateTextsAreTranslated(t *testing.T) {
+	used := map[string]bool{}
+	call := regexp.MustCompile(`Translation\.Translate "([^"]+)"( "shop")?`)
+	for _, pattern := range []string{"../templates/site/*/*.html", "../bricks/*/*.html"} {
+		files, err := filepath.Glob(pattern)
+		if err != nil || len(files) == 0 {
+			t.Fatalf("%s: %v %v", pattern, files, err)
+		}
+		for _, file := range files {
+			source, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, match := range call.FindAllStringSubmatch(string(source), -1) {
+				if match[2] == "" {
+					t.Errorf("%s: %q without the shop domain", file, match[1])
+				}
+				used[match[1]] = true
+			}
+		}
+	}
+	catalogs, err := translations.Catalogs()
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Maria", "bohne-250g", "Bestellnummer"} {
-		if !strings.Contains(output.String(), want) {
-			t.Fatalf("email missing %q: %s", want, output.String())
+	placeholder := regexp.MustCompile(`\{[a-z]+\}`)
+	languages := map[string]map[string]bool{}
+	for _, row := range catalogs[len(catalogs)-1].Rows {
+		if languages[row.Key] == nil {
+			languages[row.Key] = map[string]bool{}
 		}
+		languages[row.Key][row.Language] = true
+		if row.Text == "" || !slices.Equal(placeholder.FindAllString(row.Text, -1), placeholder.FindAllString(row.Key, -1)) {
+			t.Errorf("%s %q = %q", row.Language, row.Key, row.Text)
+		}
+		if !used[row.Key] {
+			t.Errorf("unused text %q", row.Key)
+		}
+	}
+	for key := range used {
+		if len(languages[key]) != 5 {
+			t.Errorf("%q has the languages %v", key, languages[key])
+		}
+	}
+}
+
+func TestOrderDocumentPerLanguage(t *testing.T) {
+	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "10")
+	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID_FR", "11")
+	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID_DE_CH", "12")
+	for language, want := range map[string]int64{"fr": 11, "fr-CH": 11, "de-CH": 12, "de": 10, "": 10} {
+		if got := orderDocumentID(language); got != want {
+			t.Errorf("%q = %d, want %d", language, got, want)
+		}
+	}
+	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "")
+	if got := orderDocumentID("it"); got != 0 {
+		t.Errorf("without a document = %d", got)
 	}
 }
 
