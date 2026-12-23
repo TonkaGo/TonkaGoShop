@@ -583,6 +583,7 @@ func confirmPage(ctx context.Context, request site.DocumentRequest) (map[string]
 		"View":       view,
 		"InvoiceURL": invoice,
 		"Ordered":    request.Query.Get("ordered") != "",
+		"MailFailed": request.Query.Get("mail") == "failed",
 		"Links":      links,
 	}, nil
 }
@@ -1202,8 +1203,11 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 			slog.WarnContext(ctx, "shop customer update failed", "error", err)
 		}
 	}
-	if err := sendOrderConfirmation(ctx, request, &site.Object{ID: created.ID, ClassKey: classOrder, Data: orderData}, input); err != nil {
-		return site.FormResult{}, err
+	// The order exists from here on. A failed mail must not look like a
+	// failed order, or the visitor orders again.
+	mailed, err := sendOrderConfirmation(ctx, request, &site.Object{ID: created.ID, ClassKey: classOrder, Data: orderData}, input)
+	if err != nil {
+		slog.ErrorContext(ctx, "shop: the order is stored, but its mail was not sent", "order", created.ID, "error", err)
 	}
 	if store, ok := currentStore().(*hostStore); ok && input.VoucherAmount > 0 && input.due().Amount == 0 && !input.PersonalTerms {
 		if err := store.settleOrder(ctx, created.ID); err != nil {
@@ -1213,25 +1217,33 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 	target := request.RequestPath + "?product=" + url.QueryEscape(input.Slug) + "&ordered=1"
 	if links := linksFor(ctx, request.SiteKey, request.Language); links != legacyLinks && links.Confirm != "" {
 		target = links.Confirm + orderQuery(created.ID, orderToken(linkView, created.ID, time.Now())) + "&ordered=1"
+		if !mailed {
+			target += "&mail=failed"
+		}
 		if online && !input.PersonalTerms {
 			return site.FormResult{Redirect: target, Flash: "Thank you for your order! Please pay now."}, nil
 		}
 	}
+	if !mailed {
+		return site.FormResult{Redirect: target, Flash: "Thank you for your order! We have received it."}, nil
+	}
 	return site.FormResult{Redirect: target, Flash: "Thank you for your order! The confirmation is on its way."}, nil
 }
 
-func sendOrderConfirmation(ctx context.Context, request site.DocumentFormRequest, order *site.Object, input *checkoutInput) error {
+// sendOrderConfirmation reports whether a mail was sent. Without a mail
+// document or above the limit per recipient there is none.
+func sendOrderConfirmation(ctx context.Context, request site.DocumentFormRequest, order *site.Object, input *checkoutInput) (bool, error) {
 	orderID := order.ID
 	if request.Email == nil {
-		return nil
+		return false, nil
 	}
 	documentID := mailDocumentID(ctx, request.SiteKey, request.Language)
 	if documentID < 1 {
 		slog.InfoContext(ctx, "shop confirmation email skipped (no document id)")
-		return nil
+		return false, nil
 	}
 	if !mailAllowed(ctx, input.Email, "order", orderID) {
-		return nil
+		return false, nil
 	}
 	var bcc []string
 	if operator := os.Getenv("TONKAGO_SHOP_BCC"); operator != "" {
@@ -1281,9 +1293,9 @@ func sendOrderConfirmation(ctx context.Context, request site.DocumentFormRequest
 			"PersonalTerms":  input.PersonalTerms,
 		},
 	}); err != nil {
-		return fmt.Errorf("send order confirmation: %w", err)
+		return false, fmt.Errorf("send order confirmation: %w", err)
 	}
-	return nil
+	return true, nil
 }
 
 // mailItems are the positions for the table of the order mail.

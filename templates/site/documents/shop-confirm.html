@@ -11,13 +11,14 @@
       <input type="hidden" name="_csrf" value="{{ $.Form.Token }}"><input type="hidden" name="order" value="{{ $.Controller.OrderID }}"><input type="hidden" name="token" value="{{ $.Controller.Token }}">
       <button type="submit" class="shop-button" {{ if $.Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Confirm order" "shop" }}</button></form>
   {{ else if and .Open $.Controller.Online (not .Held) }}
-  {{ else if .Open }}<p class="shop-note">{{ $.Doc.Translation.Translate "We have sent you an email. Please confirm your order with the link in it." "shop" }}</p>
+  {{ else if and .Open (not $.Controller.MailFailed) }}<p class="shop-note">{{ $.Doc.Translation.Translate "We have sent you an email. Please confirm your order with the link in it." "shop" }}</p>
   {{ else if and $.Controller.Already (not $.Form.Flash) }}<p class="shop-note">{{ $.Doc.Translation.Translate "This order is already confirmed. Thank you!" "shop" }}</p>{{ end }}
+  {{ if $.Controller.MailFailed }}<p class="shop-note" role="status">{{ $.Doc.Translation.Translate "Your order has been received, but the email could not be sent. You do not need to order again." "shop" }}</p>{{ end }}
   {{ if $.Controller.PaymentError }}<p class="shop-note is-error" role="alert">{{ $.Doc.Translation.Translate "The payment was not completed. Please try again." "shop" }}</p>{{ end }}
   {{ with $.Controller.PayURL }}<div class="shop-box"><p>{{ $.Doc.Translation.Translate "We carry out your order as soon as it is paid." "shop" }}</p><a class="shop-button" href="{{ . }}" rel="nofollow">{{ $.Doc.Translation.Translate "Pay now" "shop" }}</a></div>{{ end }}
   {{ if $.Controller.Vouchers }}<div class="shop-box"><h2>{{ $.Doc.Translation.Translate "Your gift vouchers" "shop" }}</h2><ul class="shop-codes">{{ range $.Controller.Vouchers }}<li><code>{{ .Code }}</code> {{ .Amount }}</li>{{ end }}</ul><p class="shop-muted">{{ $.Doc.Translation.Translate "Enter the code at the checkout. Keep it like cash." "shop" }}</p></div>{{ end }}
   {{ with $.Controller.Return }}<p class="shop-note">{{ . }}</p>{{ end }}
-  {{ if .Held }}<p class="shop-note">{{ $.Doc.Translation.Translate "This order has personal terms. The email shows the prices." "shop" }}</p>{{ end }}
+  {{ if and .Held (not $.Controller.MailFailed) }}<p class="shop-note">{{ $.Doc.Translation.Translate "This order has personal terms. The email shows the prices." "shop" }}</p>{{ end }}
   <dl class="shop-facts">
     <div><dt>{{ $.Doc.Translation.Translate "Order number" "shop" }}</dt><dd>{{ .Number }}</dd></div>
     {{ if .Date }}<div><dt>{{ $.Doc.Translation.Translate "Date" "shop" }}</dt><dd>{{ .Date }}</dd></div>{{ end }}

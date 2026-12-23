@@ -201,7 +201,8 @@ func sendLogin(ctx context.Context, request site.DocumentFormRequest) (site.Form
 			DocumentID: document.ID, Recipients: []string{email},
 			Data: map[string]any{"LoginLink": link + "?" + query.Encode(), "Minutes": strconv.Itoa(int(loginLifetime.Minutes()))},
 		}); err != nil {
-			return site.FormResult{}, fmt.Errorf("send sign-in link: %w", err)
+			slog.ErrorContext(ctx, "shop: the sign-in mail was not sent", "error", err)
+			return site.FormResult{Errors: map[string]string{"email": "Signing in is not possible at the moment."}}, nil
 		}
 	}
 	return site.FormResult{Redirect: request.RequestPath, Flash: "We have sent you an email with a link to sign in."}, nil

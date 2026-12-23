@@ -95,6 +95,7 @@ GET shows the order (signature token from the mail), POST confirmed. No write ac
 | `.Controller.View` | `OrderView` | Order as texts in the language of the page: `Number`, `Date`, `Status`, `Items`, `Total`, `Taxes`, addresses, payment, tracking |
 | `.Controller.CanConfirm` | `bool` | The link comes from the mail and the order is open |
 | `.Controller.InvoiceURL` / `.PDF` | `string` | Invoice as page and as PDF, empty for cancelled orders; the PDF needs a company |
+| `.Controller.Ordered` / `.MailFailed` | `bool` | The visitor has just ordered; the order is stored, but no mail was sent |
 | `.Controller.PayURL` / `.PaymentError` | | Address of **Pay now**, the last payment failed |
 | `.Controller.Vouchers` | `[]IssuedVoucher` | Bought gift vouchers (`Code`, `Amount`, `ValidTo`), only with the link of the mail |
 | `.Controller.Returnable` / `.Return` | | Items that can be returned, status of the return |

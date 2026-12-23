@@ -201,11 +201,14 @@ func (f formHost) Update(ctx context.Context, id int64, data map[string]any) err
 }
 func (f formHost) Delete(context.Context, int64) error { return nil }
 
-type mailFake struct{ sent []site.EmailMessage }
+type mailFake struct {
+	sent []site.EmailMessage
+	err  error
+}
 
 func (m *mailFake) Send(_ context.Context, message site.EmailMessage) (site.EmailReceipt, error) {
 	m.sent = append(m.sent, message)
-	return site.EmailReceipt{}, nil
+	return site.EmailReceipt{}, m.err
 }
 
 func newHost(t *testing.T) (*hostFake, *hostStore) {
@@ -718,5 +721,50 @@ func TestCheckoutWithVoucherAndAccount(t *testing.T) {
 	// An account does not cover another address.
 	if _, stored = order(flows, url.Values{"email": {"other@example.test"}}); stored["price"] != "2500" || stored["status"] != "open" {
 		t.Fatal(stored)
+	}
+}
+
+// The order is stored before its mail goes out. A visitor who saw an error
+// page would order again.
+func TestCheckoutWithoutMail(t *testing.T) {
+	for name, mails := range map[string]site.EmailSender{"server down": &mailFake{err: errors.New("no connection")}, "no mail": nil} {
+		t.Run(name, func(t *testing.T) {
+			host, _ := newHost(t)
+			ctx := context.Background()
+			host.add(productsFolder, classProduct, true, map[string]any{"key": "tasse", "title": "Tasse", "price": "2500", "currency": "CHF"})
+			host.add(voucherFolder, classVoucher, false, map[string]any{"code": "ABCD-EFGH", "balance": "4000", "amount": "4000", "currency": "CHF", "active": true})
+			before := len(host.objects)
+			result, err := checkoutForm(ctx, accountRequest(host, mails, nil, url.Values{
+				"product": {"tasse"}, "quantity": {"1"}, "name": {"Anna"}, "email": {"anna@example.test"}, "address": {"Weg 1, 8000 Zürich"}, "voucher": {"abcdefgh"},
+			}))
+			if err != nil || len(result.Errors) > 0 {
+				t.Fatal(result, err)
+			}
+			orders := 0
+			for _, object := range host.objects[before:] {
+				if object.ClassKey == classOrder {
+					orders++
+					if host.data(object.ID)["status"] != "paid" {
+						t.Error("the voucher did not pay the order", host.data(object.ID))
+					}
+				}
+			}
+			target, err := url.Parse(result.Redirect)
+			if err != nil || orders != 1 || target.Query().Get("mail") != "failed" || strings.Contains(result.Flash, "on its way") {
+				t.Fatal(orders, result)
+			}
+			page, err := confirmPage(ctx, site.DocumentRequest{Objects: formHost{host}, Query: target.Query(), Language: "en"})
+			if err != nil || page["Valid"] != true || page["MailFailed"] != true || page["CanConfirm"] != false {
+				t.Fatal(page, err)
+			}
+		})
+	}
+}
+
+func TestSignInWithoutMail(t *testing.T) {
+	host, _ := newHost(t)
+	result, err := sendLogin(context.Background(), accountRequest(host, &mailFake{err: errors.New("no connection")}, nil, url.Values{"email": {"anna@example.test"}}))
+	if err != nil || result.Errors["email"] == "" || result.Redirect != "" {
+		t.Fatal(result, err)
 	}
 }

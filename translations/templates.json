@@ -149,6 +149,7 @@
   "Your cart is empty.": ["Dein Warenkorb ist leer.", "Votre panier est vide.", "Il tuo carrello è vuoto.", "Tu carrito está vacío."],
   "Your gift vouchers": ["Deine Geschenkgutscheine", "Vos bons cadeaux", "I tuoi buoni regalo", "Tus vales regalo"],
   "Your order": ["Deine Bestellung", "Votre commande", "Il tuo ordine", "Tu pedido"],
+  "Your order has been received, but the email could not be sent. You do not need to order again.": ["Deine Bestellung ist eingegangen, aber die E-Mail konnte nicht verschickt werden. Du musst nicht noch einmal bestellen.", "Votre commande a bien été reçue, mais l'e-mail n'a pas pu être envoyé. Vous n'avez pas besoin de commander à nouveau.", "Il tuo ordine è stato ricevuto, ma non è stato possibile inviare l'e-mail. Non devi ordinare di nuovo.", "Hemos recibido tu pedido, pero no se pudo enviar el correo. No hace falta que lo hagas de nuevo."],
   "Your review (optional)": ["Deine Bewertung (optional)", "Votre avis (facultatif)", "La tua recensione (facoltativa)", "Tu reseña (opcional)"],
   "Your shop team": ["Dein Shop-Team", "L'équipe de la boutique", "Il team dello shop", "El equipo de la tienda"],
   "Your wish list is empty.": ["Deine Merkliste ist leer.", "Votre liste d'envies est vide.", "La lista dei desideri è vuota.", "Tu lista de deseos está vacía."],

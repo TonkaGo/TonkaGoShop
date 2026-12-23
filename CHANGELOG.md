@@ -1,3 +1,10 @@
+## v0.2.0-beta.13
+
+- When the order mail cannot be sent, the visitor now sees the order page with a note. Before, an error page appeared although the order was stored, so visitors could order twice. An order paid in full with a gift voucher is marked as paid in this case as well.
+- The order page no longer announces a mail that was not sent, for example without a mail document or above the limit per recipient.
+- When the sign-in mail cannot be sent, the account page shows a message instead of an error page.
+- Own templates for `shop-confirm.html` can show `.Controller.MailFailed`.
+
 ## v0.2.0-beta.12
 
 - Update the Go networking and cryptography dependencies. No data migration is required.
