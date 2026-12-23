@@ -20,7 +20,6 @@ import (
 )
 
 type shopAdminPageData struct {
-	Version string
 	Section section
 	Tabs    []section
 	// Texts is the JSON dictionary of the admin script.
@@ -114,7 +113,7 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var output bytes.Buffer
-	data := shopAdminPageData{Version: BundleManifest.Version, Texts: texts, Currency: shop.Currency(), Section: current, Tabs: tabs}
+	data := shopAdminPageData{Texts: texts, Currency: shop.Currency(), Section: current, Tabs: tabs}
 	if err := tmpl.ExecuteTemplate(&output, "layout.html", data); err != nil {
 		http.Error(w, t("Could not render template."), http.StatusInternalServerError)
 		return

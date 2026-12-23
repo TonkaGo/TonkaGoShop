@@ -1,3 +1,7 @@
+## v0.2.0-beta.17
+
+The pages use the slim tab bar of the Studio editors. Tab names appear on hover, and every tab has its own link. Needs the Studio of Skeleton v0.2.0-beta.30 or later.
+
 ## v0.2.0-beta.16
 
 - **Several locations.** Switch the feature on under **Shop > Features** and add your branches under **Shop > Locations**. Each location has its own stock, delivery area, pickup, opening hours and, if it is its own company, its own name, VAT number and IBAN on the invoice. A shop without locations works as before.
