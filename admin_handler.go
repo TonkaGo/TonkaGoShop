@@ -25,6 +25,8 @@ type shopAdminPageData struct {
 	Tabs    []section
 	// Texts is the JSON dictionary of the admin script.
 	Texts template.JS
+	// Currency is the default currency of the shop.
+	Currency string
 }
 
 // scriptTextPattern matches the t("...") literals of the admin script.
@@ -106,7 +108,7 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var output bytes.Buffer
-	data := shopAdminPageData{Version: BundleManifest.Version, Texts: texts, Section: current, Tabs: sections}
+	data := shopAdminPageData{Version: BundleManifest.Version, Texts: texts, Currency: shop.Currency(), Section: current, Tabs: sections}
 	if err := tmpl.ExecuteTemplate(&output, "layout.html", data); err != nil {
 		http.Error(w, t("Could not render template."), http.StatusInternalServerError)
 		return

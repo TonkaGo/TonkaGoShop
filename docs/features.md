@@ -40,5 +40,5 @@ values of the templates, [roadmap](roadmap.md) the plans.
 
 ## Not included
 
-A payment service for card and TWINT (only the [interface](payment.md)), passwords for
+A payment service for card, TWINT and other online methods (only the [interface](payment.md)), passwords for
 customers, return labels, credit notes, and QR-IBAN with QR reference.

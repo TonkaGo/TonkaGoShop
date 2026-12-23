@@ -177,7 +177,7 @@ func loadShippingMethods(objects site.ObjectReader) []ShippingMethod {
 			Key:       object.Key,
 			Title:     displayTitle(object),
 			BasePrice: int64Field(data, "price", 0),
-			Currency:  stringField(data, "currency", DefaultCurrency),
+			Currency:  stringField(data, "currency", defaultShopCurrency()),
 			Pickup:    boolField(data, "pickup", false),
 			Active:    true,
 		}

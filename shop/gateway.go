@@ -1,12 +1,14 @@
 package shop
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,7 +30,8 @@ type Gateway interface {
 	// Key names the gateway in orders and in the address of its
 	// notifications: lower-case letters, digits and "-".
 	Key() string
-	// Methods are the payment methods it offers (MethodCard, MethodTWINT).
+	// Methods are the keys of the payment methods it offers: MethodCard,
+	// MethodTWINT or its own, such as "ideal" or "paypal".
 	Methods() []string
 	// Start creates a payment and returns its id and the address of the
 	// payment page.
@@ -40,7 +43,13 @@ type Gateway interface {
 	Notification(r *http.Request) (id string, err error)
 }
 
-// Payment methods that need a gateway.
+// GatewayLabels is optional: it names the own methods of a gateway where the
+// operator has not entered a label.
+type GatewayLabels interface {
+	MethodLabel(method string) string
+}
+
+// Payment methods the shop knows by name. They need a gateway as well.
 const (
 	MethodCard  = "card"
 	MethodTWINT = "twint"
@@ -54,6 +63,7 @@ type PaymentRequest struct {
 	Amount        int64 // minor units
 	Currency      string
 	Name, Email   string
+	Country       string // delivery country (ISO alpha-2), empty when unknown
 	Language      string
 	ReturnURL     string // page of the order, after success and after a stop
 	NotifyURL     string // address for notifications of the service
@@ -84,10 +94,22 @@ const (
 
 const (
 	gatewayTimeout = 10 * time.Second
-	// An unpaid order holds its pieces for this time.
-	paymentDeadline = 24 * time.Hour
-	maxAttempts     = 20
+	maxAttempts    = 20
+
+	paymentHoursEnv     = "TONKAGO_SHOP_PAYMENT_HOURS"
+	defaultPaymentHours = 24
+	maxPaymentHours     = 30 * 24
 )
+
+// paymentDeadline is how long an unpaid order holds its pieces. Bank debits
+// and transfers need days.
+func paymentDeadline() time.Duration {
+	hours, err := strconv.Atoi(strings.TrimSpace(os.Getenv(paymentHoursEnv)))
+	if err != nil || hours < 1 || hours > maxPaymentHours {
+		hours = defaultPaymentHours
+	}
+	return time.Duration(hours) * time.Hour
+}
 
 var gateways struct {
 	sync.RWMutex
@@ -98,8 +120,13 @@ var gateways struct {
 // method handles it.
 func RegisterGateway(gateway Gateway) error {
 	key := gateway.Key()
-	if key == "" || strings.Trim(key, "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
+	if !validKey(key) {
 		return fmt.Errorf("shop: payment gateway key %q needs lower-case letters, digits or -", key)
+	}
+	for _, method := range gateway.Methods() {
+		if !isOnline(method) {
+			return fmt.Errorf("shop: payment gateway %q cannot offer the method %q", key, method)
+		}
 	}
 	gateways.Lock()
 	defer gateways.Unlock()
@@ -108,6 +135,10 @@ func RegisterGateway(gateway Gateway) error {
 	}
 	gateways.list = append(gateways.list, gateway)
 	return nil
+}
+
+func validKey(key string) bool {
+	return key != "" && strings.Trim(key, "abcdefghijklmnopqrstuvwxyz0123456789-") == ""
 }
 
 func gatewayByKey(key string) Gateway {
@@ -138,11 +169,50 @@ func (p onlineProvider) Charge(amount Price) (string, error) {
 	return fmt.Sprintf("Online payment of %s", amount.String()), nil
 }
 
-func isOnline(method string) bool { return method == MethodCard || method == MethodTWINT }
+// isOnline is true for every method the shop does not carry out itself. It
+// does not depend on the registered gateways: an order stays an online order
+// when its service is removed.
+func isOnline(method string) bool {
+	provider, builtIn := paymentProviders[method]
+	if !builtIn {
+		return validKey(method)
+	}
+	_, online := provider.(onlineProvider)
+	return online
+}
 
-// GatewayMethods reports for the admin page which online methods work.
-func GatewayMethods() map[string]bool {
-	return map[string]bool{MethodCard: gatewayForMethod(MethodCard) != nil, MethodTWINT: gatewayForMethod(MethodTWINT) != nil}
+func methodLabel(gateway Gateway, method string) string {
+	if provider, ok := paymentProviders[method]; ok {
+		return provider.Label()
+	}
+	if labels, ok := gateway.(GatewayLabels); ok {
+		if label := strings.TrimSpace(labels.MethodLabel(method)); label != "" {
+			return label
+		}
+	}
+	return method
+}
+
+// GatewayMethod is an online method that a registered gateway carries out.
+type GatewayMethod struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}
+
+// GatewayMethods lists the online methods that work, for the admin page and
+// the select list of the payment methods.
+func GatewayMethods() []GatewayMethod {
+	gateways.RLock()
+	defer gateways.RUnlock()
+	methods := []GatewayMethod{}
+	for _, gateway := range gateways.list {
+		for _, method := range gateway.Methods() {
+			if !slices.ContainsFunc(methods, func(known GatewayMethod) bool { return known.Key == method }) {
+				methods = append(methods, GatewayMethod{Key: method, Label: methodLabel(gateway, method)})
+			}
+		}
+	}
+	return methods
 }
 
 // amountDue is what an order still costs: its total without vouchers.
@@ -213,6 +283,7 @@ func (s *hostStore) startPayment(ctx context.Context, orderID int64) (string, er
 		OrderID: order.ID, Number: stringField(order.Data, "number", strconv.FormatInt(order.ID, 10)),
 		Method: method, Amount: amount, Currency: currency,
 		Name: stringField(order.Data, "name", ""), Email: stringField(order.Data, "email", ""), Language: language,
+		Country:   cmp.Or(stringField(order.Data, "address_country", ""), stringField(order.Data, "country", "")),
 		ReturnURL: back + orderQuery(order.ID, orderToken(linkView, order.ID, time.Now())),
 		NotifyURL: siteOrigin(back) + "/b/shop/payments/" + gateway.Key(),
 		Attempt:   int(attempt), IdempotencyID: fmt.Sprintf("shop-%d-%d", order.ID, attempt),
@@ -336,7 +407,7 @@ func (s *hostStore) cancelUnpaid(ctx context.Context) error {
 		orders, err := s.Find(ctx, classOrder, "payment_state", string(state))
 		failed = errors.Join(failed, err)
 		for _, order := range orders {
-			if payable(order.Data) && orderAge(order.Data) > paymentDeadline {
+			if payable(order.Data) && orderAge(order.Data) > paymentDeadline() {
 				failed = errors.Join(failed, s.cancelOrder(ctx, &order))
 			}
 		}

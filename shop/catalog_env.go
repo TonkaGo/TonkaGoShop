@@ -8,6 +8,9 @@ import (
 // categoriesFolder holds the category tree root.
 const categoriesFolder = "/shop-kategorien"
 
+// Currency is the default currency of the shop.
+func Currency() string { return currentCurrencyEnv() }
+
 // currentCurrencyEnv resolves the configured shop currency from the
 // environment.
 func currentCurrencyEnv() string {

@@ -19,7 +19,7 @@
     </nav>
   </header>
   <div id="notice" class="plugin-notice is-info" role="status" hidden></div>
-  <main class="plugin-body shop-admin"><div class="studio-page">{{template "content" .}}</div></main>
+  <main class="plugin-body shop-admin" data-currency="{{ .Currency }}"><div class="studio-page">{{template "content" .}}</div></main>
   <script type="application/json" id="shop-texts">{{ .Texts }}</script>
   <script src="/admin/plugins/shop/static/admin.js"></script>
 </body>

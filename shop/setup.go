@@ -63,11 +63,36 @@ func NewSetup(ctx context.Context, access bundle.Access) (*Setup, error) {
 	}, nil
 }
 
-// Schema is the data model of the shop.
+// providerList is the select list of the payment methods.
+const providerList = "shop_providers"
+
+// Schema is the data model of the shop. The select list of the payment
+// methods also holds the ones of the registered gateways.
 func Schema() (bundle.Schema, error) {
 	var schema bundle.Schema
-	err := json.Unmarshal(classes.Schema, &schema)
-	return schema, err
+	if err := json.Unmarshal(classes.Schema, &schema); err != nil {
+		return schema, err
+	}
+	for i, list := range schema.SelectOptions {
+		if list.Key != providerList {
+			continue
+		}
+		options := []map[string]string{}
+		if err := json.Unmarshal(list.Options, &options); err != nil {
+			return schema, fmt.Errorf("select list %s: %w", list.Key, err)
+		}
+		for _, method := range GatewayMethods() {
+			if !slices.ContainsFunc(options, func(option map[string]string) bool { return option["value"] == method.Key }) {
+				options = append(options, map[string]string{"value": method.Key, "label": method.Label})
+			}
+		}
+		data, err := json.Marshal(options)
+		if err != nil {
+			return schema, err
+		}
+		schema.SelectOptions[i].Options = data
+	}
+	return schema, nil
 }
 
 // upgradeSchema adds new fields to the classes of an installed shop at the
@@ -251,18 +276,44 @@ func (s *Setup) Install(ctx context.Context) error {
 	return s.installPages(ctx)
 }
 
-// defaults make the shop usable at once; the operator changes them.
-var defaults = []struct {
+type defaultEntry struct {
 	folder, key, class string
 	data               map[string]any
-}{
-	{"/shop-zahlungsarten", "rechnung", classPayment, map[string]any{"provider": "invoice", "active": true}},
-	{"/shop-zahlungsarten", "vorauszahlung", classPayment, map[string]any{"provider": "prepay", "active": true}},
-	{"/shop-zahlungsarten", "abholung", classPayment, map[string]any{"provider": "pickup", "active": true}},
-	{"/shop-versand", "standard", classShipping, map[string]any{"title": localizedText("Standard shipping", "Standardversand", "Envoi standard", "Spedizione standard", "Envío estándar"), "price": 900, "currency": DefaultCurrency, "countries": []any{"CH", "LI"}, "active": true}},
-	{"/shop-versand", "abholung", classShipping, map[string]any{"title": localizedText("Pickup", "Abholung", "Retrait", "Ritiro", "Recogida"), "price": 0, "currency": DefaultCurrency, "pickup": true, "active": true}},
-	{"/shop-steuern", "ch-standard", classTax, map[string]any{"title": "CH 8.1 %", "rate": 8.1, "category": "standard", "countries": []any{"CH", "LI"}, "active": true}},
-	{"/shop-steuern", "ch-reduced", classTax, map[string]any{"title": "CH 2.6 %", "rate": 2.6, "category": "reduced", "countries": []any{"CH", "LI"}, "active": true}},
+}
+
+// standardRates are the standard VAT rates in percent of common countries.
+// They are a start: the operator checks them and adds reduced rates.
+var standardRates = map[string]float64{
+	"AT": 20, "BE": 21, "DE": 19, "ES": 21, "FR": 20, "GB": 20, "IT": 22, "LU": 17, "NL": 21,
+}
+
+// defaults make the shop usable at once in the country of the shop; the
+// operator changes them.
+func defaults() []defaultEntry {
+	country, currency := shopCountry(), defaultShopCurrency()
+	countries := []any{country}
+	if country == "CH" || country == "LI" {
+		countries = []any{"CH", "LI"}
+	}
+	entries := []defaultEntry{
+		{"/shop-zahlungsarten", "rechnung", classPayment, map[string]any{"provider": "invoice", "active": true}},
+		{"/shop-zahlungsarten", "vorauszahlung", classPayment, map[string]any{"provider": "prepay", "active": true}},
+		{"/shop-zahlungsarten", "abholung", classPayment, map[string]any{"provider": "pickup", "active": true}},
+		{"/shop-versand", "standard", classShipping, map[string]any{"title": localizedText("Standard shipping", "Standardversand", "Envoi standard", "Spedizione standard", "Envío estándar"), "price": 900, "currency": currency, "countries": countries, "active": true}},
+		{"/shop-versand", "abholung", classShipping, map[string]any{"title": localizedText("Pickup", "Abholung", "Retrait", "Ritiro", "Recogida"), "price": 0, "currency": currency, "pickup": true, "active": true}},
+	}
+	if len(countries) == 2 {
+		return append(entries,
+			defaultEntry{"/shop-steuern", "ch-standard", classTax, map[string]any{"title": "CH 8.1 %", "rate": 8.1, "category": "standard", "countries": countries, "active": true}},
+			defaultEntry{"/shop-steuern", "ch-reduced", classTax, map[string]any{"title": "CH 2.6 %", "rate": 2.6, "category": "reduced", "countries": countries, "active": true}},
+		)
+	}
+	if rate, ok := standardRates[country]; ok {
+		entries = append(entries, defaultEntry{"/shop-steuern", strings.ToLower(country) + "-standard", classTax, map[string]any{
+			"title": fmt.Sprintf("%s %g %%", country, rate), "rate": rate, "category": "standard", "countries": countries, "active": true,
+		}})
+	}
+	return entries
 }
 
 type translated [5]string
@@ -274,7 +325,7 @@ func (s *Setup) installDefaults(ctx context.Context) error {
 	if err := s.shopObjects(ctx, func(object bundle.Object) { existing[object.ClassKey] = true }); err != nil {
 		return err
 	}
-	for _, entry := range defaults {
+	for _, entry := range defaults() {
 		if existing[entry.class] {
 			continue
 		}

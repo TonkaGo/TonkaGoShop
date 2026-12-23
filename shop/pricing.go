@@ -126,21 +126,18 @@ func parseMinorUnits(raw any) (int64, error) {
 // ("currency" field) or the shop default.
 func productPrice(data map[string]any, currency string) (Price, error) {
 	if currency == "" {
-		currency = DefaultCurrency
+		currency = defaultShopCurrency()
 	}
-	if currency == "" {
-		return Price{}, fmt.Errorf("no currency configured")
-	}
-	// Per-currency fields (price = default currency, price_<lower> =
-	// additional currencies); the number fields hold minor units.
-	if currency != DefaultCurrency {
-		if raw, ok := data["price_"+strings.ToLower(currency)]; ok {
-			amount, err := parseMinorUnits(raw)
-			if err != nil {
-				return Price{}, fmt.Errorf("price_%s: %w", strings.ToLower(currency), err)
-			}
-			return Price{Amount: amount, Currency: currency}, nil
+	// price is in the currency of the shop, price_<lower> in the named one;
+	// the number fields hold minor units.
+	if raw, ok := data["price_"+strings.ToLower(currency)]; ok && raw != nil && raw != "" {
+		amount, err := parseMinorUnits(raw)
+		if err != nil {
+			return Price{}, fmt.Errorf("price_%s: %w", strings.ToLower(currency), err)
 		}
+		return Price{Amount: amount, Currency: currency}, nil
+	}
+	if currency != defaultShopCurrency() {
 		return Price{}, fmt.Errorf("no price for %s", currency)
 	}
 	if raw, ok := data["price"]; ok {

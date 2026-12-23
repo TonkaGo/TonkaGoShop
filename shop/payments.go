@@ -44,7 +44,8 @@ func (m PaymentMethod) Charge(amount Price) (string, error) {
 // --- built-in providers (behaviour only; availability is data) ---
 
 // paymentProviders is the built-in provider registry keyed by
-// provider key. Card and TWINT need a gateway (RegisterGateway).
+// provider key. Online methods need a gateway (RegisterGateway), which can
+// also bring its own.
 var paymentProviders = map[string]PaymentProvider{
 	"invoice":     invoiceProvider{},
 	"prepay":      prepayProvider{},
@@ -66,10 +67,16 @@ func (invoiceProvider) Charge(amount Price) (string, error) {
 // (Rechnung) used when no shop_payment objects exist.
 var InvoiceProvider PaymentProvider = paymentProviders["invoice"]
 
-// providerByKey returns the built-in provider for a key.
+// providerByKey returns the built-in provider for a key or the method of a
+// registered gateway.
 func providerByKey(key string) (PaymentProvider, bool) {
-	provider, ok := paymentProviders[key]
-	return provider, ok
+	if provider, ok := paymentProviders[key]; ok {
+		return provider, true
+	}
+	if gateway := gatewayForMethod(key); gateway != nil {
+		return onlineProvider{key, methodLabel(gateway, key)}, true
+	}
+	return nil, false
 }
 
 type prepayProvider struct{}

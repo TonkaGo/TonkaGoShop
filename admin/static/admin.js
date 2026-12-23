@@ -10,6 +10,7 @@
     catch (e) { return {}; }
   })();
   var LANG = document.documentElement.lang || "en";
+  var shopCurrency = document.querySelector("[data-currency]").dataset.currency;
   var WEIGHT_EXAMPLE = '[{"max_weight_kg":1,"price":590}]';
   var LOCALE = LANG === "de" ? "de-CH" : LANG;
   // t translates an English text and fills its {name} placeholders.
@@ -485,7 +486,7 @@
   }
   function money(cents, currency) {
     if (cents == null || cents === "") return "";
-    var cur = currency || "CHF";
+    var cur = currency || shopCurrency;
     var n = Number(cents) / 100;
     return n.toFixed(2) + " " + cur;
   }
@@ -690,7 +691,7 @@
       var html = tableHead([t("Product"), t("Type"), t("Price"), t("Stock"), t("Visibility"), t("Categories"), t("Status"), ""]);
       shown.forEach(function (r) {
         var d = r.data || {};
-        var price = money(d.price, (d.currency || "CHF"));
+        var price = money(d.price, d.currency);
         var eur = d.price_eur != null && d.price_eur !== ""
           ? "<br>" + money(d.price_eur, "EUR") : "";
         var slug = String(r.key || "").replace(/^\//, "");
@@ -1485,7 +1486,7 @@
         fields: [
           { name: "title", label: t("Title"), value: displayTitle(d, ""), hint: t("Shown at checkout.") },
           { name: "price", label: t("Base price (cents)"), type: "number", value: d.price, parse: function (v) { return v === "" ? 0 : Number(v); } },
-          { name: "currency", label: t("Currency"), value: d.currency || "CHF" },
+          { name: "currency", label: t("Currency"), value: d.currency || shopCurrency },
           { name: "pickup", label: t("Pickup (no shipping)"), type: "checkbox", value: d.pickup },
           { name: "weight_grid", label: t("Weight bands (JSON)"), type: "textarea", rows: 3, value: d.weight_grid || "", placeholder: WEIGHT_EXAMPLE },
           { name: "countries", label: t("Destination countries (comma-separated, empty = all)"), value: Array.isArray(d.countries) ? d.countries.join(", ") : (d.countries || ""), hint: t("ISO codes, e.g. CH, DE, AT — also editable with the country selector in Studio."), parse: function (v) { return v.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } },
@@ -1512,7 +1513,7 @@
           { name: "key", label: t("Key"), value: "", hint: t("Lower-case letters, digits and hyphens — e.g. shipping-standard.") },
           { name: "title", label: t("Title"), value: "" },
           { name: "price", label: t("Base price (cents)"), type: "number", value: 0, parse: function (v) { return v === "" ? 0 : Number(v); } },
-          { name: "currency", label: t("Currency"), value: "CHF" },
+          { name: "currency", label: t("Currency"), value: shopCurrency },
           { name: "pickup", label: t("Pickup (no shipping)"), type: "checkbox", value: false },
           { name: "weight_grid", label: t("Weight bands (JSON)"), type: "textarea", rows: 3, value: "", placeholder: WEIGHT_EXAMPLE },
           { name: "countries", label: t("Destination countries (comma-separated, empty = all)"), value: "", hint: t("ISO codes, e.g. CH, DE, AT."), parse: function (v) { return v.split(/[,\s]+/).filter(Boolean).map(function (c) { return c.toUpperCase(); }); } },
@@ -1925,10 +1926,13 @@
     dlgEditing = dlgEditing || {};
     dlgEditing.load = load;
     shopApi("gateways").then(function (answer) {
-      var off = ["card", "twint"].filter(function (key) { return !answer.methods[key]; }).map(paymentProviderLabel);
-      el("#gateways").textContent = off.length ? t("Not connected: {names}.", { names: off.join(", ") }) : t("A payment service is connected.");
-    }).catch(function () { /* the list works without it */ });
-    load();
+      answer.methods.forEach(function (method) {
+        var known = PAYMENT_PROVIDER_KINDS.some(function (kind) { return kind[0] === method.key; });
+        if (!known) PAYMENT_PROVIDER_KINDS.push([method.key, method.label]);
+      });
+      var names = answer.methods.map(function (method) { return paymentProviderLabel(method.key); });
+      el("#gateways").textContent = names.length ? t("Connected: {names}.", { names: names.join(", ") }) : t("No payment service is connected.");
+    }).catch(function () { /* the list works without it */ }).then(load);
   }
 
   // --- Currencies and exchange rates (shop_currency) ---
@@ -2011,7 +2015,7 @@
         meta: t("The rate applies in the shop as soon as you save it. The inverse rate is derived automatically."),
         fields: [
           { name: "key", label: t("Key"), value: "", hint: t("e.g. chf-eur.") },
-          { name: "from", label: t("From (currency)"), value: "CHF" },
+          { name: "from", label: t("From (currency)"), value: shopCurrency },
           { name: "to", label: t("To (currency)"), value: "EUR" },
           { name: "rate", label: t("Rate (multiplier)"), value: 1.10, parse: function (v) { return v === "" ? 0 : Number(v); } }
         ],
@@ -2300,7 +2304,7 @@
   function initVouchers() {
     initSimple({
       cls: "shop_voucher", title: t("Gift voucher"), empty: t("No gift vouchers yet."),
-      draft: function () { return shopApi("voucher-code").then(function (answer) { return { code: answer.code, currency: "CHF" }; }); },
+      draft: function () { return shopApi("voucher-code").then(function (answer) { return { code: answer.code, currency: shopCurrency }; }); },
       key: function () { return "gutschein-" + Date.now().toString(36); },
       columns: (function () {
         var c = {};

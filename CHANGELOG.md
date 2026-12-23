@@ -1,3 +1,12 @@
+## v0.2.0-beta.14
+
+- A payment gateway can bring its own methods, such as PayPal, iDEAL or a bank debit, with a name for the checkout. They appear under **Shop > Payments** and can be limited to countries.
+- **Prices** follow `TONKAGO_SHOP_CURRENCY`. Before, the field **Price** was always read as CHF, so a shop with another default currency could not sell a product without its own price field. The shop pages in Studio suggest the same currency. A filled field such as `price_eur` still applies first.
+- `PaymentRequest` contains the delivery country.
+- `TONKAGO_SHOP_PAYMENT_HOURS` sets when an unpaid online order is cancelled.
+- The setup creates tax and shipping for `TONKAGO_SHOP_COUNTRY` and `TONKAGO_SHOP_CURRENCY`. Before, they were always Swiss. Existing shops stay as they are.
+- `shop.GatewayMethods` returns a list with key and label instead of a map.
+
 ## v0.2.0-beta.13
 
 - When the order mail cannot be sent, the visitor now sees the order page with a note. Before, an error page appeared although the order was stored, so visitors could order twice. An order paid in full with a gift voucher is marked as paid in this case as well.

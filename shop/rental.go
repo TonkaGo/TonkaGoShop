@@ -34,18 +34,14 @@ type rentalRates struct {
 }
 
 func rentalRateKey(kind, currency string) []string {
-	keys := []string{}
-	if currency != DefaultCurrency {
-		keys = append(keys, "price_"+kind+"_"+strings.ToLower(currency))
-	}
-	return append(keys, "price_"+kind)
+	return []string{"price_" + kind + "_" + strings.ToLower(currency), "price_" + kind}
 }
 
 // rentalPriceOf reads price_day[/price_day_<cur>] and
 // price_week[/price_week_<cur>] from a rental product.
 func rentalPriceOf(data map[string]any, currency string) (rentalRates, error) {
 	if currency == "" {
-		currency = DefaultCurrency
+		currency = defaultShopCurrency()
 	}
 	rates := rentalRates{Currency: currency}
 	read := func(kind string) (int64, bool, error) {
@@ -167,7 +163,7 @@ func loadReservations(objects site.ObjectReader, productSlug string) (booked, re
 				continue
 			}
 			amount := int64Field(object.Data, "price", 0)
-			currency := stringField(object.Data, "currency", DefaultCurrency)
+			currency := stringField(object.Data, "currency", defaultShopCurrency())
 			view := reservationView{
 				Object:      object,
 				Product:     productSlug,

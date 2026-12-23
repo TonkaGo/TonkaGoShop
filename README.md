@@ -5,7 +5,7 @@ orders and rental. Products and orders are normal data objects; the shop has no
 database of its own.
 
 > In development. Payment works by invoice, prepayment, instalments and gift
-> voucher. Card and TWINT need a payment service that you
+> voucher. Card, TWINT, PayPal, iDEAL and other online methods need a payment service that you
 > [connect](docs/payment.md); none is included.
 
 ## Features
@@ -84,7 +84,8 @@ the bundle. See [docs/contracts.md](docs/contracts.md) for the values and
 | `TONKAGO_SHOP_SITE_KEY` | key of the website the shop belongs to, see [Website roles](#website-roles) |
 | `TONKAGO_SHOP_THUMBNAIL` | thumbnail configuration for product pictures; without it, visitors load the original files |
 | `TONKAGO_SHOP_CURRENCY` | default currency, otherwise `CHF` |
-| `TONKAGO_SHOP_COUNTRY` | country for tax and shipping until the visitor chooses one, otherwise `CH` |
+| `TONKAGO_SHOP_COUNTRY` | country for tax and shipping until the visitor chooses one, otherwise `CH`. Set it and the currency before the setup: tax and shipping are then created for this country |
+| `TONKAGO_SHOP_PAYMENT_HOURS` | hours until an unpaid online order is cancelled, `1` to `720`, otherwise `24` |
 | `TONKAGO_SHOP_TIMEZONE` | time zone in which a discount period starts and ends, otherwise `Europe/Zurich` |
 | `TONKAGO_SHOP_RETURN_DAYS` | days in which customers can request a return, otherwise `30`; `0` turns returns off |
 | `TONKAGO_SHOP_BCC` | copy of every order mail and return request to the operator |
@@ -118,7 +119,7 @@ People who manage the shop need the right `shop.manage`.
   money back. The pieces and a used gift voucher are then booked back.
 - **Gift vouchers are like cash.** The codes are sent as soon as the order is paid. If
   you cancel that order, its codes stop working, even if part of the balance is used.
-- **Unpaid online orders are cancelled after 24 hours.** This needs `serve` to run its
+- **Unpaid online orders are cancelled after 24 hours.** `TONKAGO_SHOP_PAYMENT_HOURS` changes the time. This needs `serve` to run its
   scheduled jobs.
 - **Reviews wait for you.** They appear when you publish them.
 - **At most five mails per recipient and hour.** The order or reservation is still

@@ -1,9 +1,10 @@
 # Connecting an online payment service
 
-The shop has the payment methods `card` and `twint`, but no payment service of its
-own. A service such as Payrexx, Datatrans or Stripe needs a contract and its own
+The shop knows the online methods `card` and `twint`, and a payment service can bring
+any others, such as PayPal, iDEAL, Bancontact or a bank debit. It has no service of its own.
+A service such as Mollie, Adyen, Stripe, Payrexx or Datatrans needs a contract and its own
 keys, so your project connects it with a small Go type. Without one, the
-checkout does not offer the two methods and **Shop > Payments** says so.
+checkout does not offer online methods and **Shop > Payments** says so.
 
 ## How a payment runs
 
@@ -20,7 +21,7 @@ checkout does not offer the two methods and **Shop > Payments** says so.
 |---|---|
 | Payment failed or stopped | The order stays open, the customer can try again |
 | Another amount or currency, or money for a cancelled order | The order is not changed. **Shop > Orders** shows **Check payment** |
-| No payment within 24 hours | The order is cancelled, pieces and gift vouchers are returned |
+| No payment within 24 hours (`TONKAGO_SHOP_PAYMENT_HOURS`) | The order is cancelled, pieces and gift vouchers are returned |
 
 Refund a payment in the administration of the service. Then set the order to **Refunded**.
 
@@ -49,6 +50,31 @@ if err := shop.RegisterGateway(gateway{os.Getenv("EXAMPLE_API_KEY"), os.Getenv("
 	log.Fatal(err)
 }
 ```
+
+## Other methods and countries
+
+`Methods` can return keys of your own. They may contain lower-case letters, digits and `-`, but not
+the names of the built-in methods `invoice`, `prepay`, `installment` and `pickup`. `MethodLabel` is
+optional and names them for the checkout:
+
+```go
+func (gateway) Methods() []string { return []string{shop.MethodCard, "ideal", "bancontact"} }
+
+func (gateway) MethodLabel(method string) string {
+	return map[string]string{"ideal": "iDEAL", "bancontact": "Bancontact"}[method]
+}
+```
+
+After the next start the methods appear under **Shop > Payments** as a provider. Enter the countries
+there in which a method applies, for example only `NL` for iDEAL. `Start` receives the chosen method
+in `Method` and the delivery country in `Country`.
+
+You can register several gateways, for example one for each country. If two offer the
+same method, the first one carries it out.
+
+A bank debit can take days until the money has arrived. Set `TONKAGO_SHOP_PAYMENT_HOURS` to a time
+that is long enough, for example `168` for seven days. The pieces stay reserved until then. While
+`Payment` returns `pending`, it must also return the `URL` of its page, otherwise **Pay now** shows an error.
 
 ## Rules
 
