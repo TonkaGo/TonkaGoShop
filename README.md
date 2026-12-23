@@ -6,7 +6,7 @@ database of its own.
 
 > In development. Payment works by invoice, prepayment, instalments and gift
 > voucher. Card, TWINT, PayPal, iDEAL and other online methods need a payment service that you
-> [connect](docs/payment.md); none is included.
+> [connect](docs/payment-gateway.md); none is included.
 
 ## Features
 
@@ -26,31 +26,20 @@ database of its own.
 | **Rental** | daily and weekly prices, availability, reservation requests that you confirm |
 | **Administration** | its own menu entry **Shop** with products, orders, reservations, returns, reviews, customers, discounts, gift vouchers, shipping, payments, taxes, currencies, company, locations and features |
 
-All details: [docs/features.md](docs/features.md).
+![The shop overview in Studio with open orders, sales and stock.](docs/images/overview.png)
 
-### Several locations
+## Guides
 
-Switch on **Several locations** under **Shop > Features** and add each branch under
-**Shop > Locations**.
-
-| Field | Meaning |
+| Guide | Content |
 |---|---|
-| Delivery area | countries this location delivers to, empty for all. A location that names the country comes first |
-| Main location | sells the stock entered in the products. Choose one and keep it; the others have their own numbers under **Shop > Products** |
-| Pickup | customers can collect here. This needs an active shipping method for pickup |
-| Company, VAT number, IBAN | only for a branch that is its own company; its invoices show these details |
-| Email for orders | copy of each order mail of this location |
-
-One order goes to one location and is never split. If no location has all items, the
-customer is asked to order them separately. All locations share one series of order
-numbers, and everyone with `shop.manage` sees all of them. Rentals have no location.
-
-### Small and large shops
-
-**Shop > Features** switches parts of the shop on and off. Choose **Small shop** for
-stock, shipping and taxes only, or select each feature yourself. What is off is
-missing in the navigation, in the tabs and on the website. The data stays.
-This needs the right `shop.manage`.
+| [What you can build](docs/what-you-can-build.md) | examples from variants to trade prices, and what is not included |
+| [Features on and off](docs/features.md) | fit the shop to your size |
+| [What customers see](docs/storefront.md) | every shop page |
+| [Products](docs/products.md), [orders](docs/orders.md), [reservations](docs/reservations.md), [customers](docs/customers.md) | daily work in Studio |
+| [Shipping](docs/shipping.md), [several locations](docs/locations.md), [payments and currencies](docs/payments.md), [discounts](docs/discounts.md), [gift vouchers](docs/vouchers.md) | settings of the shop |
+| [Build your own layout](docs/custom-layout.md) | bricks, colours and templates |
+| [Build the whole shop yourself](docs/build-your-shop.md) | own templates and template controllers |
+| [Connect a payment service](docs/payment-gateway.md), [template contracts](docs/contracts.md), [code and rules](docs/architecture.md) | for developers |
 
 ## Install
 
@@ -97,8 +86,7 @@ Set these properties on `:root` to change them:
 
 To change the markup, put a file with the same path into your project, for example
 `templates/site/documents/shop-product.html`. It takes precedence over the one of
-the bundle. See [docs/contracts.md](docs/contracts.md) for the values and
-[Build the whole shop yourself](https://tonkago.github.io/TonkaGoDocs/Shop/build-your-shop) for a complete example.
+the bundle. See [Build your own layout](docs/custom-layout.md).
 
 ### 4. Settings
 
@@ -129,43 +117,13 @@ domain `shop` stay in **Translations** as well.
 
 People who manage the shop need the right `shop.manage`.
 
-## What to know when you process orders
+## Test purchase
 
-- **Customer terms wait for confirmation.** Anyone can type an e-mail address. An
-  order with a price, payment method or product that is meant for one customer
-  or group only therefore carries a warning in the payment note
-  (`ATTENTION, customer terms …`, in the language of the order). Carry it out only
-  after the customer used the link in the mail; the warning then disappears.
-- **A status change sends a mail.** Paid, shipped, cancelled and refunded orders
-  inform the customer. Unpublish the status mail to stop that.
-- **Reservation requests do not block the period.** Only the status
-  **Confirmed** does. Check the requests in the administration.
-- **A return does not refund anything.** Set the order to **Refunded** when you pay the
-  money back. The pieces and a used gift voucher are then booked back.
-- **Gift vouchers are like cash.** The codes are sent as soon as the order is paid. If
-  you cancel that order, its codes stop working, even if part of the balance is used.
-- **Unpaid online orders are cancelled after 24 hours.** `TONKAGO_SHOP_PAYMENT_HOURS` changes the time. This needs `serve` to run its
-  scheduled jobs.
-- **Reviews wait for you.** They appear when you publish them.
-- **At most five mails per recipient and hour.** The order or reservation is still
-  stored when a mail is skipped.
-
-## Bricks
-
-| Brick | Shows |
-|---|---|
-| `shop-product-list` | published products |
-| `shop-add-to-cart` | form that adds to the cart |
-| `shop-cart` | link to the cart |
-
-They are included in the bundle and find the shop pages themselves. To adapt one,
-copy its folder from `bricks/` into the project: a project brick with the same key
-takes precedence.
-
-## Verify a local installation
-
-Start with the [template contracts](docs/contracts.md). Check the catalog, product detail, cart and checkout pages using a test product. Confirm the currency, shipping destination and order total before submitting. Use a test payment provider and local SMTP capture. Compare the saved order with the confirmation email and check the order status in Studio.
-
+1. Confirm the site and store with the administrator. Use a test store with external payments and mail delivery disabled.
+2. [Check products](docs/products.md) and confirm the published price on the storefront.
+3. [Configure shipping](docs/shipping.md) and [review payment options](docs/payments.md) for the test destination.
+4. [Check discounts](docs/discounts.md) and compare the cart total before and after applying a code.
+5. Use a fictional [customer](docs/customers.md). Review the resulting [order](docs/orders.md) and any [reservation](docs/reservations.md).
 
 ## Development
 
@@ -181,35 +139,20 @@ gofmt -l . && go vet ./... && go test ./...
 | `classes/` | object classes of the setup |
 | `translations/` | texts in five languages |
 
-The bundle only uses the public bundle interface of the core. The planned
-extensions are in the [roadmap](docs/roadmap.md).
+The bundle only uses the public bundle interface of the core. See
+[code and rules](docs/architecture.md).
 
 ## License
 
 **PolyForm Shield 1.0.0**, see [LICENSE](LICENSE). Commercial use is allowed, competing products are not. The name "TonkaGo" is a trademark, see [TRADEMARK.md](TRADEMARK.md).
 
-## Bundle translations
-
-Run `tonkago translations install` after installing or updating bundles. This adds missing entries and keeps saved edits. In Studio, open **Translations**, select `studio`, then choose **Bundle · shop**. Edit a cell, save and reload the affected view. The explicit `--overwrite` option resets existing catalog entries across bundles and Core.
-
-The bundle embeds `translations/studio.json`. Each English key maps to German, French, Italian and Spanish, in that order. Rebuild the application after changing the files. Studio labels follow the user profile language across sites. Site content and access rights are managed independently.
-
 ## Website roles
 
 This deployment serves one shared shop catalog. To allow roles scoped to its website, set `TONKAGO_SHOP_SITE_KEY` to that site's configured key in the server environment. With no binding, shop administration requires unrestricted `shop.manage`. A binding gates the admin page. The underlying CMS object API uses object workspaces, so restrict product, order and customer paths separately. A binding cannot split one catalog into several independent stores.
 
-## Shared Studio controls
+## Texts and Studio controls
 
-The lists use Studio search fields. Products, orders and reservations also use Studio filters. Products, customers, reservations, shipping, discounts, redemptions, payments and currencies use sortable Studio grids. Orders retain expandable details. Selection and sorting leave object IDs and server permissions unchanged.
-
-The [Studio iframe controls](https://github.com/TonkaGo/TonkaGoStudio/blob/main/docs/sdk-ui.md#controls-in-bundle-pages) load from the installed Studio build. Update Studio alongside this bundle to enable them. Older installations keep the HTML controls. No new permission or database migration is required.
-
-## Studio error messages
-
-The bundle ships Studio messages in `translations/studio.json`. Each English
-label maps to German, French, Italian and Spanish, in that order. Rebuild the
-host and run `tonkago translations install` to add missing entries. Existing
-Studio edits survive this command. Edit the bundle’s entries in Studio under
-Translations. Keep any named placeholders unchanged. The signed-in user’s
-language determines the message language. Technical diagnostics and external
-service responses can retain their original language.
+The texts are delivered in five languages and appear in Studio under **Translations** as **Bundle · shop**.
+[Bundle translations](https://tonkago.github.io/TonkaGoDocs/Core/bundles/#bundle-translations) explains how to install and edit them.
+Update Studio together with this bundle, because the pages use its
+[controls](https://tonkago.github.io/TonkaGoDocs/Studio/sdk-ui/#controls-in-bundle-pages).

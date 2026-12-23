@@ -80,7 +80,7 @@ Needs TonkaGoCore v0.2.0-beta.11 or later. To update an existing shop:
 - Gift vouchers as a product or issued in Studio.
 - Returns on the order page, reviews by buyers. Both wait for your decision.
 - Invoice as PDF in the order mail, with the Swiss QR payment part.
-- Interface for payment services with the methods card and TWINT, see [payment](docs/payment.md). No service is included. Unpaid online orders are cancelled after 24 hours.
+- Interface for payment services with the methods card and TWINT, see [payment](docs/payment-gateway.md). No service is included. Unpaid online orders are cancelled after 24 hours.
 - Orders can be set to **Refunded** in **Shop > Orders**.
 - Fixed two orders at the same moment: one of them could fail.
 - Fixed new shipping methods, discounts, payment methods, exchange rates and tax rates: they looked active but did not apply until they were published separately.

@@ -1,8 +1,13 @@
-# TonkaGoShop — Template contracts
+---
+sidebar_position: 11
+title: Template contracts
+---
+
+# Template contracts
 
 The controllers of the bundle expose storefront data under `.Controller`. The core form pipeline supplies tokens, values, errors and flash messages through `.Form`. Preserve these contracts when replacing a template.
 
-The manual has a complete example from the product to the order, with a checkout in steps: [Build the whole shop yourself](https://tonkago.github.io/TonkaGoDocs/Shop/build-your-shop).
+The manual has a complete example from the product to the order, with a checkout in steps: [Build the whole shop yourself](build-your-shop.md).
 
 Write `type="submit"` on the order button of the checkout. `shop.js` looks for it while it loads new amounts.
 
@@ -186,3 +191,5 @@ Bricks are **purely representing**: No new writing path, no price acceptance fro
 ## Translations
 
 Visible shop texts in bundles templates run via `.Doc.Translation.Translate "<englisch>"` or `.T "<key>"`; English (`en`) is fallback. Key scheme `shop.<bereich>.<name>` (e.g. `shop.cart.title`). The English texts and their translations are rows in `translations/templates.json`, technical keys are in `translations/shop-<lang>.csv`. Both are installed via the core catalogue mechanism (`merge` import, no overwrite).
+
+[Shop overview](../README.md)

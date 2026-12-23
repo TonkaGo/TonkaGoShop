@@ -1,3 +1,8 @@
+---
+sidebar_position: 10
+title: Connect a payment service
+---
+
 # Connecting an online payment service
 
 The shop knows the online methods `card` and `twint`, and a payment service can bring
@@ -89,3 +94,5 @@ that is long enough, for example `168` for seven days. The pieces stay reserved 
 
 Then add the method under **Shop > Payments** and test it with the test account of
 the service: paid, stopped, failed and a notification with a wrong signature.
+
+[Shop overview](../README.md)
