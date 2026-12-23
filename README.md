@@ -72,7 +72,8 @@ Set these properties on `:root` to change them:
 
 To change the markup, put a file with the same path into your project, for example
 `templates/site/documents/shop-product.html`. It takes precedence over the one of
-the bundle. See [docs/contracts.md](docs/contracts.md) for the values.
+the bundle. See [docs/contracts.md](docs/contracts.md) for the values and
+[Build the whole shop yourself](https://tonkago.github.io/TonkaGoDocs/Shop/build-your-shop) for a complete example.
 
 ### 4. Settings
 

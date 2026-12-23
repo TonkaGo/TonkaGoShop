@@ -2,6 +2,12 @@
 
 The controllers of the bundle expose storefront data under `.Controller`. The core form pipeline supplies tokens, values, errors and flash messages through `.Form`. Preserve these contracts when replacing a template.
 
+The manual has a complete example from the product to the order, with a checkout in steps: [Build the whole shop yourself](https://tonkago.github.io/TonkaGoDocs/Shop/build-your-shop).
+
+Write `type="submit"` on the order button of the checkout. `shop.js` looks for it while it loads new amounts.
+
+To add your own values or checks, take the entry from `shop.Registrations()`, wrap its `Controller` or `Form` and register it with `tonkago.WithControllers`. The registration of the project replaces the one of the bundle. Always call the original function for the cart, the checkout and the order page.
+
 Prices combine an `int64` amount in minor units (for example, cents) with a currency. Use `Price.String()` for formatted output such as `CHF 24.50`.
 
 ## Catalogue (`site/documents/shop-catalog.html`)
