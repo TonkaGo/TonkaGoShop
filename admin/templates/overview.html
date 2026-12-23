@@ -8,9 +8,9 @@
     <header><span class="material-symbol" aria-hidden="true">receipt_long</span><h2>{{ t "Latest orders" }}</h2></header>
     <div id="latest"></div>
   </section>
-  <section class="studio-card">
+  {{ if feature "stock" }}<section class="studio-card">
     <header><span class="material-symbol" aria-hidden="true">inventory_2</span><h2>{{ t "Low stock" }}</h2></header>
     <div id="low-stock"></div>
-  </section>
+  </section>{{ end }}
 </div>
 {{end}}

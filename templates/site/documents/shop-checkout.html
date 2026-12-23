@@ -83,8 +83,8 @@
         {{ range .Controller.TaxLines }}<div class="shop-muted"><dt>{{ $.Doc.Translation.Translate "incl. {rate} % VAT" "shop" (dict "rate" .Rate) }}</dt><dd>{{ .Format }}</dd></div>{{ end }}
       </dl>
       </div>
-      <div class="shop-code"><label class="shop-field"><span>{{ $.Doc.Translation.Translate "Gift voucher (optional)" "shop" }}</span><input type="text" name="voucher" value="{{ .Form.Values.Get "voucher" }}" maxlength="40" autocomplete="off"{{ if index $.Form.Errors "voucher" }} aria-invalid="true" aria-describedby="error-voucher"{{ end }}></label>
-        <button type="submit" name="action" value="voucher" formnovalidate class="shop-button is-quiet" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Check" "shop" }}</button></div>
+      {{ if .Controller.Features.vouchers }}<div class="shop-code"><label class="shop-field"><span>{{ $.Doc.Translation.Translate "Gift voucher (optional)" "shop" }}</span><input type="text" name="voucher" value="{{ .Form.Values.Get "voucher" }}" maxlength="40" autocomplete="off"{{ if index $.Form.Errors "voucher" }} aria-invalid="true" aria-describedby="error-voucher"{{ end }}></label>
+        <button type="submit" name="action" value="voucher" formnovalidate class="shop-button is-quiet" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Check" "shop" }}</button></div>{{ end }}
       {{ with index $.Form.Errors "voucher" }}<span class="shop-error" id="error-voucher">{{ . }}</span>{{ end }}{{ with index $.Form.Errors "voucher_ok" }}<p class="shop-note" role="status" data-shop-info>{{ . }}</p>{{ end }}
       {{ with index $.Form.Errors "code" }}<span class="shop-error" id="error-code">{{ . }}</span>{{ end }}
       <label class="shop-check"><input type="checkbox" name="terms" value="1" required{{ if .Form.Values.Get "terms" }} checked{{ end }}><span>{{ $.Doc.Translation.Translate "I accept the terms and the privacy policy." "shop" }}</span></label>{{ with index $.Form.Errors "terms" }}<span class="shop-error" id="error-terms">{{ . }}</span>{{ end }}

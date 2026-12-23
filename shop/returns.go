@@ -47,6 +47,9 @@ type ReturnItem struct {
 // returnItems are the goods of an order that can go back now.
 func returnItems(data map[string]any) []ReturnItem {
 	status := stringField(data, "status", "")
+	if !FeatureEnabled(FeatureReturns) {
+		return nil
+	}
 	if status != "shipped" && (status != "paid" || !boolField(data, "pickup", false)) {
 		return nil
 	}

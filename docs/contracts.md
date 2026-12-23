@@ -10,6 +10,17 @@ To add your own values or checks, take the entry from `shop.Registrations()`, wr
 
 Prices combine an `int64` amount in minor units (for example, cents) with a currency. Use `Price.String()` for formatted output such as `CHF 24.50`.
 
+## All pages: features
+
+`.Controller.Features` holds the switches of **Shop > Features** as `map[string]bool` with the keys
+`stock`, `shipping`, `taxes`, `discounts`, `vouchers`, `customers`, `reviews`, `returns`, `rental` and
+`currencies`. `.Controller.Off` is true on a page whose feature is off; the page then answers with 404
+and has no other values. `.Links` leaves out the addresses of pages that are off.
+
+```html
+{{if .Controller.Features.reviews}} … {{end}}
+```
+
 ## Catalogue (`site/documents/shop-catalog.html`)
 
 | Field | Type | Description |

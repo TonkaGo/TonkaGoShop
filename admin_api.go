@@ -44,6 +44,20 @@ func serveAPI(w http.ResponseWriter, r *http.Request, caller bundle.Access, know
 		apiAnswer(w, r, map[string]any{}, shop.SetAvailable(ctx, strings.Trim(input.Product, "/"), input.Available))
 	case "GET gateways":
 		apiAnswer(w, r, map[string]any{"methods": shop.GatewayMethods()}, nil)
+	case "GET features":
+		apiAnswer(w, r, map[string]any{"features": translatedFeatures(r)}, nil)
+	case "POST features":
+		var input struct {
+			Features map[string]bool `json:"features"`
+		}
+		if !readJSON(w, r, &input) {
+			return
+		}
+		err := shop.SaveFeatures(ctx, input.Features)
+		if err == nil {
+			slog.InfoContext(ctx, "shop features changed", "features", input.Features)
+		}
+		apiAnswer(w, r, map[string]any{"features": translatedFeatures(r)}, err)
 	case "GET voucher-code":
 		apiAnswer(w, r, map[string]string{"code": shop.NewVoucherCode()}, nil)
 	case "GET setup", "POST setup":
@@ -69,6 +83,14 @@ func serveAPI(w http.ResponseWriter, r *http.Request, caller bundle.Access, know
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+func translatedFeatures(r *http.Request) []shop.Feature {
+	t, list := bundle.Translator(r), shop.Features()
+	for i := range list {
+		list[i].Label, list[i].Hint = t(list[i].Label), t(list[i].Hint)
+	}
+	return list
 }
 
 func runSetup(w http.ResponseWriter, r *http.Request, setup *shop.Setup) bool {

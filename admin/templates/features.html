@@ -1,0 +1,15 @@
+{{define "content"}}
+<form id="features">
+  <section class="studio-card">
+    <header><span class="material-symbol" aria-hidden="true">tune</span><h2>{{ t "Features" }}</h2></header>
+    <p>{{ t "Choose what your shop needs. A feature that is switched off disappears from the navigation, the tabs and the website. Its data stays and is back when you switch it on again." }}</p>
+    <div class="plugin-toolbar" role="group" aria-label="{{ t "Suggestions" }}">
+      <button type="button" data-preset="small">{{ t "Small shop" }}</button>
+      <button type="button" data-preset="standard">{{ t "Standard" }}</button>
+      <button type="button" data-preset="all">{{ t "Everything" }}</button>
+    </div>
+    <div id="feature-list" class="shop-features">{{ t "Loading…" }}</div>
+    <div class="plugin-toolbar"><button id="features-save" type="submit" class="primary" disabled>{{ t "Save" }}</button></div>
+  </section>
+</form>
+{{end}}

@@ -26,6 +26,10 @@ func afterChange(ctx context.Context, event tonkago.HookEvent) error {
 		store.pages.clear()
 		return nil
 	}
+	if event.Kind == "object" && parentPath(event.Path) == settingsFolder {
+		store.settings.clear()
+		return nil
+	}
 	if event.Kind != "object" || !slices.Contains(changedFields(event.Data), "status") {
 		return nil
 	}

@@ -29,6 +29,9 @@ func defaultShopCurrency() string {
 // the default. (Product fields are discovered from the catalog
 // listing the checkout already loads for pricing.)
 func shopCurrencies(objects site.ObjectReader) []string {
+	if !FeatureEnabled(FeatureCurrencies) {
+		return []string{defaultShopCurrency()}
+	}
 	seen := map[string]bool{defaultShopCurrency(): true}
 	for _, method := range loadShippingMethods(objects) {
 		if method.Currency != "" {

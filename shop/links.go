@@ -28,7 +28,7 @@ const (
 )
 
 // Links are the addresses of the shop pages in one language. A page that
-// does not exist has no address.
+// does not exist or whose feature is off has no address.
 type Links struct {
 	Catalog, Product, Cart, Checkout, Confirm, Invoice, Rental, Account string
 }
@@ -105,6 +105,12 @@ func linksFor(ctx context.Context, site, language string) Links {
 	}
 	if links == (Links{}) {
 		return legacyLinks
+	}
+	if !FeatureEnabled(FeatureCustomers) {
+		links.Account = ""
+	}
+	if !FeatureEnabled(FeatureRental) {
+		links.Rental = ""
 	}
 	return links
 }

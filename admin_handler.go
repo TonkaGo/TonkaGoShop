@@ -93,9 +93,15 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	current := sections[index]
+	// A saved tab or link of a feature that is off leads to the switches.
+	if !shop.SectionEnabled(current.Key) {
+		http.Redirect(w, r, adminRoute+"/features", http.StatusFound)
+		return
+	}
+	tabs := slices.DeleteFunc(slices.Clone(sections), func(entry section) bool { return !shop.SectionEnabled(entry.Key) })
 	lang := func() string { return cmp.Or(r.Header.Get("X-Tonkago-Language"), "en") }
 	w.Header().Set("Cache-Control", "private, no-store")
-	tmpl, err := template.New("layout.html").Funcs(template.FuncMap{"t": t, "lang": lang}).ParseFS(shopadmin.Files,
+	tmpl, err := template.New("layout.html").Funcs(template.FuncMap{"t": t, "lang": lang, "feature": shop.FeatureEnabled}).ParseFS(shopadmin.Files,
 		"templates/layout.html", "templates/dialog.html", "templates/"+current.template(),
 	)
 	if err != nil {
@@ -108,7 +114,7 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var output bytes.Buffer
-	data := shopAdminPageData{Version: BundleManifest.Version, Texts: texts, Currency: shop.Currency(), Section: current, Tabs: sections}
+	data := shopAdminPageData{Version: BundleManifest.Version, Texts: texts, Currency: shop.Currency(), Section: current, Tabs: tabs}
 	if err := tmpl.ExecuteTemplate(&output, "layout.html", data); err != nil {
 		http.Error(w, t("Could not render template."), http.StatusInternalServerError)
 		return

@@ -1,3 +1,12 @@
+## v0.2.0-beta.15
+
+- New page **Shop > Features**: switch off what your shop does not need. A feature that is off disappears from the navigation, the tabs of the shop and the website. Its data stays and is back when you switch it on again. **Small shop**, **Standard** and **Everything** select a set at once.
+- Features: stock, shipping and pickup, taxes, discounts, gift vouchers, customer accounts, reviews, returns, rental and several currencies. All are on after the update, so an existing shop does not change.
+- The website enforces the choice on the server. Pages of a feature that is off answer with 404, and forms, codes and vouchers of it are refused.
+- Own templates read the choice from `.Controller.Features`, for example `{{if .Controller.Features.reviews}}`.
+- A cancelled order returns only pieces that it had booked. Before, an order of a product without a stock limit could lower the number of sold pieces when the limit was added later.
+- Requires Core v0.2.0-beta.25. Update both together.
+
 ## v0.2.0-beta.14
 
 - A payment gateway can bring its own methods, such as PayPal, iDEAL or a bank debit, with a name for the checkout. They appear under **Shop > Payments** and can be limited to countries.

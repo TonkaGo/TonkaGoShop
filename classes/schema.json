@@ -531,6 +531,11 @@
             "title": "Stock booked"
           },
           {
+            "name": "stock_rows",
+            "type": "textarea",
+            "title": "Booked stock (JSON)"
+          },
+          {
             "name": "voucher_code",
             "type": "input",
             "title": "Gift voucher"
@@ -1338,6 +1343,66 @@
             "name": "date",
             "type": "date",
             "title": "Date"
+          }
+        ]
+      }
+    },
+    {
+      "key": "shop_settings",
+      "name": "ShopSettings",
+      "group_name": "Shop",
+      "icon": "tune",
+      "definition": {
+        "fields": [
+          {
+            "name": "stock",
+            "type": "checkbox",
+            "title": "Stock"
+          },
+          {
+            "name": "shipping",
+            "type": "checkbox",
+            "title": "Shipping and pickup"
+          },
+          {
+            "name": "taxes",
+            "type": "checkbox",
+            "title": "Taxes"
+          },
+          {
+            "name": "discounts",
+            "type": "checkbox",
+            "title": "Discounts"
+          },
+          {
+            "name": "vouchers",
+            "type": "checkbox",
+            "title": "Gift vouchers"
+          },
+          {
+            "name": "customers",
+            "type": "checkbox",
+            "title": "Customer accounts"
+          },
+          {
+            "name": "reviews",
+            "type": "checkbox",
+            "title": "Reviews"
+          },
+          {
+            "name": "returns",
+            "type": "checkbox",
+            "title": "Returns"
+          },
+          {
+            "name": "rental",
+            "type": "checkbox",
+            "title": "Rental"
+          },
+          {
+            "name": "currencies",
+            "type": "checkbox",
+            "title": "Several currencies"
           }
         ]
       }

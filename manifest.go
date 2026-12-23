@@ -2,10 +2,12 @@ package tonkagoshop
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io/fs"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore"
@@ -17,7 +19,7 @@ import (
 )
 
 // Version of the bundle, shown in the Studio.
-const Version = "0.2.0-beta.14"
+const Version = "0.2.0-beta.15"
 
 const (
 	adminRoute       = "/admin/plugins/shop"
@@ -58,6 +60,7 @@ var sections = []section{
 	{"taxes", "Taxes", "account_balance"},
 	{"currencies", "Currencies", "currency_exchange"},
 	{"company", "Company", "business"},
+	{"features", "Features", "tune"},
 	{"setup", "Setup", "settings"},
 }
 
@@ -74,7 +77,7 @@ var BundleManifest = tonkago.BundleManifest{
 	ClassKeys: []string{
 		"shop_product", "shop_category", "shop_order", "shop_customer", "shop_reservation", "shop_reservation_contact",
 		"shop_shipping", "shop_payment", "shop_discount", "shopredemption", "shop_currency", "shop_tax", "shop_ledger",
-		"shop_company", "shop_voucher", "shop_return", "shop_review",
+		"shop_company", "shop_voucher", "shop_return", "shop_review", "shop_settings",
 	},
 	// The three shop bricks ship inside this bundle (bricks/); a
 	// project bricks folder with the same key overrides them.
@@ -101,6 +104,8 @@ func routes() []tonkago.BundleRoute {
 		{Method: "POST", Path: adminRoute + "/api/stock"},
 		{Method: "GET", Path: adminRoute + "/api/gateways"},
 		{Method: "GET", Path: adminRoute + "/api/voucher-code"},
+		{Method: "GET", Path: adminRoute + "/api/features"},
+		{Method: "POST", Path: adminRoute + "/api/features"},
 		{Method: "GET", Path: adminRoute + "/api/setup"},
 		{Method: "POST", Path: adminRoute + "/api/setup"},
 	}
@@ -118,6 +123,7 @@ var (
 	_ bundle.TemplateProvider       = shopBundle{}
 	_ bundle.PageControllerProvider = shopBundle{}
 	_ bundle.PublicRouteProvider    = shopBundle{}
+	_ bundle.NavigationFilter       = shopBundle{}
 	_ tonkago.HookProvider          = shopBundle{}
 	_ bundle.CronJobProvider        = shopBundle{}
 )
@@ -133,6 +139,11 @@ func (shopBundle) BindHost(host bundle.Host) { shop.BindHost(host) }
 
 func (shopBundle) AdminHandler() http.Handler {
 	return http.HandlerFunc(serveAdmin)
+}
+
+// NavigationVisible hides the Studio entries of features that are off.
+func (shopBundle) NavigationVisible(_ context.Context, key string) bool {
+	return shop.SectionEnabled(strings.TrimPrefix(key, "shop-"))
 }
 
 // Templates are the page and mail templates of the shop. A project

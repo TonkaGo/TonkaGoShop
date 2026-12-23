@@ -111,9 +111,10 @@ func loadStock(ctx context.Context, objects site.ObjectReader) (stockLevels, err
 }
 
 // productStock is the stock the editor entered; limited is false for
-// products without a stock and with the option "always available".
+// products without a stock, with the option "always available" and in shops
+// that do not count.
 func productStock(data map[string]any) (stock int64, limited bool) {
-	if boolField(data, "stock_unlimited", false) {
+	if boolField(data, "stock_unlimited", false) || !FeatureEnabled(FeatureStock) {
 		return 0, false
 	}
 	return wholeField(data, "stock")
@@ -149,28 +150,29 @@ const stockLock = "stock"
 
 // reserveStock books the positions of an order. Checking and booking
 // happen under one lock, so two orders cannot get the same last piece.
-// undo returns the pieces when the order cannot be stored.
-func reserveStock(ctx context.Context, objects site.FormObjects, positions []CartPosition) (undo func(), err error) {
+// booked names the changed rows with their pieces; undo returns them when
+// the order cannot be stored.
+func reserveStock(ctx context.Context, objects site.FormObjects, positions []CartPosition) (booked map[string]int64, undo func(), err error) {
 	undo = func() {}
 	limited := slices.DeleteFunc(slices.Clone(positions), func(position CartPosition) bool { return !position.Limited })
 	if len(limited) == 0 {
-		return undo, nil
+		return nil, undo, nil
 	}
 	unlock, err := lockStore(ctx, stockLock)
 	if err != nil {
-		return undo, err
+		return nil, undo, err
 	}
 	defer unlock()
 	levels, err := loadStock(ctx, objects)
 	if err != nil {
-		return undo, err
+		return nil, undo, err
 	}
 	for _, position := range limited {
 		if left, _ := levels.available(position.Product, position.data); left < int64(position.Quantity) {
-			return undo, &shortageError{title: position.Title, left: left}
+			return nil, undo, &shortageError{title: position.Title, left: left}
 		}
 	}
-	booked := map[string]int64{}
+	booked = map[string]int64{}
 	undo = func() {
 		if err := returnStock(context.WithoutCancel(ctx), objects, formLedger{objects}, booked); err != nil {
 			slog.ErrorContext(ctx, "shop stock was not returned", "error", err)
@@ -193,11 +195,11 @@ func reserveStock(ctx context.Context, objects site.FormObjects, positions []Car
 			if undoErr := returnLocked(context.WithoutCancel(ctx), objects, writer, booked); undoErr != nil {
 				slog.ErrorContext(ctx, "shop stock was not returned", "error", undoErr)
 			}
-			return func() {}, fmt.Errorf("book shop stock: %w", err)
+			return nil, func() {}, fmt.Errorf("book shop stock: %w", err)
 		}
 		booked[position.Product] = int64(position.Quantity)
 	}
-	return undo, nil
+	return booked, undo, nil
 }
 
 // returnStock gives sold pieces back.
@@ -234,10 +236,7 @@ func returnLocked(ctx context.Context, objects site.ObjectReader, writer ledgerW
 // releaseOrder returns the pieces of a cancelled order, once; first is
 // false when that has happened before.
 func (s *hostStore) releaseOrder(ctx context.Context, order *site.Object) (first bool, err error) {
-	pieces := map[string]int64{}
-	for _, item := range orderItems(order.Data) {
-		pieces[item.Product] += int64(item.Quantity)
-	}
+	pieces := bookedPieces(order.Data)
 	unlock, err := s.Lock(ctx, stockLock)
 	if err != nil {
 		return false, err
@@ -257,6 +256,33 @@ func (s *hostStore) releaseOrder(ctx context.Context, order *site.Object) (first
 		return false, err
 	}
 	return true, returnLocked(ctx, nil, s, pieces)
+}
+
+// stockRows writes the booked rows for the order. Without a booked piece it
+// is an empty object, so a cancellation returns nothing.
+func stockRows(booked map[string]int64) string {
+	if len(booked) == 0 {
+		return "{}"
+	}
+	rows, _ := json.Marshal(booked) // a map of numbers cannot fail
+	return string(rows)
+}
+
+// bookedPieces are the stock rows of an order with their pieces. An order
+// without the list is older than the list and booked every position.
+func bookedPieces(order map[string]any) map[string]int64 {
+	pieces := map[string]int64{}
+	if rows := stringField(order, "stock_rows", ""); rows != "" {
+		if err := json.Unmarshal([]byte(rows), &pieces); err != nil {
+			slog.Error("shop: the stock rows of an order are not readable", "number", order["number"], "error", err)
+			return nil
+		}
+		return pieces
+	}
+	for _, item := range orderItems(order) {
+		pieces[item.Product] += int64(item.Quantity)
+	}
+	return pieces
 }
 
 // SetAvailable sets what can be sold of a product, without a new version

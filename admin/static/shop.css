@@ -240,3 +240,26 @@
 .nowrap {
   white-space: nowrap;
 }
+
+
+/* Features page: one switch per part of the shop. */
+.shop-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--tonkago-space-3);
+}
+
+.shop-feature {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--tonkago-space-3);
+  padding: var(--tonkago-space-3) var(--tonkago-space-4);
+  border: 1px solid var(--tonkago-color-border);
+  border-radius: var(--tonkago-radius-md);
+  cursor: pointer;
+
+  &:has(:checked) { background: var(--tonkago-color-surface-muted); }
+  .material-symbol { color: var(--tonkago-color-text-muted); }
+  strong, .muted { display: block; }
+}

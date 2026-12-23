@@ -110,8 +110,9 @@ type hostStore struct {
 	access bundle.Access
 	// turn lets one request per instance wait for a database lock, so
 	// waiting requests cannot use up the connections the holder needs.
-	turn  chan struct{}
-	pages pageCache
+	turn     chan struct{}
+	pages    pageCache
+	settings settingsCache
 }
 
 // BindHost connects the public forms to the host.

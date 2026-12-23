@@ -49,6 +49,9 @@ type TaxLine struct {
 }
 
 func loadTaxes(ctx context.Context, objects site.ObjectReader) []taxRule {
+	if !FeatureEnabled(FeatureTaxes) {
+		return nil
+	}
 	page, err := objects.List(ctx, site.ObjectFilter{ClassKey: classTax, PerPage: 200})
 	if err != nil {
 		return nil

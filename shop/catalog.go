@@ -341,6 +341,9 @@ func objectHasCategory(object site.Object, wanted map[string]bool) bool {
 // discount to one customer e-mail or customer group; a missing/invalid
 // target means "all" so existing discounts keep working unchanged.
 func loadDiscounts(objects site.ObjectReader) []Discount {
+	if !FeatureEnabled(FeatureDiscounts) {
+		return nil
+	}
 	page, err := objects.List(context.Background(), site.ObjectFilter{
 		ClassKey: "shop_discount", PerPage: 100,
 	})
@@ -378,7 +381,7 @@ func loadDiscounts(objects site.ObjectReader) []Discount {
 // error yields "" so targeted discounts simply do not apply.
 func customerForEmail(objects site.ObjectReader, email string) string {
 	email = strings.TrimSpace(email)
-	if email == "" {
+	if email == "" || !FeatureEnabled(FeatureCustomers) {
 		return ""
 	}
 	// The shop stores customers unpublished.

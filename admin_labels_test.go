@@ -16,7 +16,7 @@ func TestAdminPageCatalog(t *testing.T) {
 		if filepath.Base(path) == "layout.html" {
 			continue
 		}
-		_, err := template.New("layout.html").Funcs(template.FuncMap{"t": func(s string) string { return s }, "lang": func() string { return "en" }}).ParseFiles("admin/templates/layout.html", path)
+		_, err := template.New("layout.html").Funcs(template.FuncMap{"t": func(s string) string { return s }, "lang": func() string { return "en" }, "feature": func(string) bool { return true }}).ParseFiles("admin/templates/layout.html", path)
 		if err != nil {
 			t.Fatal(path, err)
 		}

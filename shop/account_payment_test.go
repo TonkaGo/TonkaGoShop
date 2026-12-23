@@ -30,6 +30,7 @@ type hostFake struct {
 	mu        sync.Mutex
 	objects   []*bundle.Object
 	published map[int64]bool
+	drafts    map[int64]map[string]any // changes of published settings
 	mails     []site.EmailMessage
 }
 
@@ -70,7 +71,12 @@ func (h *hostFake) UpdateObject(ctx context.Context, _ bundle.Access, id int64, 
 					changes = append(changes, key)
 				}
 			}
-			object.Data, path = maps.Clone(data), object.Path
+			path = object.Path
+			if object.ClassKey == classSettings && h.published[id] {
+				h.drafts = map[int64]map[string]any{id: maps.Clone(data)}
+				continue
+			}
+			object.Data = maps.Clone(data)
 		}
 	}
 	h.mu.Unlock()
@@ -80,14 +86,31 @@ func (h *hostFake) UpdateObject(ctx context.Context, _ bundle.Access, id int64, 
 func (h *hostFake) CreateObject(_ context.Context, _ bundle.Access, object bundle.NewObject) (bundle.CreatedObject, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	folder := map[int64]string{1: ordersFolder, 2: customersFolder, 3: voucherFolder, 4: returnsFolder, 5: reviewsFolder, 6: productsFolder, 7: ledgerFolder}[*object.ParentID]
+	folder := map[int64]string{1: ordersFolder, 2: customersFolder, 3: voucherFolder, 4: returnsFolder, 5: reviewsFolder, 6: productsFolder, 7: ledgerFolder, 8: settingsFolder}[*object.ParentID]
 	created := &bundle.Object{ID: int64(100 + len(h.objects)), Key: object.Key, Path: folder + "/" + object.Key, ClassKey: object.ClassKey, Data: maps.Clone(object.Data)}
 	h.objects = append(h.objects, created)
+	h.published[created.ID] = object.Published
 	return bundle.CreatedObject{ID: created.ID}, nil
 }
 
+func (h *hostFake) PublishObject(ctx context.Context, _ bundle.Access, id int64) error {
+	h.mu.Lock()
+	path := ""
+	for _, object := range h.objects {
+		if object.ID == id {
+			path = object.Path
+			if draft := h.drafts[id]; draft != nil {
+				object.Data = draft
+			}
+		}
+	}
+	h.published[id] = true
+	h.mu.Unlock()
+	return afterChange(ctx, tonkago.HookEvent{Kind: "object", Action: "publish", ID: id, Path: path})
+}
+
 func (h *hostFake) EnsureFolder(_ context.Context, _ bundle.Access, path string) (int64, error) {
-	return map[string]int64{ordersFolder: 1, customersFolder: 2, voucherFolder: 3, returnsFolder: 4, reviewsFolder: 5, productsFolder: 6, ledgerFolder: 7}[path], nil
+	return map[string]int64{ordersFolder: 1, customersFolder: 2, voucherFolder: 3, returnsFolder: 4, reviewsFolder: 5, productsFolder: 6, ledgerFolder: 7, settingsFolder: 8}[path], nil
 }
 
 func (h *hostFake) SendMail(_ context.Context, message site.EmailMessage) (site.EmailReceipt, error) {

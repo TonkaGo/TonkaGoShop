@@ -3,6 +3,7 @@
 <script src="/b/shop/shop.js" defer></script>
 <section class="shop-section">
   <h1>{{ $.Doc.Translation.Translate "My account" "shop" }}</h1>
+  {{ if .Controller.Off }}<p>{{ $.Doc.Translation.Translate "This function is not available in this shop." "shop" }}</p>{{ else }}
   {{ if .Form.Flash }}<p class="shop-note" role="status">{{ .Form.Flash }}</p>{{ end }}
   {{ if .Controller.Account }}
   {{ $fill := .Controller.Fill }}{{ if .Form.Errors }}{{ $fill = .Controller.NoFill }}{{ end }}
@@ -50,6 +51,7 @@
     <input type="hidden" name="_csrf" value="{{ .Form.Token }}">
     <label class="shop-field"><span>{{ $.Doc.Translation.Translate "Email" "shop" }}</span><input type="email" name="email" value="{{ .Form.Values.Get "email" }}" required maxlength="254" autocomplete="email">{{ with index .Form.Errors "email" }}<span class="shop-error" role="alert">{{ . }}</span>{{ end }}</label>
     <button type="submit" name="action" value="link" class="shop-button" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Send link" "shop" }}</button></form>
+  {{ end }}
   {{ end }}
 </section>
 {{ end }}

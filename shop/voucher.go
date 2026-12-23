@@ -60,7 +60,7 @@ func formatVoucher(text string) string {
 // cannot pay in the currency today.
 func usableVoucher(ctx context.Context, objects site.ObjectReader, text, currency string) (voucher *site.Object, balance int64, err error) {
 	code := formatVoucher(text)
-	if code == "" {
+	if code == "" || !FeatureEnabled(FeatureVouchers) {
 		return nil, 0, nil
 	}
 	found, err := storedObjects(ctx, objects, classVoucher, "code", code)

@@ -38,7 +38,7 @@ type Account struct {
 func accountOf(flows map[string]site.FlowObject) *Account {
 	flow, ok := flows[accountFlow]
 	email := stringField(flow.Data, "email", "")
-	if !ok || email == "" || !strings.HasPrefix(flow.Path, customersFolder+"/") || boolField(flow.Data, "login_blocked", false) {
+	if !ok || !FeatureEnabled(FeatureCustomers) || email == "" || !strings.HasPrefix(flow.Path, customersFolder+"/") || boolField(flow.Data, "login_blocked", false) {
 		return nil
 	}
 	name := stringField(flow.Data, "name", "")

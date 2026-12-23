@@ -3,6 +3,7 @@
 <script src="/b/shop/shop.js" defer></script>
 <section class="shop-section">
   <h1>{{ .Doc.Translation.T "shop.rental.title" }}</h1>
+  {{ if .Controller.Off }}<p>{{ $.Doc.Translation.Translate "This function is not available in this shop." "shop" }}</p>{{ else }}
   {{ if .Form.Flash }}<p class="shop-note" role="status">{{ .Form.Flash }}</p>{{ end }}
 
   {{ if .Controller.Product }}
@@ -46,6 +47,7 @@
   {{ else }}
     <p>{{ if .Controller.ProductSlug }}{{ $.Doc.Translation.Translate "Product not found." "shop" }}{{ else }}{{ $.Doc.Translation.Translate "Choose a rental product in the catalog." "shop" }}{{ end }}</p>
     {{ with .Controller.Links }}<p><a class="shop-button" href="{{ .Catalog }}">{{ $.Doc.Translation.Translate "Go to the catalog" "shop" }}</a></p>{{ end }}
+  {{ end }}
   {{ end }}
 </section>
 {{ end }}

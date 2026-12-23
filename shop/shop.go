@@ -36,14 +36,14 @@ const (
 // tonkago.WithDocumentFormController).
 func Registrations() []site.Registration {
 	return []site.Registration{
-		{Template: templateCatalog, Controller: catalogPage},
-		{Template: templateProduct, Controller: productPage, Form: localizedForm(addForm)},
-		{Template: templateCheckout, Controller: checkoutPage, Form: localizedForm(checkoutForm)},
-		{Template: templateCart, Controller: cartPage, Form: localizedForm(cartForm)},
-		{Template: templateConfirm, Controller: confirmPage, Form: localizedForm(confirmForm)},
-		{Template: templateInvoice, Controller: invoicePage},
-		{Template: templateAccount, Controller: accountPage, Form: localizedForm(accountForm)},
-		{Template: templateRental, Controller: rentalPage, Form: localizedForm(reservationForm)},
+		{Template: templateCatalog, Controller: withFeatures("", catalogPage)},
+		{Template: templateProduct, Controller: withFeatures("", productPage), Form: localizedForm(addForm)},
+		{Template: templateCheckout, Controller: withFeatures("", checkoutPage), Form: localizedForm(checkoutForm)},
+		{Template: templateCart, Controller: withFeatures("", cartPage), Form: localizedForm(cartForm)},
+		{Template: templateConfirm, Controller: withFeatures("", confirmPage), Form: localizedForm(confirmForm)},
+		{Template: templateInvoice, Controller: withFeatures("", invoicePage)},
+		{Template: templateAccount, Controller: withFeatures(FeatureCustomers, accountPage), Form: localizedForm(onlyWith(FeatureCustomers, "email", accountForm))},
+		{Template: templateRental, Controller: withFeatures(FeatureRental, rentalPage), Form: localizedForm(onlyWith(FeatureRental, "product", reservationForm))},
 	}
 }
 
@@ -452,6 +452,9 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 // deliveryCountries are the destinations of the shipping methods, or all
 // countries when one of them has no limit.
 func deliveryCountries(objects site.ObjectReader) []string {
+	if !FeatureEnabled(FeatureShipping) {
+		return shopCountryList()
+	}
 	known := map[string]bool{shopCountry(): true}
 	methods := loadShippingMethods(objects)
 	for _, method := range methods {
@@ -1151,7 +1154,8 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 	}
 	undoStock := func() {}
 	if currentStore() != nil {
-		undoStock, err = reserveStock(ctx, request.Objects, input.Cart.Positions)
+		var booked map[string]int64
+		booked, undoStock, err = reserveStock(ctx, request.Objects, input.Cart.Positions)
 		var short *shortageError
 		if goerrors.As(err, &short) {
 			undoRedemption()
@@ -1167,6 +1171,7 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 		}
 		input.Date = currentDay()
 		orderData["number"], orderData["order_date"], orderData["stock_booked"] = input.Number, input.Date, true
+		orderData["stock_rows"] = stockRows(booked)
 	}
 	undoVoucher := func() {}
 	if input.VoucherAmount > 0 {

@@ -2078,12 +2078,56 @@
       el("#latest").innerHTML = s.latest.length ? tableHead([t("Order"), t("Name"), t("Total"), t("Status")]) + s.latest.map(function (o) {
         return '<tr><td><a href="/admin/plugins/shop/orders/' + Number(o.id) + '">' + esc(o.number) + "</a></td><td>" + esc(o.name) + "</td><td>" + esc(o.total) + "</td><td>" + statusBadge(o.status) + "</td></tr>";
       }).join("") + "</tbody></table>" : '<p class="muted">' + esc(t("No orders yet.")) + "</p>";
-      el("#low-stock").innerHTML = s.low_stock.length ? tableHead([t("Product"), t("Available")]) + s.low_stock.map(function (p) {
+      if (el("#low-stock")) el("#low-stock").innerHTML = s.low_stock.length ? tableHead([t("Product"), t("Available")]) + s.low_stock.map(function (p) {
         return "<tr><td>" + esc(p.title) + '</td><td class="stock-low">' + esc(p.available) + "</td></tr>";
       }).join("") + "</tbody></table>" : '<p class="muted">' + esc(t("All products are in stock.")) + "</p>";
     }).catch(function (e) {
       el("#figures").textContent = "";
       notice(t("Could not load the overview: {error}", { error: e.message }), "error");
+    });
+  }
+
+  // Switches for the parts of the shop. The page loads again after saving,
+  // because the tabs change with it.
+  function initFeatures() {
+    var list = el("#feature-list"), save = el("#features-save"), rows = [];
+    function boxes() { return Array.prototype.slice.call(list.querySelectorAll("input")); }
+    function show(answer) {
+      rows = answer.features;
+      list.innerHTML = rows.map(function (f) {
+        return '<label class="shop-feature"><input type="checkbox" role="switch" name="' + esc(f.key) + '"' + (f.enabled ? " checked" : "") + '><span class="material-symbol" aria-hidden="true">' + esc(f.icon) + "</span><span><strong>" + esc(f.label) + '</strong><span class="muted">' + esc(f.hint) + "</span></span></label>";
+      }).join("");
+      save.disabled = false;
+    }
+    document.querySelectorAll("[data-preset]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var preset = btn.getAttribute("data-preset");
+        boxes().forEach(function (box, i) { box.checked = preset === "all" || rows[i][preset]; });
+        notice(t("Not saved yet. Check the selection and choose Save."), "info");
+      });
+    });
+    el("#features").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var states = {};
+      boxes().forEach(function (box) { states[box.name] = box.checked; });
+      save.disabled = true;
+      shopApi("features", { features: states }).then(function () {
+        location.hash = "saved";
+        location.reload();
+      }).catch(function (e) {
+        save.disabled = false;
+        notice(t("Saving failed: {error}", { error: e.message }), "error");
+      });
+    });
+    shopApi("features").then(function (answer) {
+      show(answer);
+      if (location.hash === "#saved") {
+        history.replaceState(null, "", location.pathname);
+        notice(t("Saved."), "success");
+      }
+    }).catch(function (e) {
+      list.textContent = "";
+      notice(e.message, "error");
     });
   }
 
@@ -2386,6 +2430,7 @@
     if (el("[data-redemptions]")) initRedemptions();
     if (el("#overview")) initOverview();
     if (el("#setup")) initSetup();
+    if (el("#features")) initFeatures();
   }).catch(function (e) {
     notice(t("Could not load the session: {error}", { error: e.message }), "error");
   });

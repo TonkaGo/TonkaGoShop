@@ -23,9 +23,16 @@ database of its own.
 | **Prices** | several currencies with exchange rates, discounts by quantity, period or code, limited number of redemptions per code |
 | **Shipping** | weight steps, destination countries, prices per country, pickup |
 | **Rental** | daily and weekly prices, availability, reservation requests that you confirm |
-| **Administration** | its own menu entry **Shop** with products, orders, reservations, returns, reviews, customers, discounts, gift vouchers, shipping, payments, taxes, currencies and company |
+| **Administration** | its own menu entry **Shop** with products, orders, reservations, returns, reviews, customers, discounts, gift vouchers, shipping, payments, taxes, currencies, company and features |
 
 All details: [docs/features.md](docs/features.md).
+
+### Small and large shops
+
+**Shop > Features** switches parts of the shop on and off. Choose **Small shop** for
+stock, shipping and taxes only, or select each feature yourself. What is off is
+missing in the navigation, in the tabs and on the website. The data stays.
+This needs the right `shop.manage`.
 
 ## Install
 

@@ -12,6 +12,7 @@ values of the templates, [roadmap](roadmap.md) the plans.
 | Catalog, prices, currencies, tax | `shop/catalog.go`, `shop/pricing.go`, `shop/currency.go`, `shop/tax.go` |
 | Signed cart and order links | `shop/cart.go` |
 | Stock, order numbers | `shop/stock.go` |
+| Features to switch on and off | `shop/features.go`, page `admin/templates/features.html` |
 | Status mails, overview figures | `shop/orders.go` |
 | Changes to an order under its lock | `shop/order_change.go` |
 | Payment service interface | `shop/gateway.go`, [guide](payment.md) |
@@ -34,6 +35,10 @@ values of the templates, [roadmap](roadmap.md) the plans.
   unknown addresses.
 - One instance holds one shop lock at a time. Do not nest locks, and do not call a
   payment service or send mail under one. Hooks use `runAfterUnlock`.
+- A feature that is off is closed on the server, not only hidden: use `FeatureEnabled`
+  where data is read, and `withFeatures` or `onlyWith` for a page or form. A new admin
+  page of a feature goes into its `Sections`, the navigation follows.
+- An order remembers its booked stock rows in `stock_rows`. Only these are returned.
 - The setup needs an administrator. It adds what is missing and changes nothing else.
 - **Shop > Setup** shows the class status and total number of stored shop objects above the page list. On narrow screens, scroll the table sideways to see more languages.
 - Objects and classes belong to the operator. The shop does not delete them.

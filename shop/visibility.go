@@ -19,8 +19,12 @@ import "strings"
 // guessing its slug.
 
 // productVisibleFor reports whether a product may be shown to a
-// shopper identified by destination country, e-mail and group.
+// shopper identified by destination country, e-mail and group. Products of
+// a feature that is switched off do not exist for visitors.
 func productVisibleFor(data map[string]any, country, email, group string) bool {
+	if !soldType(data) {
+		return false
+	}
 	if len(countryListField(data, "countries")) > 0 {
 		if !countryInList(countryListField(data, "countries"), country) {
 			return false

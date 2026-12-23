@@ -31,11 +31,11 @@
     <aside class="shop-summary">
       <dl><div class="is-total"><dt>{{ $.Doc.Translation.Translate "Subtotal" "shop" }}</dt><dd>{{ .Controller.Cart.TotalFormat }}</dd></div>{{ range .Controller.TaxLines }}<div class="shop-muted"><dt>{{ $.Doc.Translation.Translate "incl. {rate} % VAT" "shop" (dict "rate" .Rate) }}</dt><dd>{{ .Format }}</dd></div>{{ end }}</dl>
       {{ if .Controller.Cart.NeedsShipping }}<p class="shop-muted">{{ $.Doc.Translation.Translate "Shipping is added at the checkout." "shop" }}</p>{{ end }}
-      <form method="post" class="shop-code">
+      {{ if .Controller.Features.discounts }}<form method="post" class="shop-code">
         <input type="hidden" name="_csrf" value="{{ .Form.Token }}"><input type="hidden" name="cart" value="{{ .Controller.Cart.Token }}"><input type="hidden" name="action" value="code">
         <label class="shop-field"><span>{{ $.Doc.Translation.Translate "Discount code" "shop" }}</span><input name="code" maxlength="50" autocomplete="off" value="{{ .Controller.Code }}"></label>
         <button type="submit" class="shop-button is-quiet" {{ if .Form.Preview }}disabled{{ end }}>{{ $.Doc.Translation.Translate "Redeem" "shop" }}</button>
-      </form>
+      </form>{{ end }}
       <a class="shop-button is-wide" href="{{ .Controller.CheckoutURL }}">{{ $.Doc.Translation.Translate "Go to checkout" "shop" }}</a>
       <p><a href="{{ .Controller.Links.Catalog }}">{{ $.Doc.Translation.Translate "Continue shopping" "shop" }}</a></p>
       <form method="post"><input type="hidden" name="_csrf" value="{{ .Form.Token }}"><input type="hidden" name="cart" value="{{ .Controller.Cart.Token }}"><input type="hidden" name="action" value="clear">

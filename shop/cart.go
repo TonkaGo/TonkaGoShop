@@ -254,6 +254,7 @@ func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, cod
 	if len(lines) == 0 {
 		return view, nil
 	}
+	shipping := FeatureEnabled(FeatureShipping)
 	discounts := loadDiscounts(objects)
 	rates := exchangeRates(objects)
 	levels, err := loadStock(context.Background(), objects)
@@ -316,7 +317,7 @@ func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, cod
 		position.Available, position.Limited = levels.available(line.Product, product.Data)
 		position.Short = position.Limited && position.Available < int64(line.Quantity)
 		view.Short = view.Short || position.Short
-		view.NeedsShipping = view.NeedsShipping || !position.NoShipping
+		view.NeedsShipping = view.NeedsShipping || !position.NoShipping && shipping
 		view.Count += line.Quantity
 		for _, step := range applied {
 			steps[step] = true

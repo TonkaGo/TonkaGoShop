@@ -41,6 +41,9 @@ func stars(rating int) string {
 
 func productReviews(ctx context.Context, objects site.ObjectReader, slug string) ([]ReviewView, Rating) {
 	views, total := []ReviewView{}, 0
+	if !FeatureEnabled(FeatureReviews) {
+		return views, Rating{}
+	}
 	page, err := objects.List(ctx, site.ObjectFilter{
 		ClassKey: classReview, PerPage: 100, Fields: []site.ObjectCondition{{Field: "product", Value: slug}},
 	})
@@ -69,7 +72,7 @@ func productReviews(ctx context.Context, objects site.ObjectReader, slug string)
 // mayReview reports whether the account bought the product and has not
 // rated it yet.
 func mayReview(ctx context.Context, objects site.ObjectReader, account *Account, slug string) (bool, error) {
-	if account == nil {
+	if account == nil || !FeatureEnabled(FeatureReviews) {
 		return false, nil
 	}
 	written, err := storedObjects(ctx, objects, classReview, "email", account.Email)

@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/TonkaGo/TonkaGoShop/shop"
 )
 
 var templateTextPattern = regexp.MustCompile(`\{\{-?\s*t\s+("(?:[^"\\]|\\.)*")`)
@@ -36,6 +38,9 @@ func TestAdminTextsTranslated(t *testing.T) {
 			}
 			texts = append(texts, text)
 		}
+	}
+	for _, feature := range shop.Features() {
+		texts = append(texts, feature.Label, feature.Hint)
 	}
 	for _, text := range texts {
 		row := adminLabels[text]
