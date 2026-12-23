@@ -1,3 +1,7 @@
+## v0.2.0-beta.12
+
+- Update the Go networking and cryptography dependencies. No data migration is required.
+
 ## v0.2.0-beta.11
 
 - Brick **Shop product list**: the maximum counts the products shown. Before, variants counted as well, so the list was too short or empty. A category includes the categories below it, and shops with more than 100 products and variants show all of them.
