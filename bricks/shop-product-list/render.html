@@ -1,27 +1,29 @@
-{{ $limit := 100 }}
-{{ if .limit }}{{ $limit = .limit }}{{ end }}
-{{ $opts := dict "per_page" $limit "order" "title asc" }}
-{{ $category := "" }}{{ $categoryID := "" }}
-{{ if .category }}{{ $category = print .category }}{{ with .Doc.Object.ByPath (print "/shop-kategorien/" .category) }}{{ $categoryID = print .ID }}{{ end }}{{ end }}
-{{ $products := .Doc.Object.List "shop_product" $opts }}
 {{ $page := .Action.Links.Product }}
+{{/* A category includes the categories below it, as in the catalog. */}}
+{{ $wanted := "" }}
+{{ if .category }}{{ $key := print .category }}{{ $wanted = print "|" $key "|" }}
+  {{ range (.Doc.Object.List "shop_category" (dict "per_page" 100)).Items }}{{ if contains (print .Path "/") (print "/" $key "/") }}{{ $wanted = print $wanted .ID "|" .Key "|" }}{{ end }}{{ end }}
+{{ end }}
+{{/* The limit counts the products shown, not the variants and hidden products between them. */}}
+{{ $limit := print .limit }}{{ $shown := "" }}{{ $done := not $page }}
 <link rel="stylesheet" href="/b/shop/shop.css">
 <div class="tonkago-shop-product-list shop-inline">
   {{ if or .heading .editmode }}<h2>{{ .Doc.Editable.Input "heading" (dict "placeholder" "Products") }}</h2>{{ end }}
   {{ if or .intro .editmode }}<div>{{ .Doc.Editable.Wysiwyg "intro" }}</div>{{ end }}
-  {{ if and $products.Items $page }}
-    <ul class="shop-grid">
+  <ul class="shop-grid">
+    {{ range $number := slice 1 2 3 4 5 6 7 8 9 10 }}{{ if not $done }}
+      {{ $products := $.Doc.Object.List "shop_product" (dict "per_page" 100 "page" $number "order" "title asc") }}
       {{ range $products.Items }}
         {{/* Same rule as the catalog: no variants (they lie below their product) and no
              products for single customers, groups or countries. */}}
-        {{ if and (eq .Path (print "/shop/" .Key)) (not .Data.countries) (or (not .Data.visible_target) (eq .Data.visible_target "all")) }}
-          {{ $show := not $category }}
-          {{ if $category }}{{ range .Data.categories }}{{ $ref := print . }}{{ if contains $ref "map[" }}{{ $ref = print .id }}{{ end }}{{ if or (eq $ref $category) (eq $ref $categoryID) }}{{ $show = true }}{{ end }}{{ end }}{{ end }}
-          {{ if $show }}<li class="shop-card is-text"><a href="{{ $page }}?product={{ .Key }}"><strong>{{ .Localized "title" }}</strong>{{ with .Localized "teaser" }}<span class="shop-muted">{{ . }}</span>{{ end }}</a></li>{{ end }}
+        {{ if and (not $done) (eq .Path (print "/shop/" .Key)) (not .Data.countries) (or (not .Data.visible_target) (eq .Data.visible_target "all")) }}
+          {{ $show := not $wanted }}
+          {{ if $wanted }}{{ range .Data.categories }}{{ $ref := print . }}{{ if contains $ref "map[" }}{{ $ref = print .id }}{{ end }}{{ if contains $wanted (print "|" $ref "|") }}{{ $show = true }}{{ end }}{{ end }}{{ end }}
+          {{ if $show }}{{ $shown = print $shown "x" }}{{ $done = eq (print (len $shown)) $limit }}<li class="shop-card is-text"><a href="{{ $page }}?product={{ .Key }}"><strong>{{ .Localized "title" }}</strong>{{ with .Localized "teaser" }}<span class="shop-muted">{{ . }}</span>{{ end }}</a></li>{{ end }}
         {{ end }}
       {{ end }}
-    </ul>
-  {{ else }}
-    <p class="tonkago-empty">{{ .Doc.Translation.Translate "No products available yet." "shop" }}</p>
-  {{ end }}
+      {{ if lt (len $products.Items) 100 }}{{ $done = true }}{{ end }}
+    {{ end }}{{ end }}
+  </ul>
+  {{ if not $shown }}<p class="tonkago-empty">{{ .Doc.Translation.Translate "No products available yet." "shop" }}</p>{{ end }}
 </div>

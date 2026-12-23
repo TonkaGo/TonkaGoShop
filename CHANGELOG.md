@@ -1,3 +1,7 @@
+## v0.2.0-beta.11
+
+- Brick **Shop product list**: the maximum counts the products shown. Before, variants counted as well, so the list was too short or empty. A category includes the categories below it, and shops with more than 100 products and variants show all of them.
+
 ## v0.2.0-beta.10
 
 - New vouchers, discounts, shipping methods, payment methods, currencies and taxes go into their folder from the setup. Before, they appeared at the top of the object tree.

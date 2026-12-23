@@ -17,7 +17,7 @@ import (
 )
 
 // Version of the bundle, shown in the Studio.
-const Version = "0.2.0-beta.10"
+const Version = "0.2.0-beta.11"
 
 const (
 	adminRoute       = "/admin/plugins/shop"
