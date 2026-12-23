@@ -58,6 +58,7 @@
         </select>{{ with index $.Form.Errors "billing_country" }}<span class="shop-error" id="error-billing_country">{{ . }}</span>{{ end }}{{ with index $.Form.Errors "billing_address" }}<span class="shop-error" id="error-billing_address">{{ . }}</span>{{ end }}</label>
       </details>
       <div data-shop-part="methods">
+      {{ with .Controller.Unavailable }}<p class="shop-note is-error" role="alert">{{ . }}</p>{{ end }}
       {{ if .Controller.ShippingMethods }}
       <fieldset class="shop-box"><legend>{{ $.Doc.Translation.Translate "Shipping method" "shop" }}</legend>
         {{ range .Controller.ShippingMethods }}<label class="shop-choice"><input type="radio" name="shipping" value="{{ .Key }}" data-shop-refresh{{ if eq .Key $.Controller.Shipping.Key }} checked{{ end }}><span><strong>{{ .Title }}</strong>{{ if .Delivery }}<small>{{ .Delivery }}</small>{{ end }}</span><b>{{ if eq .Fee 0 }}{{ $.Doc.Translation.Translate "free" "shop" }}{{ else }}{{ .FeeFormat }}{{ end }}</b></label>{{ end }}

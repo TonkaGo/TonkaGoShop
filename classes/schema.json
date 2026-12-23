@@ -580,6 +580,16 @@
             "name": "ordered_at",
             "type": "number",
             "title": "Ordered at (Unix time)"
+          },
+          {
+            "name": "location",
+            "type": "input",
+            "title": "Location (id)"
+          },
+          {
+            "name": "location_title",
+            "type": "input",
+            "title": "Location"
           }
         ]
       }
@@ -1403,6 +1413,128 @@
             "name": "currencies",
             "type": "checkbox",
             "title": "Several currencies"
+          },
+          {
+            "name": "locations",
+            "type": "checkbox",
+            "title": "Several locations"
+          }
+        ]
+      }
+    },
+    {
+      "key": "shop_location",
+      "name": "ShopLocation",
+      "group_name": "Shop",
+      "icon": "location_on",
+      "definition": {
+        "fields": [
+          {
+            "name": "title",
+            "type": "input",
+            "title": "Title",
+            "required": true
+          },
+          {
+            "name": "countries",
+            "type": "countries",
+            "title": "Delivery area"
+          },
+          {
+            "name": "main",
+            "type": "checkbox",
+            "title": "Main location"
+          },
+          {
+            "name": "pickup",
+            "type": "checkbox",
+            "title": "Pickup"
+          },
+          {
+            "name": "info",
+            "type": "textarea",
+            "title": "Opening hours"
+          },
+          {
+            "name": "order_email",
+            "type": "email",
+            "title": "Email for orders"
+          },
+          {
+            "name": "company",
+            "type": "input",
+            "title": "Company"
+          },
+          {
+            "name": "address_street",
+            "type": "input",
+            "title": "Street",
+            "width": "half"
+          },
+          {
+            "name": "address_house_number",
+            "type": "input",
+            "title": "Number",
+            "width": "half"
+          },
+          {
+            "name": "address_postal_box",
+            "type": "input",
+            "title": "PO box",
+            "width": "half"
+          },
+          {
+            "name": "address_zip",
+            "type": "input",
+            "title": "Postal code",
+            "width": "half"
+          },
+          {
+            "name": "address_city",
+            "type": "input",
+            "title": "City",
+            "width": "half"
+          },
+          {
+            "name": "address_country",
+            "type": "country",
+            "title": "Country",
+            "width": "half"
+          },
+          {
+            "name": "vat_number",
+            "type": "input",
+            "title": "VAT number"
+          },
+          {
+            "name": "email",
+            "type": "email",
+            "title": "Email"
+          },
+          {
+            "name": "phone",
+            "type": "input",
+            "title": "Phone"
+          },
+          {
+            "name": "iban",
+            "type": "input",
+            "title": "IBAN"
+          },
+          {
+            "name": "terms",
+            "type": "textarea",
+            "title": "Payment terms"
+          },
+          {
+            "name": "sort",
+            "type": "number",
+            "title": "Sort order"
+          },
+          {
+            "name": "active",
+            "type": "checkbox",
+            "title": "Active"
           }
         ]
       }

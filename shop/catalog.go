@@ -198,6 +198,7 @@ func catalogDataVisible(objects site.ObjectReader, activeCategory, currency, cou
 	if err != nil {
 		slog.Warn("shop stock is not readable", "error", err)
 	}
+	locations := loadLocations(context.Background(), objects)
 	discounts := loadDiscounts(objects)
 	views := make([]ProductView, 0, len(products))
 	byPath := map[string]int{}
@@ -218,7 +219,7 @@ func catalogDataVisible(objects site.ObjectReader, activeCategory, currency, cou
 			Object: object, Price: catalogPrice(object.Data, currency, rates, discounts, email, group),
 			Type: stringField(object.Data, "product_type", ""),
 		}
-		view.Available, view.Limited = levels.available(strings.TrimPrefix(object.Path, productsFolder+"/"), object.Data)
+		view.Available, view.Limited = levels.best(locations, country, strings.TrimPrefix(object.Path, productsFolder+"/"), object.Data)
 		if view.Type == typeRental {
 			view.Limited = false // the calendar decides
 			view.Price = rentalPriceView(object.Data, currency, rates)
@@ -234,7 +235,7 @@ func catalogDataVisible(objects site.ObjectReader, activeCategory, currency, cou
 		}
 		view := &views[index]
 		price := catalogPrice(object.Data, currency, rates, discounts, email, group)
-		left, limited := levels.available(strings.TrimPrefix(object.Path, productsFolder+"/"), object.Data)
+		left, limited := levels.best(locations, country, strings.TrimPrefix(object.Path, productsFolder+"/"), object.Data)
 		if len(view.Variants) == 0 {
 			view.Price, view.Available, view.Limited = price, left, limited
 		} else {

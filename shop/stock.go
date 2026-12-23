@@ -93,16 +93,32 @@ type stockRow struct {
 	base, sold int64
 }
 
+// maxNamedRows is where one query for all rows gets cheaper than one each.
+const maxNamedRows = 100
+
 // stockLevels are the sold pieces by product.
 type stockLevels map[string]stockRow
 
-func loadStock(ctx context.Context, objects site.ObjectReader) (stockLevels, error) {
-	rows, err := storedObjects(ctx, objects, classLedger, "kind", ledgerStock)
-	if err != nil {
-		return nil, fmt.Errorf("read shop stock: %w", err)
+// loadStock reads the named rows, or all without a name. A shop has one row
+// per product and location, so a page for a few products names them.
+func loadStock(ctx context.Context, objects site.ObjectReader, names ...string) (stockLevels, error) {
+	field, values := "name", names
+	if len(names) == 0 || len(names) > maxNamedRows {
+		field, values = "kind", []string{ledgerStock}
+	}
+	rows := []site.Object{}
+	for _, value := range values {
+		found, err := storedObjects(ctx, objects, classLedger, field, value)
+		if err != nil {
+			return nil, fmt.Errorf("read shop stock: %w", err)
+		}
+		rows = append(rows, found...)
 	}
 	levels := stockLevels{}
 	for _, row := range rows {
+		if stringField(row.Data, "kind", "") != ledgerStock {
+			continue // a counter or order can have the same name
+		}
 		base, _ := wholeField(row.Data, "base")
 		sold, _ := wholeField(row.Data, "value")
 		levels[stringField(row.Data, "name", "")] = stockRow{id: row.ID, base: base, sold: sold}
@@ -150,27 +166,39 @@ const stockLock = "stock"
 
 // reserveStock books the positions of an order. Checking and booking
 // happen under one lock, so two orders cannot get the same last piece.
+// With several places, the first one that has everything gets the order.
 // booked names the changed rows with their pieces; undo returns them when
 // the order cannot be stored.
-func reserveStock(ctx context.Context, objects site.FormObjects, positions []CartPosition) (booked map[string]int64, undo func(), err error) {
+func reserveStock(ctx context.Context, objects site.FormObjects, positions []CartPosition, places []Location) (place *Location, booked map[string]int64, undo func(), err error) {
 	undo = func() {}
 	limited := slices.DeleteFunc(slices.Clone(positions), func(position CartPosition) bool { return !position.Limited })
 	if len(limited) == 0 {
-		return nil, undo, nil
+		if len(places) > 0 {
+			place = &places[0]
+		}
+		return place, nil, undo, nil
 	}
 	unlock, err := lockStore(ctx, stockLock)
 	if err != nil {
-		return nil, undo, err
+		return nil, nil, undo, err
 	}
 	defer unlock()
-	levels, err := loadStock(ctx, objects)
-	if err != nil {
-		return nil, undo, err
-	}
+	names := []string{}
 	for _, position := range limited {
-		if left, _ := levels.available(position.Product, position.data); left < int64(position.Quantity) {
-			return nil, undo, &shortageError{title: position.Title, left: left}
+		names = append(names, rowNames(places, position.Product)...)
+	}
+	levels, err := loadStock(ctx, objects, names...)
+	if err != nil {
+		return nil, nil, undo, err
+	}
+	stock := Location{Main: true} // a shop without locations
+	if len(places) > 0 {
+		if place, err = levels.choose(places, limited); err != nil {
+			return nil, nil, undo, err
 		}
+		stock = *place
+	} else if _, err = levels.choose([]Location{stock}, limited); err != nil {
+		return nil, nil, undo, err
 	}
 	booked = map[string]int64{}
 	undo = func() {
@@ -179,12 +207,13 @@ func reserveStock(ctx context.Context, objects site.FormObjects, positions []Car
 		}
 	}
 	for _, position := range limited {
-		stock, _ := productStock(position.data)
-		row, exists := levels[position.Product]
-		if row.base != stock {
-			row.base, row.sold = stock, 0
+		name := stock.row(position.Product)
+		row, exists := levels[name]
+		// A new number in the product starts the count of its stock again.
+		if entered, _ := productStock(position.data); stock.Main && row.base != entered {
+			row.base, row.sold = entered, 0
 		}
-		data := ledgerData(ledgerStock, position.Product, row.base, row.sold+int64(position.Quantity))
+		data := ledgerData(ledgerStock, name, row.base, row.sold+int64(position.Quantity))
 		writer := formLedger{objects}
 		if exists {
 			err = writer.updateRow(ctx, row.id, data)
@@ -195,11 +224,11 @@ func reserveStock(ctx context.Context, objects site.FormObjects, positions []Car
 			if undoErr := returnLocked(context.WithoutCancel(ctx), objects, writer, booked); undoErr != nil {
 				slog.ErrorContext(ctx, "shop stock was not returned", "error", undoErr)
 			}
-			return nil, func() {}, fmt.Errorf("book shop stock: %w", err)
+			return nil, nil, func() {}, fmt.Errorf("book shop stock: %w", err)
 		}
-		booked[position.Product] = int64(position.Quantity)
+		booked[name] = int64(position.Quantity)
 	}
-	return booked, undo, nil
+	return place, booked, undo, nil
 }
 
 // returnStock gives sold pieces back.
@@ -216,7 +245,10 @@ func returnStock(ctx context.Context, objects site.ObjectReader, writer ledgerWr
 }
 
 func returnLocked(ctx context.Context, objects site.ObjectReader, writer ledgerWriter, pieces map[string]int64) error {
-	levels, err := loadStock(ctx, objects)
+	if len(pieces) == 0 {
+		return nil
+	}
+	levels, err := loadStock(ctx, objects, slices.Collect(maps.Keys(pieces))...)
 	if err != nil {
 		return err
 	}
@@ -288,6 +320,12 @@ func bookedPieces(order map[string]any) map[string]int64 {
 // SetAvailable sets what can be sold of a product, without a new version
 // of the product itself.
 func SetAvailable(ctx context.Context, slug string, available int64) error {
+	return SetAvailableAt(ctx, slug, 0, available)
+}
+
+// SetAvailableAt sets the stock of a product at one location; 0 is the stock
+// of a shop without locations.
+func SetAvailableAt(ctx context.Context, slug string, locationID, available int64) error {
 	store, ok := currentStore().(*hostStore)
 	if !ok || available < 0 {
 		return errors.New("shop: stock is not available")
@@ -303,17 +341,29 @@ func SetAvailable(ctx context.Context, slug string, available int64) error {
 	if !limited {
 		return bundle.ErrInvalid
 	}
+	location := Location{Main: true}
+	if locationID != 0 {
+		locations := loadLocations(ctx, companyReader{store})
+		index := slices.IndexFunc(locations, func(location Location) bool { return location.ID == locationID })
+		if index < 0 {
+			return bundle.ErrNotFound
+		}
+		location = locations[index]
+	}
 	unlock, err := store.Lock(ctx, stockLock)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	levels, err := loadStock(ctx, nil)
+	levels, err := loadStock(ctx, nil, location.row(slug))
 	if err != nil {
 		return err
 	}
 	data := ledgerData(ledgerStock, slug, stock, stock-available)
-	if row, ok := levels[slug]; ok {
+	if !location.Main {
+		data = ledgerData(ledgerStock, location.row(slug), available, 0)
+	}
+	if row, ok := levels[location.row(slug)]; ok {
 		return store.updateRow(ctx, row.id, data)
 	}
 	return store.createRow(ctx, data)
@@ -329,12 +379,19 @@ func StockLevels(ctx context.Context) ([]StockLevel, error) {
 	if err != nil {
 		return nil, err
 	}
-	list, titles := []StockLevel{}, map[string]string{}
+	list, titles, locations := []StockLevel{}, map[string]string{}, loadLocations(ctx, companyReader{store})
 	err = store.eachObject(ctx, classProduct, true, func(object site.Object) {
 		slug := strings.TrimPrefix(object.Path, productsFolder+"/")
 		entry := StockLevel{Product: slug, Title: anyTitle(object)}
 		entry.Stock, entry.Limited = productStock(object.Data)
-		entry.Available, _ = levels.available(slug, object.Data)
+		if len(locations) == 0 {
+			entry.Available, _ = levels.available(slug, object.Data)
+		}
+		for _, location := range locations {
+			left, _ := levels.at(location, slug, object.Data)
+			entry.Available += left
+			entry.Locations = append(entry.Locations, LocationStock{ID: location.ID, Title: location.Title, Available: left})
+		}
 		titles[slug] = entry.Title
 		list = append(list, entry)
 	})
@@ -357,6 +414,15 @@ type StockLevel struct {
 	Title     string `json:"title"`
 	Limited   bool   `json:"limited"`
 	Stock     int64  `json:"stock"`
+	Available int64  `json:"available"`
+	// Locations splits Available in a shop with several locations.
+	Locations []LocationStock `json:"locations,omitempty"`
+}
+
+// LocationStock is what one location has of a product.
+type LocationStock struct {
+	ID        int64  `json:"id"`
+	Title     string `json:"title"`
 	Available int64  `json:"available"`
 }
 

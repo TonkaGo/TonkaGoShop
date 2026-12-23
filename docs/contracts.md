@@ -13,8 +13,8 @@ Prices combine an `int64` amount in minor units (for example, cents) with a curr
 ## All pages: features
 
 `.Controller.Features` holds the switches of **Shop > Features** as `map[string]bool` with the keys
-`stock`, `shipping`, `taxes`, `discounts`, `vouchers`, `customers`, `reviews`, `returns`, `rental` and
-`currencies`. `.Controller.Off` is true on a page whose feature is off; the page then answers with 404
+`stock`, `shipping`, `taxes`, `discounts`, `vouchers`, `customers`, `reviews`, `returns`, `rental`,
+`currencies` and `locations`. `.Controller.Off` is true on a page whose feature is off; the page then answers with 404
 and has no other values. `.Links` leaves out the addresses of pages that are off.
 
 ```html
@@ -89,6 +89,12 @@ Form POST against `checkoutForm` (CSRF of the pipeline. `product`, `quantity`, `
 | `.Controller.Countries` / `.PaymentMethods` / `.TotalAmount` / `.TaxLines` | | Destinations, payment methods, total with shipping, tax |
 | `.Controller.PaymentLabel` / `.Controller.PaymentKey` | `string` | Active provider (default: invoice/`invoice`) |
 | `.Controller.Currency` | `string` | Currency |
+
+In a shop with several locations, each pickup in `.Controller.ShippingMethods` stands for one
+location: `.Key` ends with `@` and its id, `.Location` is the id and `.Address` the address.
+`.Controller.Unavailable` is a sentence when no location has all items for the chosen method.
+Show it, because the order would be refused. `.Controller.View.Location` on the order page is
+the name of the location.
 
 `.Controller.Account` is the signed-in customer and `.Fill` the stored details for the fields. The field `voucher` takes a gift voucher; the action `voucher` only checks it.
 

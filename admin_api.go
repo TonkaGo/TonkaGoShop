@@ -32,6 +32,7 @@ func serveAPI(w http.ResponseWriter, r *http.Request, caller bundle.Access, know
 	case "POST stock":
 		var input struct {
 			Product   string `json:"product"`
+			Location  int64  `json:"location"`
 			Available int64  `json:"available"`
 		}
 		if !readJSON(w, r, &input) {
@@ -41,7 +42,7 @@ func serveAPI(w http.ResponseWriter, r *http.Request, caller bundle.Access, know
 			apiFailure(w, r, bundle.ErrInvalid)
 			return
 		}
-		apiAnswer(w, r, map[string]any{}, shop.SetAvailable(ctx, strings.Trim(input.Product, "/"), input.Available))
+		apiAnswer(w, r, map[string]any{}, shop.SetAvailableAt(ctx, strings.Trim(input.Product, "/"), input.Location, input.Available))
 	case "GET gateways":
 		apiAnswer(w, r, map[string]any{"methods": shop.GatewayMethods()}, nil)
 	case "GET features":

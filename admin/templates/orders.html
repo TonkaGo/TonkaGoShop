@@ -16,6 +16,11 @@
         <option value="refunded">{{ t "Refunded" }}</option>
       </select>
     </label>
+    {{ if feature "locations" }}<label>{{ t "Location:" }}
+      <select id="location" data-studio-filter="{{ t "Location:" }}">
+        <option value="">{{ t "All" }}</option>
+      </select>
+    </label>{{ end }}
     <button id="reload" type="button">{{ t "Refresh" }}</button>
   </div>
   <div id="summary" class="muted">&nbsp;</div>

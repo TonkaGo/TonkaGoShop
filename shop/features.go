@@ -32,6 +32,7 @@ const (
 	FeatureReturns    = "returns"
 	FeatureRental     = "rental"
 	FeatureCurrencies = "currencies"
+	FeatureLocations  = "locations"
 )
 
 // Feature is a part of the shop that can be switched off. Its pages then
@@ -71,6 +72,8 @@ var features = []Feature{
 		Hint: "Products with a price per day and a calendar. Without it, rental products are hidden."},
 	{Key: FeatureCurrencies, Label: "Several currencies", Icon: "currency_exchange", Standard: true, Sections: []string{"currencies"},
 		Hint: "Visitors choose the currency. Without it, only the currency of the shop applies."},
+	{Key: FeatureLocations, Label: "Several locations", Icon: "location_on", Sections: []string{"locations"},
+		Hint: "Branches with their own stock, delivery area, pickup and company. Each order goes to one location."},
 }
 
 // settingsLifetime limits how long another instance shows an old state.

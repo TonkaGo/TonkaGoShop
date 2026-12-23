@@ -19,7 +19,7 @@ import (
 )
 
 // Version of the bundle, shown in the Studio.
-const Version = "0.2.0-beta.15"
+const Version = "0.2.0-beta.16"
 
 const (
 	adminRoute       = "/admin/plugins/shop"
@@ -60,6 +60,7 @@ var sections = []section{
 	{"taxes", "Taxes", "account_balance"},
 	{"currencies", "Currencies", "currency_exchange"},
 	{"company", "Company", "business"},
+	{"locations", "Locations", "location_on"},
 	{"features", "Features", "tune"},
 	{"setup", "Setup", "settings"},
 }
@@ -77,7 +78,7 @@ var BundleManifest = tonkago.BundleManifest{
 	ClassKeys: []string{
 		"shop_product", "shop_category", "shop_order", "shop_customer", "shop_reservation", "shop_reservation_contact",
 		"shop_shipping", "shop_payment", "shop_discount", "shopredemption", "shop_currency", "shop_tax", "shop_ledger",
-		"shop_company", "shop_voucher", "shop_return", "shop_review", "shop_settings",
+		"shop_company", "shop_voucher", "shop_return", "shop_review", "shop_settings", "shop_location",
 	},
 	// The three shop bricks ship inside this bundle (bricks/); a
 	// project bricks folder with the same key overrides them.

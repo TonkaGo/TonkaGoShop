@@ -139,6 +139,14 @@ func (s *hostStore) sendReturn(ctx context.Context, back, order *site.Object) er
 	if operator := os.Getenv("TONKAGO_SHOP_BCC"); operator != "" && status == "requested" {
 		message.Bcc = []string{operator}
 	}
+	if status == "requested" {
+		id, _ := wholeField(order.Data, "location")
+		for _, location := range loadLocations(ctx, companyReader{s}) {
+			if location.ID == id && location.OrderEmail != "" && !slices.Contains(message.Bcc, location.OrderEmail) {
+				message.Bcc = append(message.Bcc, location.OrderEmail)
+			}
+		}
+	}
 	_, err := s.host.SendMail(ctx, message)
 	return err
 }

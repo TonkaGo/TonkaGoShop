@@ -177,24 +177,29 @@ func productPage(ctx context.Context, request site.DocumentRequest) (map[string]
 	}
 	currency := requestedCurrency(request.Objects, request.Query.Get("currency"))
 	rates, discounts := exchangeRates(request.Objects), loadDiscounts(request.Objects)
-	levels, err := loadStock(ctx, request.Objects)
+	locations := loadLocations(ctx, request.Objects)
+	variants := productVariants(request.Objects, object)
+	names := rowNames(locations, slug)
+	for _, variant := range variants {
+		names = append(names, rowNames(locations, strings.TrimPrefix(variant.Path, productsFolder+"/"))...)
+	}
+	levels, err := loadStock(ctx, request.Objects, names...)
 	if err != nil {
 		slog.WarnContext(ctx, "shop stock is not readable", "error", err)
 	}
-	variants := productVariants(request.Objects, object)
 	choices := make([]VariantView, 0, len(variants))
 	for _, variant := range variants {
 		if !productVisibleFor(variant.Data, country, email, group) {
 			continue
 		}
 		path := strings.TrimPrefix(variant.Path, productsFolder+"/")
-		left, limited := levels.available(path, variant.Data)
+		left, limited := levels.best(locations, country, path, variant.Data)
 		choices = append(choices, VariantView{
 			Slug: path, Title: displayTitle(variant), Limited: limited, Available: left, SoldOut: limited && left == 0,
 			Format: catalogPrice(variant.Data, currency, rates, discounts, email, group).Format,
 		})
 	}
-	left, limited := levels.available(slug, object.Data)
+	left, limited := levels.best(locations, country, slug, object.Data)
 	price := catalogPrice(object.Data, currency, rates, discounts, email, group)
 	kind := stringField(object.Data, "product_type", "")
 	if kind == typeRental {
@@ -390,11 +395,15 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 	country := strings.ToUpper(strings.TrimSpace(query.Get("country")))
 	account := accountOf(request.Flows)
 	email, group := account.email(), account.group()
+	countries := deliveryCountries(ctx, objects)
 	if !isCountryCode(country) {
 		country = shopCountry()
+		if !slices.Contains(countries, country) && len(countries) > 0 {
+			country = countries[0]
+		}
 		if account != nil {
 			home := stringField(account.Data, "address_country", "")
-			if slices.Contains(deliveryCountries(objects), home) {
+			if slices.Contains(countries, home) {
 				country = home
 			}
 		}
@@ -426,13 +435,18 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 		"Cart": cart, "Missing": missing, "Code": code,
 		"Currency": cart.Currency, "Currencies": shopCurrencies(objects),
 		"ShippingMethods": methods, "Shipping": chosen,
-		"Countries": deliveryCountries(objects), "Country": country,
+		"Countries": countries, "Country": country,
 		"PaymentMethods": payments, "Payment": payment,
 		"PaymentLabel": payment.Label, "PaymentKey": payment.Key,
 		"TotalAmount": strconv.FormatInt(total, 10), "TotalFormat": Price{Amount: total, Currency: cart.Currency}.String(),
-		"TaxLines": cartTaxes(loadTaxes(ctx, objects), cart, chosen.Fee, country),
+		"TaxLines": cartTaxes(loadTaxes(ctx, objects), cart, chosen.Fee, chosen.taxedIn(country)),
 		"Links":    linksFor(ctx, request.SiteKey, request.Language),
 		"Account":  account, "Fill": prefill(account), "NoFill": map[string]string{},
+	}
+	if places, err := cart.places(country, chosen); err == nil && len(places) > 0 {
+		if _, err := cart.levels.choose(places, cart.Positions); err != nil {
+			data["Unavailable"] = localize(request.Language, err.Error())
+		}
 	}
 	if len(lines) > 0 {
 		object, err := objects.ByPath(ctx, productsFolder+"/"+lines[0].Product)
@@ -449,9 +463,9 @@ func checkoutPage(ctx context.Context, request site.DocumentRequest) (map[string
 	return data, nil
 }
 
-// deliveryCountries are the destinations of the shipping methods, or all
+// methodCountries are the destinations of the shipping methods, or all
 // countries when one of them has no limit.
-func deliveryCountries(objects site.ObjectReader) []string {
+func methodCountries(objects site.ObjectReader) []string {
 	if !FeatureEnabled(FeatureShipping) {
 		return shopCountryList()
 	}
@@ -551,7 +565,7 @@ func confirmPage(ctx context.Context, request site.DocumentRequest) (map[string]
 		pay = "/b/shop/pay" + orderQuery(order.ID, token)
 	}
 	if !view.Cancelled && (confirm || !view.Held) {
-		if _, known := loadCompany(ctx, request.Objects); known && store != nil {
+		if _, known := sellerOf(ctx, request.Objects, order); known && store != nil {
 			file = invoiceURL(order.ID, token)
 		}
 	}
@@ -809,10 +823,13 @@ type checkoutInput struct {
 	// (see heldTermsNote).
 	PersonalTerms bool
 	Pickup        bool
-	PaymentLabel  string
-	Taxes         []TaxLine
-	Number        string
-	Date          string
+	// Places can carry out the order, Location is the one that does.
+	Places       []Location
+	Location     *Location
+	PaymentLabel string
+	Taxes        []TaxLine
+	Number       string
+	Date         string
 	// Voucher is a gift voucher; VoucherAmount is what it pays.
 	Voucher       string
 	VoucherAmount int64
@@ -972,6 +989,10 @@ func parseCheckout(objects site.FormObjects, values url.Values, account *Account
 		errors["product"] = "Please choose an available product."
 		return input, errors, nil
 	}
+	if !cart.reaches(input.Country) {
+		errors["country"] = errNoDelivery.Error()
+		return input, errors, nil
+	}
 	for _, position := range cart.Positions {
 		if position.Short {
 			errors["product"] = (&shortageError{title: position.Title, left: position.Available}).Error()
@@ -1001,6 +1022,7 @@ func parseCheckout(objects site.FormObjects, values url.Values, account *Account
 	if !cart.NeedsShipping {
 		input.ShippingMethod = ""
 	}
+	taxCountry := input.Country
 	if len(methods) > 0 {
 		method, ok := findShippingMethod(methods, input.ShippingMethod)
 		if !ok {
@@ -1011,7 +1033,9 @@ func parseCheckout(objects site.FormObjects, values url.Values, account *Account
 			method = methods[0]
 			input.ShippingMethod = method.Key
 		}
-		input.ShippingTitle = method.Title
+		input.ShippingTitle = joinTexts(method.Title, method.Address)
+		taxCountry = method.taxedIn(input.Country)
+		input.Places, err = cart.places(input.Country, method)
 		input.ShippingAmount = method.Fee
 		input.Pickup = method.Pickup
 	} else if input.ShippingMethod != "" {
@@ -1019,6 +1043,22 @@ func parseCheckout(objects site.FormObjects, values url.Values, account *Account
 		// destination (all filtered out by currency/country).
 		errors["shipping"] = "Please choose an available shipping method."
 		return input, errors, nil
+	} else if cart.NeedsShipping && len(loadShippingMethods(objects)) > 0 {
+		// Without this, an order to a country without a shipping method
+		// would go through with free delivery.
+		err = errNoDelivery
+	} else {
+		input.Places, err = cart.places(input.Country, ShippingMethod{})
+	}
+	if err != nil {
+		errors["country"] = err.Error()
+		return input, errors, nil
+	}
+	if len(input.Places) > 0 {
+		if _, err := cart.levels.choose(input.Places, cart.Positions); err != nil {
+			errors["product"] = err.Error()
+			return input, errors, nil
+		}
 	}
 	input.TotalAmount = input.GoodsAmount + input.ShippingAmount
 	input.Price = strconv.FormatInt(input.TotalAmount, 10)
@@ -1052,7 +1092,7 @@ func parseCheckout(objects site.FormObjects, values url.Values, account *Account
 	}
 	// A signed-in customer has shown that the address is theirs.
 	input.PersonalTerms = !input.Proven && personalTerms(objects, input, paymentMethod)
-	input.Taxes = cartTaxes(loadTaxes(context.Background(), objects), cart, input.ShippingAmount, input.Country)
+	input.Taxes = cartTaxes(loadTaxes(context.Background(), objects), cart, input.ShippingAmount, taxCountry)
 	// Nobody orders at a price that was not on the screen. Terms of a
 	// customer are not shown to an unproven address; the mail has them.
 	if seen := strings.TrimSpace(values.Get("expected_total")); seen != "" && seen != input.Price && !input.PersonalTerms {
@@ -1155,11 +1195,11 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 	undoStock := func() {}
 	if currentStore() != nil {
 		var booked map[string]int64
-		booked, undoStock, err = reserveStock(ctx, request.Objects, input.Cart.Positions)
+		input.Location, booked, undoStock, err = reserveStock(ctx, request.Objects, input.Cart.Positions, input.Places)
 		var short *shortageError
-		if goerrors.As(err, &short) {
+		if goerrors.As(err, &short) || goerrors.Is(err, errNoLocationHasAll) {
 			undoRedemption()
-			return site.FormResult{Errors: map[string]string{"product": short.Error()}}, nil
+			return site.FormResult{Errors: map[string]string{"product": err.Error()}}, nil
 		}
 		if err == nil {
 			input.Number, err = orderNumber(ctx, request.Objects)
@@ -1172,6 +1212,9 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 		input.Date = currentDay()
 		orderData["number"], orderData["order_date"], orderData["stock_booked"] = input.Number, input.Date, true
 		orderData["stock_rows"] = stockRows(booked)
+		if input.Location != nil {
+			orderData["location"], orderData["location_title"] = strconv.FormatInt(input.Location.ID, 10), input.Location.Title
+		}
 	}
 	undoVoucher := func() {}
 	if input.VoucherAmount > 0 {
@@ -1253,6 +1296,9 @@ func sendOrderConfirmation(ctx context.Context, request site.DocumentFormRequest
 	var bcc []string
 	if operator := os.Getenv("TONKAGO_SHOP_BCC"); operator != "" {
 		bcc = []string{operator}
+	}
+	if input.Location != nil && input.Location.OrderEmail != "" && !slices.Contains(bcc, input.Location.OrderEmail) {
+		bcc = append(bcc, input.Location.OrderEmail)
 	}
 	total := input.Price
 	unit := input.UnitPrice

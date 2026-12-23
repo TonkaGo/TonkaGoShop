@@ -45,6 +45,12 @@ func TestAdminPages(t *testing.T) {
 	}
 	for _, entry := range sections {
 		response := get(http.MethodGet, entry.Route())
+		if !shop.SectionEnabled(entry.Key) {
+			if response.Code != http.StatusFound || response.Header().Get("Location") != adminRoute+"/features" {
+				t.Errorf("%s is off, but answers %d", entry.Route(), response.Code)
+			}
+			continue
+		}
 		if response.Code != http.StatusOK || strings.Count(response.Body.String(), `aria-current="page"`) != 1 {
 			t.Errorf("%s: %d", entry.Route(), response.Code)
 		}

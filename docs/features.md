@@ -12,6 +12,7 @@ values of the templates, [roadmap](roadmap.md) the plans.
 | Catalog, prices, currencies, tax | `shop/catalog.go`, `shop/pricing.go`, `shop/currency.go`, `shop/tax.go` |
 | Signed cart and order links | `shop/cart.go` |
 | Stock, order numbers | `shop/stock.go` |
+| Locations: stock rows, choice for an order, seller | `shop/locations.go` |
 | Features to switch on and off | `shop/features.go`, page `admin/templates/features.html` |
 | Status mails, overview figures | `shop/orders.go` |
 | Changes to an order under its lock | `shop/order_change.go` |
@@ -38,12 +39,28 @@ values of the templates, [roadmap](roadmap.md) the plans.
 - A feature that is off is closed on the server, not only hidden: use `FeatureEnabled`
   where data is read, and `withFeatures` or `onlyWith` for a page or form. A new admin
   page of a feature goes into its `Sections`, the navigation follows.
+- Stock rows are named after the product, and `product@location` for every location except
+  the main one. The mark **Main location** never moves by itself. Use `rowNames` and
+  `stockLevels.at` or `best`, never a row directly.
+- `reserveStock` chooses the location and books in one step under the lock. A check before
+  it is only for a clear message.
+- Studio shows the admin pages in a frame without browser dialogs. Use `confirmDialog` and
+  `openSettingsDialog`, not `window.confirm` or `window.prompt`.
 - An order remembers its booked stock rows in `stock_rows`. Only these are returned.
 - The setup needs an administrator. It adds what is missing and changes nothing else.
 - **Shop > Setup** shows the class status and total number of stored shop objects above the page list. On narrow screens, scroll the table sideways to see more languages.
 - Objects and classes belong to the operator. The shop does not delete them.
 
+## Size
+
+Measured on a developer machine: product page and checkout take about 0.03 seconds with 5,000
+products. The catalog reads all products for its filters and sorting, which takes about 0.1
+seconds with 500 and 1 second with 5,000 products.
+
 ## Not included
+
+Splitting one order between locations, moving an order to another location, order numbers or
+rights per location, rentals per location.
 
 A payment service for card, TWINT and other online methods (only the [interface](payment.md)), passwords for
 customers, return labels, credit notes, and QR-IBAN with QR reference.

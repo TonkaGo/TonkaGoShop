@@ -274,7 +274,7 @@ func mailOrderData(data map[string]any) map[string]any {
 // invoiceAttachment is the invoice for the order mail, when the customer
 // pays on invoice and the seller is known.
 func invoiceAttachment(ctx context.Context, objects site.ObjectReader, order *site.Object, language string) []site.EmailAttachment {
-	company, ok := loadCompany(ctx, objects)
+	company, ok := sellerOf(ctx, objects, order)
 	if !ok || stringField(order.Data, "payment", "") != "invoice" {
 		return nil
 	}
@@ -303,7 +303,7 @@ func ServeInvoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := viewOrder(order, "en")
-	company, known := loadCompany(r.Context(), companyReader{store})
+	company, known := sellerOf(r.Context(), companyReader{store}, order)
 	if view.Cancelled || view.Held && !confirm || !known {
 		http.NotFound(w, r)
 		return

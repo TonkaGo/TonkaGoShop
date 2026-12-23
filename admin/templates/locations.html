@@ -1,0 +1,13 @@
+{{define "content"}}
+  <script type="module" src="/admin/plugin-ui/controls-v1.js"></script>
+<section class="studio-card">
+  <header><span class="material-symbol" aria-hidden="true">location_on</span><h2>{{ t "Locations" }}</h2></header>
+  <p class="hint">{{ t "The shop gives each order to the first location that delivers to the country and has all items. You set the stock of each location under Products." }}</p>
+  <div class="plugin-toolbar">
+    <button id="reload" type="button">{{ t "Refresh" }}</button>
+    <button id="create" type="button" class="primary">{{ t "Add location" }}</button>
+  </div>
+  <div id="list" data-studio-list class="shop-list">{{ t "Loading…" }}</div>
+</section>
+{{template "settings-dialog" .}}
+{{end}}

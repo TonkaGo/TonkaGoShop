@@ -28,6 +28,27 @@
     n.className = "plugin-notice is-" + (kind || "info");
     n.textContent = msg;
   }
+  // Asks in the dialog of the Studio (bridge action "confirm"). The Studio
+  // shows this page in a frame that blocks window.confirm and window.prompt.
+  function confirmDialog(message) {
+    if (window.parent === window) return Promise.resolve(window.confirm(message));
+    return new Promise(function (resolve) {
+      var nonce = Date.now() + "-" + Math.random().toString(36).slice(2);
+      function onReply(event) {
+        var data = event.data;
+        if (event.origin !== window.location.origin || event.source !== window.parent) return;
+        if (!data || data["tonkago-bridge"] !== true || data.reply !== nonce) return;
+        window.removeEventListener("message", onReply);
+        if (!data.ok) notice(data.message || t("Please check the input."), "error");
+        resolve(data.ok === true && data.payload === true);
+      }
+      window.addEventListener("message", onReply);
+      window.parent.postMessage({
+        "tonkago-bridge": true, version: 1, action: "confirm", nonce: nonce,
+        payload: { message: message, danger: true }
+      }, window.location.origin);
+    });
+  }
   function clearNotice() { el("#notice").hidden = true; }
   function esc(v) {
     return String(v == null ? "" : v)
@@ -657,18 +678,31 @@
       var level = stock[slugOf(row)];
       if (!level) return stockCell(row.data || {});
       if (!level.limited) return esc(t("Unlimited"));
+      if (level.locations) return level.locations.map(function (place) {
+        return '<div class="stock-place"><span>' + esc(place.title) + '</span> <button type="button" data-stock="' + row.id + '"' + (place.available <= 3 ? ' class="stock-low"' : "") + ' title="' + esc(t("Change the available quantity")) + '">' + esc(place.available) + "</button></div>";
+      }).join("");
       return '<button type="button" data-stock="' + row.id + '"' + (level.available <= 3 ? ' class="stock-low"' : "") + ' title="' + esc(t("Change the available quantity")) + '">' + esc(level.available) + "</button>";
     }
+    // One dialog for all locations; only changed numbers are saved.
     function changeStock(row) {
       var level = stock[slugOf(row)];
-      var text = window.prompt(t("Available quantity of “{name}”:", { name: displayTitle(row.data, row.key) }), String(level.available));
-      if (text === null) return;
-      if (!/^\d{1,7}$/.test(text.trim())) return notice(t("Please check the input."), "error");
-      shopApi("stock", { product: slugOf(row), available: Number(text) }).then(function () {
-        level.available = Number(text);
-        render();
-        notice(t("Stock saved."), "success");
-      }).catch(function (e) { notice(e.message, "error"); });
+      var places = level.locations || [{ id: 0, title: t("Available quantity"), available: level.available }];
+      openSettingsDialog({
+        title: t("Stock"), meta: displayTitle(row.data, row.key),
+        fields: places.map(function (place) {
+          return { name: "place-" + place.id, label: place.title, type: "number", value: place.available, parse: function (text) {
+            if (!/^\d{1,7}$/.test(text.trim())) throw new Error(t("Please check the input."));
+            return Number(text);
+          } };
+        }),
+        save: function (values) {
+          return places.reduce(function (before, place) {
+            var available = values["place-" + place.id];
+            if (available === place.available) return before;
+            return before.then(function () { return shopApi("stock", { product: slugOf(row), location: place.id, available: available }); });
+          }, Promise.resolve()).then(load).then(function () { notice(t("Stock saved."), "success"); });
+        }
+      });
     }
     var categories = {};
     function categoryText(value) {
@@ -733,7 +767,7 @@
     function load() {
       clearNotice();
       list.textContent = t("Loading products…");
-      Promise.all([gridAll("shop_product"), shopApi("stock"), gridAll("shop_category")]).then(function (answers) {
+      return Promise.all([gridAll("shop_product"), shopApi("stock"), gridAll("shop_category")]).then(function (answers) {
         categories = categoryNames(answers[2]);
         rows = answers[0];
         stock = {};
@@ -747,6 +781,7 @@
     el("#reload").addEventListener("click", load);
     q.addEventListener("input", render);
     pub.addEventListener("change", render);
+    bindSettingsDialog();
     load();
   }
 
@@ -847,7 +882,7 @@
 
   var PAYMENT_STATES = { pending: t("Waiting for payment"), paid: t("Paid"), failed: t("Payment failed"), check: t("Please check: the payment does not match the order") };
   function initOrders() {
-    var list = el("#list"), q = el("#q"), status = el("#status"), summary = el("#summary");
+    var list = el("#list"), q = el("#q"), status = el("#status"), summary = el("#summary"), place = el("#location");
     var dlg = el("#order-dialog"), editing = null;
     var rows = [];
 
@@ -857,6 +892,7 @@
       var shown = rows.filter(function (r) {
         var d = r.data || {};
         if (status.value && normStatus(d) !== status.value) return false;
+        if (place && place.value && String(d.location || "") !== place.value) return false;
         if (!term) return true;
         var hay = ((d.product || d.product_title || d.product_key || "") + " " + positionsSearchText(r) + " " +
           (d.name || d.customer_name || "") +
@@ -902,7 +938,7 @@
             '<span class="order-group-customer">' + esc(d.name || d.customer_name || "") +
               '<br><span class="muted">' + esc(d.email || d.customer_email || "") + "</span></span>" +
             '<span class="order-group-main"><strong>' + esc(posLabel) + "</strong>" +
-              '<br><span class="muted">' + esc(fmtDate(r.created_at || r.updated_at)) + "</span></span>" +
+              '<br><span class="muted">' + esc(fmtDate(r.created_at || r.updated_at)) + (d.location_title ? " &middot; " + esc(d.location_title) : "") + "</span></span>" +
             '<span class="order-group-total">' + statusBadge(d.status) + (d.payment_state === "check" ? " " + badge(t("Check payment"), "draft") : "") +
               '<br><strong>' + esc(money(total.amount, d.currency)) + "</strong></span>" +
             '<span class="order-group-actions">' + openObjectBtn(r.id, t("Open order in Studio")) +
@@ -943,6 +979,7 @@
         [t("Email"), d.email || d.customer_email || ""],
         [t("Amount"), money(total.amount, d.currency)]
       ];
+      if (d.location_title) defs.push([t("Location"), d.location_title]);
       if (d.discounts) defs.push([t("Discounts"), String(d.discounts)]);
       if (d.code) defs.push([t("Discount code"), d.code]);
       if (d.shipping_method) defs.push([t("Shipping method"), String(d.shipping_method)]);
@@ -1040,6 +1077,14 @@
       list.textContent = t("Loading orders…");
       gridAll("shop_order").then(function (items) {
         rows = items;
+        if (place) {
+          // The orders name their locations, also those that are closed.
+          var chosen = place.value, titles = {};
+          rows.forEach(function (r) { if (r.data && r.data.location) titles[r.data.location] = r.data.location_title || r.data.location; });
+          while (place.options.length > 1) place.remove(1);
+          Object.keys(titles).sort(function (a, b) { return titles[a].localeCompare(titles[b]); }).forEach(function (id) { place.add(new Option(titles[id], id)); });
+          place.value = titles[chosen] ? chosen : "";
+        }
         render();
       }).catch(function (e) {
         list.innerHTML = "";
@@ -1049,6 +1094,7 @@
     el("#reload").addEventListener("click", load);
     q.addEventListener("input", render);
     status.addEventListener("change", render);
+    if (place) place.addEventListener("change", render);
     load();
   }
 
@@ -1358,7 +1404,7 @@
   // Without that folder they are placed at the tree root.
   var CLASS_FOLDERS = {
     shop_shipping: "/shop-versand", shop_discount: "/shop-rabatte", shop_payment: "/shop-zahlungsarten",
-    shop_currency: "/shop-waehrungen", shop_tax: "/shop-steuern", shop_company: "/shop-firma", shop_voucher: "/shop-gutscheine"
+    shop_currency: "/shop-waehrungen", shop_tax: "/shop-steuern", shop_company: "/shop-firma", shop_location: "/shop-standorte", shop_voucher: "/shop-gutscheine"
   };
   function createEntry(classKey, key, data) {
     return api("/objects").then(function (roots) {
@@ -1463,10 +1509,10 @@
         });
       });
       list.querySelectorAll("[data-del]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
+        btn.addEventListener("click", async function () {
           var id = btn.getAttribute("data-del");
           var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!window.confirm(t("Delete shipping method “{name}”?", { name: displayTitle(row.data, row.key) }))) return;
+          if (!(await confirmDialog(t("Delete shipping method “{name}”?", { name: displayTitle(row.data, row.key) })))) return;
           btn.disabled = true;
           deleteObject(id).then(function () {
             notice(t("Shipping method deleted."), "success");
@@ -1593,10 +1639,10 @@
         });
       });
       list.querySelectorAll("[data-del]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
+        btn.addEventListener("click", async function () {
           var id = btn.getAttribute("data-del");
           var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!window.confirm(t("Delete discount “{name}”?", { name: row.key }))) return;
+          if (!(await confirmDialog(t("Delete discount “{name}”?", { name: row.key })))) return;
           btn.disabled = true;
           deleteObject(id).then(function () {
             notice(t("Discount deleted."), "success");
@@ -1854,10 +1900,10 @@
         });
       });
       list.querySelectorAll("[data-del]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
+        btn.addEventListener("click", async function () {
           var id = btn.getAttribute("data-del");
           var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!window.confirm(t("Delete payment method “{name}”?", { name: row.key }))) return;
+          if (!(await confirmDialog(t("Delete payment method “{name}”?", { name: row.key })))) return;
           btn.disabled = true;
           deleteObject(id).then(function () {
             notice(t("Payment method deleted."), "success");
@@ -1975,10 +2021,10 @@
         });
       });
       list.querySelectorAll("[data-del]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
+        btn.addEventListener("click", async function () {
           var id = btn.getAttribute("data-del");
           var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!window.confirm(t("Delete exchange rate “{name}”?", { name: row.key }))) return;
+          if (!(await confirmDialog(t("Delete exchange rate “{name}”?", { name: row.key })))) return;
           btn.disabled = true;
           deleteObject(id).then(function () {
             notice(t("Exchange rate deleted."), "success");
@@ -2168,8 +2214,8 @@
       });
     }
     install.addEventListener("click", function () { run({ action: "install" }, t("The shop is installed.")); });
-    el("#setup-pages").addEventListener("click", function () {
-      if (window.confirm(t("Delete all shop pages and mail documents?"))) run({ action: "remove-pages" }, t("The shop pages are removed."));
+    el("#setup-pages").addEventListener("click", async function () {
+      if (await confirmDialog(t("Delete all shop pages and mail documents?"))) run({ action: "remove-pages" }, t("The shop pages are removed."));
     });
     shopApi("setup").then(show).catch(function (e) {
       el("#setup-status").textContent = "";
@@ -2211,9 +2257,9 @@
         });
       });
       list.querySelectorAll("[data-del]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
+        btn.addEventListener("click", async function () {
           var row = rowOf(btn.getAttribute("data-del"));
-          if (!window.confirm(t("Delete tax rate “{name}”?", { name: displayTitle(row.data, row.key) }))) return;
+          if (!(await confirmDialog(t("Delete tax rate “{name}”?", { name: displayTitle(row.data, row.key) })))) return;
           deleteObject(row.id).then(load).catch(function (e) { notice(t("Deleting failed: {error}", { error: e.message }), "error"); });
         });
       });
@@ -2275,9 +2321,9 @@
         });
       });
       list.querySelectorAll("[data-del]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
+        btn.addEventListener("click", async function () {
           var row = rowOf(btn, "data-del");
-          if (!window.confirm(t("Delete “{name}”?", { name: row.key }))) return;
+          if (!(await confirmDialog(t("Delete “{name}”?", { name: row.key })))) return;
           deleteObject(row.id).then(function () { load(); }).catch(function (e) { notice(t("Deleting failed: {error}", { error: e.message }), "error"); });
         });
       });
@@ -2332,6 +2378,47 @@
           { name: "phone", label: t("Phone"), value: d.phone },
           { name: "iban", label: t("IBAN"), value: d.iban, hint: t("Account for the QR bill. Normal and QR-IBAN work.") },
           { name: "terms", label: t("Payment terms"), type: "textarea", value: d.terms, hint: t("e.g. Payable within 30 days.") },
+          { name: "active", label: t("Active"), type: "checkbox", value: d.active !== false }
+        ];
+      }
+    });
+  }
+
+  function initLocations() {
+    initSimple({
+      cls: "shop_location", title: t("Location"), publish: true, empty: t("No location yet. The shop has one stock until you add one."),
+      key: function (values) { return slugKey(values.title); },
+      clean: function (values) {
+        if (!values.title.trim()) throw new Error(t("Please check the input."));
+        delete values.address; // only the parts are stored
+      },
+      // The first location takes over the stock that is already there.
+      draft: function () { return gridAll("shop_location").then(function (rows) { return { main: !rows.length, pickup: true }; }); },
+      columns: (function () {
+        var c = {};
+        c[t("Location")] = function (d, r) { return "<strong>" + esc(displayTitle(d, r.key)) + "</strong>" + (d.main ? " " + badge(t("Main location"), "pub") : "") + (r.published && d.active !== false ? "" : " " + badge(t("inactive"), "draft")); };
+        c[t("Address")] = function (d) { return esc(formatAddressParts(addressPartsFromData(d, "address"))); };
+        c[t("Delivery area")] = function (d) { return esc(listText(d.countries) || t("All countries")); };
+        c[t("Pickup")] = function (d) { return esc(d.pickup ? t("Yes") : t("No")); };
+        c[t("Company")] = function (d) { return esc(d.company || t("Company of the shop")); };
+        return c;
+      })(),
+      fields: function (d) {
+        return [
+          { name: "title", label: t("Title"), value: typeof d.title === "object" ? displayTitle(d, "") : d.title },
+          { name: "address", label: t("Address"), type: "address", prefix: "address", value: d },
+          Object.assign(countryField(d), { label: t("Delivery area (comma-separated, empty = all countries)"), hint: t("A location that names the country comes before one for all countries.") }),
+          { name: "main", label: t("Main location"), type: "checkbox", value: d.main === true, hint: t("Sells the stock entered in the products. Choose one location and keep it; the others have their own numbers.") },
+          { name: "pickup", label: t("Pickup"), type: "checkbox", value: d.pickup === true, hint: t("Customers can collect here. This needs an active shipping method for pickup.") },
+          { name: "info", label: t("Opening hours"), type: "textarea", rows: 2, value: d.info },
+          { name: "order_email", label: t("Email for orders"), type: "email", value: d.order_email, hint: t("Gets a copy of each order mail of this location.") },
+          { name: "company", label: t("Company (only if it differs)"), value: d.company, hint: t("With a name here, invoices of this location show these details instead of those of the shop.") },
+          { name: "vat_number", label: t("VAT number"), value: d.vat_number },
+          { name: "iban", label: t("IBAN"), value: d.iban },
+          { name: "email", label: t("Email"), type: "email", value: d.email },
+          { name: "phone", label: t("Phone"), value: d.phone },
+          { name: "terms", label: t("Payment terms"), type: "textarea", rows: 2, value: d.terms },
+          { name: "sort", label: t("Sort order"), type: "number", value: d.sort == null ? 0 : d.sort, hint: t("Among equal locations, the lowest number comes first.") },
           { name: "active", label: t("Active"), type: "checkbox", value: d.active !== false }
         ];
       }
@@ -2423,6 +2510,7 @@
       else if (location.pathname.indexOf("/currencies") >= 0) initCurrencies();
       else if (location.pathname.indexOf("/taxes") >= 0) initTaxes();
       else if (location.pathname.indexOf("/company") >= 0) initCompany();
+      else if (location.pathname.indexOf("/locations") >= 0) initLocations();
       else if (location.pathname.indexOf("/vouchers") >= 0) initVouchers();
       else if (location.pathname.indexOf("/returns") >= 0) initReturns();
       else if (location.pathname.indexOf("/reviews") >= 0) initReviews();

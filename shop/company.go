@@ -31,19 +31,21 @@ func loadCompany(ctx context.Context, objects site.ObjectReader) (Company, bool)
 		return Company{}, false
 	}
 	for _, object := range page.Items {
-		data := object.Data
-		name := strings.TrimSpace(stringField(data, "name", ""))
-		if !boolField(data, "active", true) || name == "" {
-			continue
+		if company := companyFromData(object.Data, "name"); boolField(object.Data, "active", true) && company.Name != "" {
+			return company, true
 		}
-		return Company{
-			Name: name, VAT: stringField(data, "vat_number", ""), Email: stringField(data, "email", ""), Phone: stringField(data, "phone", ""),
-			Address: addressFromData(data, "address"),
-			IBAN:    strings.ToUpper(strings.ReplaceAll(stringField(data, "iban", ""), " ", "")),
-			Terms:   stringField(data, "terms", ""),
-		}, true
 	}
 	return Company{}, false
+}
+
+func companyFromData(data map[string]any, name string) Company {
+	return Company{
+		Name: strings.TrimSpace(stringField(data, name, "")), VAT: stringField(data, "vat_number", ""),
+		Email: stringField(data, "email", ""), Phone: stringField(data, "phone", ""),
+		Address: addressFromData(data, "address"),
+		IBAN:    strings.ToUpper(strings.ReplaceAll(stringField(data, "iban", ""), " ", "")),
+		Terms:   stringField(data, "terms", ""),
+	}
 }
 
 func addressFromData(data map[string]any, prefix string) AddressParts {

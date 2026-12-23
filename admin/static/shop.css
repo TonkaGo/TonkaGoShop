@@ -40,6 +40,13 @@
   color: #5a32a3;
 }
 
+.stock-place {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tonkago-space-3);
+}
+
 .stock-low {
   color: var(--tonkago-color-danger);
   font-weight: 600;

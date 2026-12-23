@@ -90,6 +90,9 @@ type CartView struct {
 	Short       bool // at least one position is short
 	// NeedsShipping is false when the cart only holds services.
 	NeedsShipping bool
+
+	levels    stockLevels
+	locations []Location
 }
 
 // cartSecret resolves the HMAC key: dedicated env first, then the
@@ -257,11 +260,16 @@ func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, cod
 	shipping := FeatureEnabled(FeatureShipping)
 	discounts := loadDiscounts(objects)
 	rates := exchangeRates(objects)
-	levels, err := loadStock(context.Background(), objects)
+	locations, names := loadLocations(context.Background(), objects), []string{}
+	for _, line := range lines {
+		names = append(names, rowNames(locations, line.Product)...)
+	}
+	levels, err := loadStock(context.Background(), objects, names...)
 	if err != nil {
 		// The order checks the stock again under a lock.
 		slog.Warn("shop stock is not readable", "error", err)
 	}
+	view.levels, view.locations = levels, locations
 	var missing []string
 	steps := map[string]bool{}
 	for _, line := range lines {
@@ -314,7 +322,7 @@ func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, cod
 		if kind == typeVoucher {
 			position.TaxCategory = taxNone // taxed when it is used
 		}
-		position.Available, position.Limited = levels.available(line.Product, product.Data)
+		position.Available, position.Limited = levels.best(view.locations, country, line.Product, product.Data)
 		position.Short = position.Limited && position.Available < int64(line.Quantity)
 		view.Short = view.Short || position.Short
 		view.NeedsShipping = view.NeedsShipping || !position.NoShipping && shipping

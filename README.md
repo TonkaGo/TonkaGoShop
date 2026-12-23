@@ -18,14 +18,32 @@ database of its own.
 | **Customer account** | sign-in by a link in a mail, no password; orders, details and wish list |
 | **Gift vouchers** | sold as a product or issued by you, for one or several orders |
 | **Returns and reviews** | customers request a return on the order page and rate what they bought; you decide |
+| **Locations** | branches with their own stock, delivery area, pickup and company; each order goes to the one that can deliver it |
 | **Stock** | reserved with the order, returned when it is cancelled or refunded, never sold below zero |
 | **Tax** | rates by country, standard and reduced rate, shown in cart, order, mail and invoice |
 | **Prices** | several currencies with exchange rates, discounts by quantity, period or code, limited number of redemptions per code |
 | **Shipping** | weight steps, destination countries, prices per country, pickup |
 | **Rental** | daily and weekly prices, availability, reservation requests that you confirm |
-| **Administration** | its own menu entry **Shop** with products, orders, reservations, returns, reviews, customers, discounts, gift vouchers, shipping, payments, taxes, currencies, company and features |
+| **Administration** | its own menu entry **Shop** with products, orders, reservations, returns, reviews, customers, discounts, gift vouchers, shipping, payments, taxes, currencies, company, locations and features |
 
 All details: [docs/features.md](docs/features.md).
+
+### Several locations
+
+Switch on **Several locations** under **Shop > Features** and add each branch under
+**Shop > Locations**.
+
+| Field | Meaning |
+|---|---|
+| Delivery area | countries this location delivers to, empty for all. A location that names the country comes first |
+| Main location | sells the stock entered in the products. Choose one and keep it; the others have their own numbers under **Shop > Products** |
+| Pickup | customers can collect here. This needs an active shipping method for pickup |
+| Company, VAT number, IBAN | only for a branch that is its own company; its invoices show these details |
+| Email for orders | copy of each order mail of this location |
+
+One order goes to one location and is never split. If no location has all items, the
+customer is asked to order them separately. All locations share one series of order
+numbers, and everyone with `shop.manage` sees all of them. Rentals have no location.
 
 ### Small and large shops
 

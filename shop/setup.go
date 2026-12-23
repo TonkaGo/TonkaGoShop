@@ -424,7 +424,7 @@ func (s *Setup) installPages(ctx context.Context) error {
 var dataFolders = []string{
 	productsFolder, categoriesFolder, ordersFolder, customersFolder, "/shop-reservierungen", "/shop-rabatte",
 	"/shop-rabatte-einloesung", "/shop-versand", "/shop-zahlungsarten", "/shop-steuern", "/shop-waehrungen", ledgerFolder,
-	companyFolder, voucherFolder, returnsFolder, reviewsFolder, settingsFolder,
+	companyFolder, voucherFolder, returnsFolder, reviewsFolder, settingsFolder, locationsFolder,
 }
 
 // shopObjects visits all objects of the shop classes. Folders have no class

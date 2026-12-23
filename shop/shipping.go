@@ -38,6 +38,19 @@ type ShippingMethod struct {
 	// Fee is the price for the cart at hand.
 	Fee       int64
 	FeeFormat string
+	// Location and Address name the place of a pickup in a shop with
+	// several locations.
+	Location   int64
+	Address    string
+	taxCountry string // a pickup is sold where it is handed out
+}
+
+// taxedIn is the country whose tax applies to an order.
+func (m ShippingMethod) taxedIn(destination string) string {
+	if m.taxCountry != "" {
+		return m.taxCountry
+	}
+	return destination
 }
 
 // shippingFor lists the methods for a destination with their fee for the
@@ -60,7 +73,7 @@ func shippingFor(objects site.ObjectReader, cart CartView, currency, country str
 		method.FeeFormat = Price{Amount: method.Fee, Currency: currency}.String()
 		methods = append(methods, method)
 	}
-	return methods
+	return atLocations(methods, cart, country)
 }
 
 // WeightStep prices shipments up to MaxWeight kilograms.

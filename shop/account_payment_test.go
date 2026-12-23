@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -67,7 +68,7 @@ func (h *hostFake) UpdateObject(ctx context.Context, _ bundle.Access, id int64, 
 	for _, object := range h.objects {
 		if object.ID == id {
 			for key, value := range data {
-				if key != "cart_items" && object.Data[key] != value {
+				if key != "cart_items" && !reflect.DeepEqual(object.Data[key], value) {
 					changes = append(changes, key)
 				}
 			}
@@ -86,7 +87,7 @@ func (h *hostFake) UpdateObject(ctx context.Context, _ bundle.Access, id int64, 
 func (h *hostFake) CreateObject(_ context.Context, _ bundle.Access, object bundle.NewObject) (bundle.CreatedObject, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	folder := map[int64]string{1: ordersFolder, 2: customersFolder, 3: voucherFolder, 4: returnsFolder, 5: reviewsFolder, 6: productsFolder, 7: ledgerFolder, 8: settingsFolder}[*object.ParentID]
+	folder := map[int64]string{1: ordersFolder, 2: customersFolder, 3: voucherFolder, 4: returnsFolder, 5: reviewsFolder, 6: productsFolder, 7: ledgerFolder, 8: settingsFolder, 9: locationsFolder}[*object.ParentID]
 	created := &bundle.Object{ID: int64(100 + len(h.objects)), Key: object.Key, Path: folder + "/" + object.Key, ClassKey: object.ClassKey, Data: maps.Clone(object.Data)}
 	h.objects = append(h.objects, created)
 	h.published[created.ID] = object.Published
@@ -110,7 +111,7 @@ func (h *hostFake) PublishObject(ctx context.Context, _ bundle.Access, id int64)
 }
 
 func (h *hostFake) EnsureFolder(_ context.Context, _ bundle.Access, path string) (int64, error) {
-	return map[string]int64{ordersFolder: 1, customersFolder: 2, voucherFolder: 3, returnsFolder: 4, reviewsFolder: 5, productsFolder: 6, ledgerFolder: 7, settingsFolder: 8}[path], nil
+	return map[string]int64{ordersFolder: 1, customersFolder: 2, voucherFolder: 3, returnsFolder: 4, reviewsFolder: 5, productsFolder: 6, ledgerFolder: 7, settingsFolder: 8, locationsFolder: 9}[path], nil
 }
 
 func (h *hostFake) SendMail(_ context.Context, message site.EmailMessage) (site.EmailReceipt, error) {

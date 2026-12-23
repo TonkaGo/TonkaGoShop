@@ -22,13 +22,13 @@ func TestStockOfVariantsIsInherited(t *testing.T) {
 		}
 		return fmt.Sprint(list)
 	}
-	if got, want := levels(), "[{tent Tent true 5 5} {tent/red Tent, red true 5 5} {tent/blue Tent, Blue true 2 2}]"; got != want {
+	if got, want := levels(), "[{tent Tent true 5 5 []} {tent/red Tent, red true 5 5 []} {tent/blue Tent, Blue true 2 2 []}]"; got != want {
 		t.Errorf("levels = %s, want %s", got, want)
 	}
 	if err := SetAvailable(ctx, "tent/red", 3); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := levels(), "[{tent Tent true 5 5} {tent/red Tent, red true 5 3} {tent/blue Tent, Blue true 2 2}]"; got != want {
+	if got, want := levels(), "[{tent Tent true 5 5 []} {tent/red Tent, red true 5 3 []} {tent/blue Tent, Blue true 2 2 []}]"; got != want {
 		t.Errorf("after the count = %s, want %s", got, want)
 	}
 	if err := SetAvailable(ctx, "missing", 3); err == nil {

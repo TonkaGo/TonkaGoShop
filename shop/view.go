@@ -83,6 +83,7 @@ type OrderView struct {
 	Billing, Email, Note    string
 	Payment, PaymentNote    string
 	TrackingCode, Tracking  string
+	Location                string // name of the location that carries it out
 	Discounts, Code         string
 	Currency                string
 	Cancelled, Pickup, Open bool
@@ -150,7 +151,7 @@ func viewOrder(order *site.Object, language string) OrderView {
 		PaymentNote: localize(language, note), TrackingCode: stringField(data, "tracking_code", ""),
 		Discounts: localizeDiscounts(language, stringField(data, "discounts", "")), Code: stringField(data, "code", ""),
 		Currency: currency, Cancelled: status == "cancelled" || status == "refunded", Open: status == "open" || status == "requested",
-		Pickup: boolField(data, "pickup", false), Held: held,
+		Pickup: boolField(data, "pickup", false), Held: held, Location: stringField(data, "location_title", ""),
 	}
 	if voucher, _ := wholeField(data, "voucher_amount"); voucher > 0 {
 		due, _ := amountDue(data)
@@ -260,7 +261,7 @@ func invoicePage(ctx context.Context, request site.DocumentRequest) (map[string]
 		return data, nil
 	}
 	data["Valid"], data["View"], data["Back"] = true, view, links.Confirm+orderQuery(order.ID, token)
-	if _, known := loadCompany(ctx, request.Objects); known {
+	if _, known := sellerOf(ctx, request.Objects, order); known {
 		data["PDF"] = invoiceURL(order.ID, token)
 	}
 	return data, nil

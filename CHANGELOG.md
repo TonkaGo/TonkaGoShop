@@ -1,3 +1,13 @@
+## v0.2.0-beta.16
+
+- **Several locations.** Switch the feature on under **Shop > Features** and add your branches under **Shop > Locations**. Each location has its own stock, delivery area, pickup, opening hours and, if it is its own company, its own name, VAT number and IBAN on the invoice. A shop without locations works as before.
+- An order goes to the first location that delivers to the country and has all items. The choice and the booking happen under one lock, so two orders never get the same last piece. A cancelled order returns its pieces to its location.
+- Customers choose the location for a pickup. Only locations that have the goods are offered, and the tax of that country applies.
+- **Shop > Orders** shows the location and filters by it. A location can get a copy of its order mails.
+- An order to a country that no shipping method reaches is now refused. Before, a form sent without a shipping method went through with free delivery.
+- Changing the stock and deleting entries work again inside Studio. Its frame blocks the dialogs of the browser, so nothing happened before. The stock dialog lists all locations of a product.
+- The product page and the checkout read only the stock they need. With 5,000 products they answer in about 0.03 instead of 1 second.
+
 ## v0.2.0-beta.15
 
 - New page **Shop > Features**: switch off what your shop does not need. A feature that is off disappears from the navigation, the tabs of the shop and the website. Its data stays and is back when you switch it on again. **Small shop**, **Standard** and **Everything** select a set at once.
