@@ -1,3 +1,7 @@
+## v1.0.0-rc.1
+
+Release candidate for 1.0, built and tested with Core v1.0.0-rc.1. A price such as "-0.50" was read as 0.50. Negative prices and prices above 10 billion are now refused, also in text fields. Signed carts with extreme quantities stay within the limits.
+
 ## v0.3.0-beta.1
 
 Built and tested with Core v0.3.0-beta.1. Core, Skeleton and all bundles share this version number. No changes to the behaviour since the previous version.
