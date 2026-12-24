@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -40,77 +41,74 @@ func (p Price) String() string {
 	return fmt.Sprintf("%s%s %d.%02d", sign, p.Currency, amount/100, amount%100)
 }
 
-// parseMinorUnits converts stored price data ("24.50", "2450", 24.5 as
-// json.Number style float) into integer minor units. Inputs are
-// trusted to be well-formed class data; garbage yields an error.
+// maxMinorUnits bounds one stored amount, so that totals, discounts and
+// taxes of a full cart stay inside int64.
+const maxMinorUnits = 1_000_000_000_000
+
+// parseMinorUnits converts stored price data into integer minor units.
+// Text with a dot is a display price ("24.50" -> 2450), a plain integer
+// already holds minor units ("2450"). JSON numbers follow the same rule.
+// Negative amounts and amounts beyond maxMinorUnits are errors.
 func parseMinorUnits(raw any) (int64, error) {
+	amount, err := minorUnits(raw)
+	if err != nil {
+		return 0, err
+	}
+	if amount < 0 {
+		return 0, errors.New("negative price")
+	}
+	if amount > maxMinorUnits {
+		return 0, errors.New("price is too large")
+	}
+	return amount, nil
+}
+
+func minorUnits(raw any) (int64, error) {
 	switch value := raw.(type) {
 	case nil:
-		return 0, fmt.Errorf("price is empty")
+		return 0, errors.New("price is empty")
 	case string:
 		text := strings.TrimSpace(value)
 		if text == "" {
-			return 0, fmt.Errorf("price is empty")
+			return 0, errors.New("price is empty")
 		}
-		// Accept both "24.50" (display) and "2450" (minor units with
-		// more than 2 digits and no separator).
-		if index := strings.IndexByte(text, '.'); index >= 0 {
-			major, err := strconv.ParseInt(text[:index], 10, 64)
-			if err != nil {
-				return 0, fmt.Errorf("invalid price %q", text)
-			}
-			fraction := text[index+1:]
-			if len(fraction) > 2 {
-				return 0, fmt.Errorf("invalid price %q: too many decimals", text)
-			}
-			minor := int64(0)
-			if fraction != "" {
-				parsed, err := strconv.ParseInt(fraction, 10, 64)
-				if err != nil {
-					return 0, fmt.Errorf("invalid price %q", text)
-				}
-				minor = parsed
-			}
-			// Scale "24.5" up to 2450 and "24" stays 2400 when there is
-			// no fraction; a fraction shorter than two digits pads right.
-			result := major * 100
-			switch len(fraction) {
-			case 0:
-			case 1:
-				result += minor * 10
-			default:
-				result += minor
-			}
-			return result, nil
+		if strings.HasPrefix(text, "-") {
+			return 0, errors.New("negative price")
 		}
-		parsed, err := strconv.ParseInt(text, 10, 64)
+		whole, fraction, display := strings.Cut(text, ".")
+		amount, err := strconv.ParseInt(whole, 10, 64)
 		if err != nil {
-			// Fall back to a float string without separator ("24.5" was
-			// handled above; "2450" lands here).
 			return 0, fmt.Errorf("invalid price %q", text)
 		}
-		// An integer without a dot is already minor units only when the
-		// field historically carried minor units. The initial classes
-		// stored "24.50" strings; large integers without a dot are
-		// therefore ambiguous. Convention: integers below 10000 are
-		// major units (24.50 -> 2450 stored as 2450 is indistinguishable
-		// from 24.50), so we treat every plain integer as minor units.
-		return parsed, nil
-	case float64:
-		// JSON numbers arrive as float64. A value with decimals is a
-		// major-unit display price (24.5 -> 2450); a whole number was
-		// stored as minor units (2450). json.Decoder with UseNumber
-		// would deliver json.Number — but the public reader decodes
-		// plain (float64), so the magnitude disambiguates.
-		if value < 0 {
-			return 0, fmt.Errorf("negative price")
+		if !display {
+			return amount, nil
 		}
-		if value == float64(int64(value)) {
+		if len(fraction) > 2 {
+			return 0, fmt.Errorf("invalid price %q: too many decimals", text)
+		}
+		if amount > maxMinorUnits/100 {
+			return 0, errors.New("price is too large")
+		}
+		// "24." and "24.5" are padded to two decimals.
+		cents, err := strconv.ParseUint((fraction + "00")[:2], 10, 8)
+		if err != nil {
+			return 0, fmt.Errorf("invalid price %q", text)
+		}
+		return amount*100 + int64(cents), nil
+	case float64:
+		if value < 0 {
+			return 0, errors.New("negative price")
+		}
+		// The negated comparison also refuses NaN.
+		if !(value <= maxMinorUnits) {
+			return 0, errors.New("price is too large")
+		}
+		if value == math.Trunc(value) {
 			return int64(value), nil
 		}
 		return int64(value*100 + 0.5), nil
 	case json.Number:
-		return parseMinorUnits(string(value))
+		return minorUnits(string(value))
 	case int64:
 		return value, nil
 	case int:
@@ -406,3 +404,6 @@ func resolvePriceFor(base Price, quantity int64, code, email, group string, disc
 	}
 	return Price{Amount: amount, Currency: base.Currency}, applied
 }
+
+// isCodeExhausted helps where a local variable hides the package errors.
+func isCodeExhausted(err error) bool { return errors.Is(err, errCodeExhausted) }

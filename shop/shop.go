@@ -1002,7 +1002,7 @@ func parseCheckout(objects site.FormObjects, values url.Values, account *Account
 	// Coded discounts with a redemption cap: count the ledger before
 	// freezing the price; an exhausted code is a field error.
 	if input.Code != "" {
-		if err := checkRedemptionCap(context.Background(), objects, input.Code); err == errCodeExhausted {
+		if err := checkRedemptionCap(context.Background(), objects, input.Code); isCodeExhausted(err) {
 			errors["code"] = codeExhausted
 			return input, errors, nil
 		} else if err != nil {
@@ -1186,7 +1186,7 @@ func checkoutForm(ctx context.Context, request site.DocumentFormRequest) (site.F
 	// The code and the pieces are booked before the order exists: their
 	// rows reserve the use.
 	undoRedemption, err := redeemCode(ctx, request.Objects, input)
-	if err == errCodeExhausted {
+	if isCodeExhausted(err) {
 		return site.FormResult{Errors: map[string]string{"code": codeExhausted}}, nil
 	}
 	if err != nil {

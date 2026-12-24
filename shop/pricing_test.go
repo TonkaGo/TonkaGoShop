@@ -1,6 +1,7 @@
 package shop
 
 import (
+	"math"
 	"reflect"
 	"testing"
 )
@@ -23,6 +24,17 @@ func TestParseMinorUnits(t *testing.T) {
 		{"garbage", "abc", 0, true},
 		{"three decimals", "24.505", 0, true},
 		{"nil", nil, 0, true},
+		{"trailing dot", "24.", 2400, false},
+		{"negative display string", "-24.50", 0, true},
+		{"negative below one", "-0.50", 0, true},
+		{"negative integer string", "-2450", 0, true},
+		{"negative integer", int64(-1), 0, true},
+		{"sign in the decimals", "24.-5", 0, true},
+		{"overflowing display string", "92233720368547759.00", 0, true},
+		{"too large integer string", "9223372036854775807", 0, true},
+		{"too large float", 1e300, 0, true},
+		{"not a number", math.NaN(), 0, true},
+		{"infinite", math.Inf(1), 0, true},
 	}
 	for _, test := range cases {
 		got, err := parseMinorUnits(test.raw)

@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/TonkaGo/TonkaGoCore/site"
 )
@@ -175,15 +176,12 @@ func DecodeCart(token string) []CartLine {
 func normalizeCartLines(lines []CartLine) []CartLine {
 	byProduct := map[string]int{}
 	for _, line := range lines {
-		slug := strings.TrimSpace(strings.Trim(line.Product, "/"))
+		slug := strings.TrimFunc(line.Product, func(r rune) bool { return r == '/' || unicode.IsSpace(r) })
 		if slug == "" || line.Quantity <= 0 {
 			continue
 		}
-		quantity := byProduct[slug] + line.Quantity
-		if quantity > maxCartQuantity {
-			quantity = maxCartQuantity
-		}
-		byProduct[slug] = quantity
+		// Both parts are bounded first, so the sum cannot overflow.
+		byProduct[slug] = min(byProduct[slug]+min(line.Quantity, maxCartQuantity), maxCartQuantity)
 	}
 	slugs := make([]string, 0, len(byProduct))
 	for slug := range byProduct {
