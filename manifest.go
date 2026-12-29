@@ -19,7 +19,7 @@ import (
 )
 
 // Version of the bundle, shown in the Studio.
-const Version = "1.0.0-rc.1"
+const Version = "1.0.0-rc.2"
 
 const (
 	adminRoute       = "/admin/plugins/shop"
@@ -70,6 +70,8 @@ var BundleManifest = tonkago.BundleManifest{
 	Key:               "shop",
 	Name:              "TonkaGoShop",
 	Version:           Version,
+	MinCore:           "1.0.0-rc.9",
+	MinStudio:         "1.0.0-rc.2",
 	Description:       "E-commerce bundle for TonkaGo",
 	Permissions:       []string{permissionManage},
 	PermissionCatalog: []tonkago.BundlePermission{{Key: permissionManage, Label: "Manage shop"}},
