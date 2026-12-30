@@ -591,6 +591,61 @@
       "</tr></thead><tbody>";
   }
 
+  // onRowButton calls run with the row of the clicked button; attribute holds its ID.
+  function onRowButton(list, rows, attribute, run) {
+    list.querySelectorAll("[" + attribute + "]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        run(rows.filter(function (r) { return String(r.id) === btn.getAttribute(attribute); })[0], btn);
+      });
+    });
+  }
+  // onRowDelete asks before it deletes the row and loads the list again.
+  function onRowDelete(list, rows, load, question, done) {
+    onRowButton(list, rows, "data-del", async function (row, btn) {
+      if (!(await confirmDialog(question(row)))) return;
+      btn.disabled = true;
+      deleteObject(row.id).then(function () {
+        notice(done, "success");
+        load();
+      }).catch(function (e) {
+        notice(t("Deleting failed: {error}", { error: e.message }), "error");
+        btn.disabled = false;
+      });
+    });
+  }
+  // statusCounts lists how many orders or reservations have each status.
+  function statusCounts(rows) {
+    var counts = {};
+    rows.forEach(function (r) {
+      var s = normStatus(r.data || {});
+      counts[s] = (counts[s] || 0) + 1;
+    });
+    var parts = Object.keys(ORDER_STATUSES).filter(function (k) { return counts[k]; })
+      .map(function (k) { return ORDER_STATUSES[k] + ": " + counts[k]; });
+    return parts.length ? " \u2014 " + parts.join(", ") : "";
+  }
+  // statusDialog opens and closes the dialog of an order or a reservation.
+  function statusDialog(dlg) {
+    function show() {
+      dlg.removeAttribute("hidden");
+      dlg.classList.remove("studio-modal-hidden");
+      el("#dlg-status").focus();
+    }
+    function close() {
+      dlg.setAttribute("hidden", "");
+      dlg.classList.add("studio-modal-hidden");
+    }
+    el("#dlg-cancel").addEventListener("click", close);
+    if (el("#dlg-close")) el("#dlg-close").addEventListener("click", close);
+    dlg.addEventListener("click", function (event) {
+      if (event.target === event.currentTarget) close();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !dlg.hasAttribute("hidden")) close();
+    });
+    return { show: show, close: close };
+  }
+
   // openObjectBtn renders the "open in studio" icon button for a row.
   // The shop admin runs in a sandboxed iframe WITHOUT allow-popups,
   // so target=_blank links are silently blocked by the browser.
@@ -899,16 +954,7 @@
           " " + (d.email || d.customer_email || "") + " " + (d.number || "") + " " + (r.key || "")).toLowerCase();
         return hay.indexOf(term) >= 0;
       });
-      var counts = {};
-      rows.forEach(function (r) {
-        var s = normStatus(r.data || {});
-        counts[s] = (counts[s] || 0) + 1;
-      });
-      var parts = Object.keys(ORDER_STATUSES).filter(function (k) { return counts[k]; })
-        .map(function (k) { return ORDER_STATUSES[k] + ": " + counts[k]; });
-      summary.textContent = rows.length
-        ? t("{count} order(s)", { count: rows.length }) + (parts.length ? " \u2014 " + parts.join(", ") : "")
-        : "";
+      summary.textContent = rows.length ? t("{count} order(s)", { count: rows.length }) + statusCounts(rows) : "";
       if (!shown.length) {
         list.innerHTML = '<p class="muted">' + esc(t("No orders found.")) + "</p>";
         return;
@@ -958,13 +1004,7 @@
           render();
         });
       });
-      list.querySelectorAll("[data-edit]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var id = btn.getAttribute("data-edit");
-          var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          openDialog(row);
-        });
-      });
+      onRowButton(list, rows, "data-edit", openDialog);
     }
 
     function openDialog(row) {
@@ -1005,24 +1045,9 @@
       el("#dlg-note").value = "";
       el("#dlg-tracking-code").value = d.tracking_code || "";
       el("#dlg-tracking-url").value = d.tracking_url || "";
-      dlg.removeAttribute("hidden");
-      dlg.classList.remove("studio-modal-hidden");
-      var firstField = el("#dlg-status");
-      if (firstField) firstField.focus();
+      showDialog();
     }
-    function closeDialog() {
-      dlg.setAttribute("hidden", "");
-      dlg.classList.add("studio-modal-hidden");
-    }
-    el("#dlg-cancel").addEventListener("click", closeDialog);
-    var dlgClose = el("#dlg-close");
-    if (dlgClose) dlgClose.addEventListener("click", closeDialog);
-    dlg.addEventListener("click", function (event) {
-      if (event.target === event.currentTarget) closeDialog();
-    });
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && !dlg.hasAttribute("hidden")) closeDialog();
-    });
+    var dialog = statusDialog(dlg), showDialog = dialog.show, closeDialog = dialog.close;
     el("#dlg-send-tracking").addEventListener("click", function () {
       if (!editing) return;
       var code = (el("#dlg-tracking-code").value || "").trim();
@@ -1127,11 +1152,7 @@
         var hay = ((d.title || d.product || "") + " " + (d.name || "") + " " + (d.email || "") + " " + (r.key || "")).toLowerCase();
         return hay.indexOf(term) >= 0;
       });
-      var counts = {};
-      rows.forEach(function (r) { var s = normStatus(r.data || {}); counts[s] = (counts[s] || 0) + 1; });
-      var parts = Object.keys(ORDER_STATUSES).filter(function (k) { return counts[k]; })
-        .map(function (k) { return ORDER_STATUSES[k] + ": " + counts[k]; });
-      summary.textContent = rows.length ? t("{count} reservation(s)", { count: rows.length }) + (parts.length ? " \u2014 " + parts.join(", ") : "") : "";
+      summary.textContent = rows.length ? t("{count} reservation(s)", { count: rows.length }) + statusCounts(rows) : "";
       if (!shown.length) { list.innerHTML = '<p class="muted">' + esc(t("No reservations found.")) + "</p>"; return; }
       var html = tableHead([t("Reservation"), t("Customer"), t("Product"), t("Period"), t("Days"), t("Amount"), t("Status"), ""]);
       shown.forEach(function (r) {
@@ -1149,13 +1170,7 @@
       });
       html += "</tbody></table>";
       list.innerHTML = html;
-      list.querySelectorAll("[data-edit]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var id = btn.getAttribute("data-edit");
-          var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          openDialog(row);
-        });
-      });
+      onRowButton(list, rows, "data-edit", openDialog);
     }
     function openDialog(row) {
       editing = row;
@@ -1175,24 +1190,9 @@
       }).join("") + "</dl>";
       el("#dlg-status").value = normStatus(d);
       el("#dlg-note").value = "";
-      dlg.removeAttribute("hidden");
-      dlg.classList.remove("studio-modal-hidden");
-      var firstField = el("#dlg-status");
-      if (firstField) firstField.focus();
+      showDialog();
     }
-    function closeDialog() {
-      dlg.setAttribute("hidden", "");
-      dlg.classList.add("studio-modal-hidden");
-    }
-    el("#dlg-cancel").addEventListener("click", closeDialog);
-    var dlgClose = el("#dlg-close");
-    if (dlgClose) dlgClose.addEventListener("click", closeDialog);
-    dlg.addEventListener("click", function (event) {
-      if (event.target === event.currentTarget) closeDialog();
-    });
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && !dlg.hasAttribute("hidden")) closeDialog();
-    });
+    var dialog = statusDialog(dlg), showDialog = dialog.show, closeDialog = dialog.close;
     el("#dlg-save").addEventListener("click", function () {
       if (!editing) return;
       var newStatus = el("#dlg-status").value;
@@ -1502,27 +1502,8 @@
       });
       html += "</tbody></table>";
       list.innerHTML = html;
-      list.querySelectorAll("[data-edit]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var row = rows.filter(function (r) { return String(r.id) === btn.getAttribute("data-edit"); })[0];
-          openEdit(row);
-        });
-      });
-      list.querySelectorAll("[data-del]").forEach(function (btn) {
-        btn.addEventListener("click", async function () {
-          var id = btn.getAttribute("data-del");
-          var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!(await confirmDialog(t("Delete shipping method “{name}”?", { name: displayTitle(row.data, row.key) })))) return;
-          btn.disabled = true;
-          deleteObject(id).then(function () {
-            notice(t("Shipping method deleted."), "success");
-            load();
-          }).catch(function (e) {
-            notice(t("Deleting failed: {error}", { error: e.message }), "error");
-            btn.disabled = false;
-          });
-        });
-      });
+      onRowButton(list, rows, "data-edit", openEdit);
+      onRowDelete(list, rows, load, function (row) { return t("Delete shipping method “{name}”?", { name: displayTitle(row.data, row.key) }); }, t("Shipping method deleted."));
     }
     function openEdit(row) {
       var d = row.data || {};
@@ -1632,27 +1613,8 @@
       });
       html += "</tbody></table>";
       list.innerHTML = html;
-      list.querySelectorAll("[data-edit]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var row = rows.filter(function (r) { return String(r.id) === btn.getAttribute("data-edit"); })[0];
-          openEdit(row);
-        });
-      });
-      list.querySelectorAll("[data-del]").forEach(function (btn) {
-        btn.addEventListener("click", async function () {
-          var id = btn.getAttribute("data-del");
-          var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!(await confirmDialog(t("Delete discount “{name}”?", { name: row.key })))) return;
-          btn.disabled = true;
-          deleteObject(id).then(function () {
-            notice(t("Discount deleted."), "success");
-            load();
-          }).catch(function (e) {
-            notice(t("Deleting failed: {error}", { error: e.message }), "error");
-            btn.disabled = false;
-          });
-        });
-      });
+      onRowButton(list, rows, "data-edit", openEdit);
+      onRowDelete(list, rows, load, function (row) { return t("Delete discount “{name}”?", { name: row.key }); }, t("Discount deleted."));
     }
     function openEdit(row) {
       var d = row.data || {};
@@ -1746,12 +1708,7 @@
       });
       html += "</tbody></table>";
       list.innerHTML = html;
-      list.querySelectorAll("[data-edit]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var row = rows.filter(function (r) { return String(r.id) === btn.getAttribute("data-edit"); })[0];
-          openEdit(row);
-        });
-      });
+      onRowButton(list, rows, "data-edit", openEdit);
     }
     function openEdit(row) {
       var d = row.data || {};
@@ -1893,27 +1850,8 @@
       });
       html += "</tbody></table>";
       list.innerHTML = html;
-      list.querySelectorAll("[data-edit]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var row = rows.filter(function (r) { return String(r.id) === btn.getAttribute("data-edit"); })[0];
-          openEdit(row);
-        });
-      });
-      list.querySelectorAll("[data-del]").forEach(function (btn) {
-        btn.addEventListener("click", async function () {
-          var id = btn.getAttribute("data-del");
-          var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!(await confirmDialog(t("Delete payment method “{name}”?", { name: row.key })))) return;
-          btn.disabled = true;
-          deleteObject(id).then(function () {
-            notice(t("Payment method deleted."), "success");
-            load();
-          }).catch(function (e) {
-            notice(t("Deleting failed: {error}", { error: e.message }), "error");
-            btn.disabled = false;
-          });
-        });
-      });
+      onRowButton(list, rows, "data-edit", openEdit);
+      onRowDelete(list, rows, load, function (row) { return t("Delete payment method “{name}”?", { name: row.key }); }, t("Payment method deleted."));
     }
     function openEdit(row) {
       var d = row.data || {};
@@ -2014,27 +1952,8 @@
       });
       html += "</tbody></table>";
       list.innerHTML = html;
-      list.querySelectorAll("[data-edit]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var row = rows.filter(function (r) { return String(r.id) === btn.getAttribute("data-edit"); })[0];
-          openEdit(row);
-        });
-      });
-      list.querySelectorAll("[data-del]").forEach(function (btn) {
-        btn.addEventListener("click", async function () {
-          var id = btn.getAttribute("data-del");
-          var row = rows.filter(function (r) { return String(r.id) === id; })[0];
-          if (!(await confirmDialog(t("Delete exchange rate “{name}”?", { name: row.key })))) return;
-          btn.disabled = true;
-          deleteObject(id).then(function () {
-            notice(t("Exchange rate deleted."), "success");
-            load();
-          }).catch(function (e) {
-            notice(t("Deleting failed: {error}", { error: e.message }), "error");
-            btn.disabled = false;
-          });
-        });
-      });
+      onRowButton(list, rows, "data-edit", openEdit);
+      onRowDelete(list, rows, load, function (row) { return t("Delete exchange rate “{name}”?", { name: row.key }); }, t("Exchange rate deleted."));
     }
     function openEdit(row) {
       var d = row.data || {};
