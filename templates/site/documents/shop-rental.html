@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="/b/shop/shop.css">
 <script src="/b/shop/shop.js" defer></script>
 <section class="shop-section">
-  <h1>{{ .Doc.Translation.Translate "shop.rental.title" "shop" }}</h1>
+  <h1>{{ .Doc.Translation.Translate "Rent & reserve" "shop" }}</h1>
   {{ if .Controller.Off }}<p>{{ $.Doc.Translation.Translate "This function is not available in this shop." "shop" }}</p>{{ else }}
   {{ if .Form.Flash }}<p class="shop-note" role="status">{{ .Form.Flash }}</p>{{ end }}
 
