@@ -71,7 +71,7 @@ func invoiceFile(company Company, order *site.Object, language string) []byte {
 	}
 	head()
 	for _, item := range view.Items {
-		title := wrapText(item.Title, 9.5, false, 88)
+		title := wrapText(item.Title, 9.5, 88)
 		if room(float64(len(title))*4.5 + 6) {
 			head()
 		}
@@ -122,7 +122,7 @@ func invoiceFile(company Company, order *site.Object, language string) []byte {
 	if company.Terms != "" && !settled {
 		note += "\n" + company.Terms
 	}
-	for _, line := range wrapText(note, 9.5, false, right-left) {
+	for _, line := range wrapText(note, 9.5, right-left) {
 		room(6)
 		pdf.text(left, y, 9.5, false, line)
 		y += 4.8
@@ -169,11 +169,11 @@ func drawSwissBill(pdf *pdfDocument, bill swissBill, language string) error {
 		*y += size * .32
 	}
 	party := func(p billParty, size, width float64) []string {
-		lines := wrapText(p.name, size, false, width)
+		lines := wrapText(p.name, size, width)
 		if street := strings.TrimSpace(p.street + " " + p.number); street != "" {
-			lines = append(lines, wrapText(street, size, false, width)...)
+			lines = append(lines, wrapText(street, size, width)...)
 		}
-		return append(lines, wrapText(p.zip+" "+p.city, size, false, width)...)
+		return append(lines, wrapText(p.zip+" "+p.city, size, width)...)
 	}
 	// Corner marks of an empty field.
 	field := func(x, y, width, height float64) {

@@ -67,7 +67,7 @@ func TestShopWithoutFeatures(t *testing.T) {
 	host.add(voucherFolder, classVoucher, false, map[string]any{"code": "AAAA-BBBB-CCCC-DDDD", "amount": "5000", "balance": "5000", "currency": "CHF", "active": true})
 
 	lines := []CartLine{{Product: "tasse", Quantity: 3}, {Product: "zelt", Quantity: 1}, {Product: "karte", Quantity: 1}}
-	cart, _ := repriceCart(objects, lines, "")
+	cart, _ := repriceCartCurrency(objects, lines, "", "", "", "")
 	if len(cart.Positions) != 2 || !cart.Short || !cart.NeedsShipping || cart.Total != 3*2250+5000 {
 		t.Fatalf("with all features: %+v", cart)
 	}
@@ -75,7 +75,7 @@ func TestShopWithoutFeatures(t *testing.T) {
 		t.Fatal("the voucher does not pay")
 	}
 	switchFeatures(t, allFeatures(false))
-	cart, missing := repriceCart(objects, lines, "")
+	cart, missing := repriceCartCurrency(objects, lines, "", "", "", "")
 	if len(cart.Positions) != 1 || len(missing) != 2 || cart.Short || cart.NeedsShipping || cart.Total != 7500 {
 		t.Fatalf("without features: %+v %v", cart, missing)
 	}

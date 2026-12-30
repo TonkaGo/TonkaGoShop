@@ -173,15 +173,15 @@ func textWidth(text string, size float64, bold bool) float64 {
 }
 
 // wrapText breaks a text into lines of at most width millimetres.
-func wrapText(text string, size float64, bold bool, width float64) []string {
+func wrapText(text string, size, width float64) []string {
 	lines := []string{}
 	for _, paragraph := range strings.Split(strings.ReplaceAll(text, "\r", ""), "\n") {
 		line := ""
 		for _, word := range strings.Fields(paragraph) {
-			for textWidth(word, size, bold) > width {
+			for textWidth(word, size, false) > width {
 				runes := []rune(word)
 				cut := len(runes) - 1
-				for cut > 1 && textWidth(string(runes[:cut]), size, bold) > width {
+				for cut > 1 && textWidth(string(runes[:cut]), size, false) > width {
 					cut--
 				}
 				if line != "" {
@@ -189,7 +189,7 @@ func wrapText(text string, size float64, bold bool, width float64) []string {
 				}
 				lines, word = append(lines, string(runes[:cut])), string(runes[cut:])
 			}
-			if joined := strings.TrimSpace(line + " " + word); textWidth(joined, size, bold) <= width {
+			if joined := strings.TrimSpace(line + " " + word); textWidth(joined, size, false) <= width {
 				line = joined
 			} else {
 				lines, line = append(lines, line), word

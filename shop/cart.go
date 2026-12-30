@@ -222,31 +222,11 @@ func parseCartLines(values interface{ Get(string) string }) []CartLine {
 	return []CartLine{{Product: slug, Quantity: quantity}}
 }
 
-// repriceCart resolves every line against the published catalog.
-// Prices and discounts are always recomputed server-side; unknown
-// or unpriced products drop out (reported in missing). This is the
-// anonymous variant (cart preview): targeted discounts (one customer
-// / one group) do not apply without a checkout identity; use
-// repriceCartFor at checkout.
-func repriceCart(objects site.ObjectReader, lines []CartLine, code string) (CartView, []string) {
-	return repriceCartFor(objects, lines, code, "")
-}
-
-// repriceCartFor is repriceCart with the shopper identity (checkout
-// e-mail; the customer group is resolved from the stored
-// shop_customer record by e-mail).
-func repriceCartFor(objects site.ObjectReader, lines []CartLine, code, email string) (CartView, []string) {
-	return repriceCartIdentity(objects, lines, code, email, customerForEmail(objects, email))
-}
-
-func repriceCartIdentity(objects site.ObjectReader, lines []CartLine, code, email, group string) (CartView, []string) {
-	return repriceCartCurrencyCountry(objects, lines, code, email, group, defaultShopCurrency(), "")
-}
-
-// repriceCartCurrencyCountry is repriceCartCurrency additionally
-// restricted by the destination country (Stufe 4): country-
-// restricted products drop out of the cart when the checkout
-// destination is known (submitted country / delivery address).
+// repriceCartCurrencyCountry resolves every line against the published
+// catalog. Prices and discounts are always recomputed on the server; unknown
+// or unpriced products drop out (reported in missing). email and group select
+// targeted discounts, empty values mean an anonymous visitor. Products that
+// are restricted by country drop out once the destination is known.
 func repriceCartCurrencyCountry(objects site.ObjectReader, lines []CartLine, code, email, group, currency, country string) (CartView, []string) {
 	if currency == "" {
 		currency = defaultShopCurrency()
@@ -381,8 +361,8 @@ func positionTitle(objects site.ObjectReader, product *site.Object) string {
 	return title
 }
 
-// repriceCartCurrency is repriceCartCurrencyCountry without an
-// explicit destination country (legacy callers: cart preview).
+// repriceCartCurrency is repriceCartCurrencyCountry without a destination
+// country, for the cart before the checkout.
 func repriceCartCurrency(objects site.ObjectReader, lines []CartLine, code, email, group, currency string) (CartView, []string) {
 	return repriceCartCurrencyCountry(objects, lines, code, email, group, currency, "")
 }

@@ -670,7 +670,7 @@ func TestCartTokenAndRepricing(t *testing.T) {
 		t.Fatalf("tampered token decoded = %+v", got)
 	}
 	// Repricing recomputes: 2x2450 -10% = 4410, plus 6200 = 10610.
-	view, missing := repriceCart(objects, decoded, "")
+	view, missing := repriceCartCurrency(objects, decoded, "", "", "", "")
 	if len(missing) != 0 || len(view.Positions) != 2 {
 		t.Fatalf("positions = %+v missing = %v", view.Positions, missing)
 	}
@@ -684,7 +684,7 @@ func TestCartTokenAndRepricing(t *testing.T) {
 		t.Fatalf("discounts = %q", view.Discounts)
 	}
 	// Unknown products drop out but stay reported.
-	view, missing = repriceCart(objects, []CartLine{{Product: "nope", Quantity: 1}}, "")
+	view, missing = repriceCartCurrency(objects, []CartLine{{Product: "nope", Quantity: 1}}, "", "", "", "")
 	if !view.Empty || len(missing) != 1 {
 		t.Fatalf("missing view = %+v missing = %v", view, missing)
 	}
@@ -982,10 +982,10 @@ func TestRentalExcludedFromCart(t *testing.T) {
 		"/shop/bohrer":     testRentalProduct(),
 		"/shop/bohne-250g": testProduct(),
 	}}
-	view, missing := repriceCart(objects, []CartLine{
+	view, missing := repriceCartCurrency(objects, []CartLine{
 		{Product: "bohrer", Quantity: 1},
 		{Product: "bohne-250g", Quantity: 1},
-	}, "")
+	}, "", "", "", "")
 	if len(missing) != 1 || missing[0] != "bohrer" {
 		t.Fatalf("missing = %v, want [bohrer]", missing)
 	}
