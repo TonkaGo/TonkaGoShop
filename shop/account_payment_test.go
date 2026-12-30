@@ -208,19 +208,30 @@ func (f formHost) ByPath(ctx context.Context, path string) (*site.Object, error)
 	}
 	return nil, nil
 }
-func (f formHost) Create(ctx context.Context, object site.NewObject) (site.CreatedObject, error) {
-	created, err := f.h.CreateObject(ctx, bundle.Access{}, bundle.NewObject{ParentID: object.ParentID, Key: object.Key, ClassKey: object.ClassKey, Data: object.Data})
+func (f formHost) Create(ctx context.Context, classKey, path string, data map[string]any, options ...site.CreateOption) (site.CreatedObject, error) {
+	object := newCreatedFake(classKey, path, data, options)
+	parent, err := f.EnsureFolder(ctx, object.Folder)
+	if err != nil {
+		return site.CreatedObject{}, err
+	}
+	created, err := f.h.CreateObject(ctx, bundle.Access{}, bundle.NewObject{ParentID: &parent, Key: object.Key, ClassKey: classKey, Data: data})
 	return site.CreatedObject{ID: created.ID}, err
 }
 func (f formHost) EnsureFolder(ctx context.Context, path string) (int64, error) {
 	return f.h.EnsureFolder(ctx, bundle.Access{}, path)
 }
-func (f formHost) UniqueKey(_ context.Context, _ *int64, base string) (string, error) {
-	return base + "-" + strconv.Itoa(len(f.h.objects)), nil
-}
 func (f formHost) Publish(context.Context, int64) error   { return nil }
 func (f formHost) Unpublish(context.Context, int64) error { return nil }
 func (f formHost) Update(ctx context.Context, id int64, data map[string]any) error {
+	object, err := f.h.GetObject(ctx, bundle.Access{}, id)
+	if err != nil {
+		return err
+	}
+	merged := maps.Clone(object.Data)
+	maps.Copy(merged, data)
+	return f.Replace(ctx, id, merged)
+}
+func (f formHost) Replace(ctx context.Context, id int64, data map[string]any) error {
 	return f.h.UpdateObject(ctx, bundle.Access{}, id, data)
 }
 func (f formHost) Delete(context.Context, int64) error { return nil }

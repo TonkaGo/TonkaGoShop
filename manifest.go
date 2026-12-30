@@ -70,7 +70,7 @@ var BundleManifest = tonkago.BundleManifest{
 	Key:               "shop",
 	Name:              "TonkaGoShop",
 	Version:           Version,
-	MinCore:           "1.0.0-rc.9",
+	MinCore:           "1.0.0-rc.13",
 	MinStudio:         "1.0.0-rc.2",
 	Description:       "E-commerce bundle for TonkaGo",
 	Permissions:       []string{permissionManage},

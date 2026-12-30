@@ -1,3 +1,7 @@
+## Unreleased
+
+- The bundle uses the new functions of the core for creating and changing objects. It needs Core v1.0.0-rc.13 or later.
+
 ## v1.0.0-rc.2
 
 - Built and tested with Core v1.0.0-rc.9 and Studio v1.0.0-rc.2.

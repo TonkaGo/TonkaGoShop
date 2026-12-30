@@ -21,7 +21,19 @@ import (
 	"github.com/TonkaGo/TonkaGoShop/translations"
 )
 
-// objectsFake implements site.FormObjects for the shop tests.
+// createdFake is one recorded Create call.
+type createdFake struct {
+	ClassKey, Folder, Key string
+	Data                  map[string]any
+	Published             bool
+}
+
+func newCreatedFake(classKey, path string, data map[string]any, options []site.CreateOption) createdFake {
+	slash := strings.LastIndex(path, "/")
+	return createdFake{ClassKey: classKey, Folder: path[:slash], Key: path[slash+1:], Data: data, Published: site.CollectCreateOptions(options...).Published}
+}
+
+// objectsFake implements site.Objects for the shop tests.
 type updatedFake struct {
 	ID   int64
 	Data map[string]any
@@ -30,8 +42,7 @@ type updatedFake struct {
 type objectsFake struct {
 	products map[string]*site.Object
 	Folders  []string
-	Keys     []string
-	Created  []site.NewObject
+	Created  []createdFake
 	Updated  []updatedFake
 	Err      error
 	NextID   int64
@@ -85,27 +96,30 @@ func (f *objectsFake) EnsureFolder(_ context.Context, path string) (int64, error
 	return f.NextID, f.Err
 }
 
-func (f *objectsFake) UniqueKey(_ context.Context, _ *int64, base string) (string, error) {
-	f.Keys = append(f.Keys, base)
-	if f.Err != nil {
-		return "", f.Err
-	}
-	return base + "-1", nil
-}
-
-func (f *objectsFake) Create(_ context.Context, input site.NewObject) (site.CreatedObject, error) {
+func (f *objectsFake) Create(_ context.Context, classKey, path string, data map[string]any, options ...site.CreateOption) (site.CreatedObject, error) {
+	input := newCreatedFake(classKey, path, data, options)
 	f.Created = append(f.Created, input)
+	f.Folders = append(f.Folders, input.Folder)
 	if f.Err != nil {
 		return site.CreatedObject{}, f.Err
 	}
 	f.NextID++
-	return site.CreatedObject{ID: f.NextID, Key: input.Key, Path: "/" + input.Key}, nil
+	return site.CreatedObject{ID: f.NextID, Key: input.Key, Path: path}, nil
 }
 
 func (f *objectsFake) Publish(context.Context, int64) error   { return f.Err }
 func (f *objectsFake) Unpublish(context.Context, int64) error { return f.Err }
 
-func (f *objectsFake) Update(_ context.Context, id int64, data map[string]any) error {
+func (f *objectsFake) Update(ctx context.Context, id int64, data map[string]any) error {
+	merged := map[string]any{}
+	if object, ok := f.byID(id); ok {
+		maps.Copy(merged, object.Data)
+	}
+	maps.Copy(merged, data)
+	return f.Replace(ctx, id, merged)
+}
+
+func (f *objectsFake) Replace(_ context.Context, id int64, data map[string]any) error {
 	if f.Err != nil {
 		return f.Err
 	}
@@ -448,7 +462,7 @@ func TestCheckoutAppliesQuantityDiscount(t *testing.T) {
 	}}
 	mails := &mailsFake{}
 	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "77")
-	order := func(quantity string) site.NewObject {
+	order := func(quantity string) createdFake {
 		request := site.DocumentFormRequest{
 			Objects: objects, Email: mails, RequestPath: "/shop/bestellung",
 			Values: url.Values{
@@ -465,7 +479,7 @@ func TestCheckoutAppliesQuantityDiscount(t *testing.T) {
 			}
 		}
 		t.Fatal("no order created")
-		return site.NewObject{}
+		return createdFake{}
 	}
 	// 2 pieces reach the quantity threshold: 2450 -10% = 2205 per piece,
 	// 4410 in total.
@@ -500,7 +514,7 @@ func TestCheckoutAppliesCodeDiscount(t *testing.T) {
 	objects := &objectsFake{products: map[string]*site.Object{
 		"/shop/bohne-250g": testProduct(), "/code-rabatt": discount,
 	}}
-	order := func(code string) (site.NewObject, map[string]string) {
+	order := func(code string) (createdFake, map[string]string) {
 		request := site.DocumentFormRequest{
 			Objects: objects, RequestPath: "/shop/bestellung",
 			Values: url.Values{
@@ -518,7 +532,7 @@ func TestCheckoutAppliesCodeDiscount(t *testing.T) {
 				return objects.Created[i], result.Errors
 			}
 		}
-		return site.NewObject{}, result.Errors
+		return createdFake{}, result.Errors
 	}
 	// Codes match case-insensitively; the submitted code is stored.
 	created, errs := order("tonka20")
@@ -573,7 +587,7 @@ func TestCheckoutTargetedDiscountAndPayment(t *testing.T) {
 		"/kunde-stamm": {ID: 15, Key: "kunde-stamm", Path: "/kunde-stamm", ClassKey: "shop_customer",
 			Data: map[string]any{"name": "Stamm Kunde", "email": "stamm@kunde.ch", "address": "Weg 1", "group": "stammkunden"}},
 	}}
-	order := func(email, payment string) (site.NewObject, map[string]string) {
+	order := func(email, payment string) (createdFake, map[string]string) {
 		request := site.DocumentFormRequest{
 			Objects: objects, RequestPath: "/shop/bestellung",
 			Values: url.Values{
@@ -591,7 +605,7 @@ func TestCheckoutTargetedDiscountAndPayment(t *testing.T) {
 				return objects.Created[i], result.Errors
 			}
 		}
-		return site.NewObject{}, result.Errors
+		return createdFake{}, result.Errors
 	}
 	// Known group customer: group discount applies (2450 -10% = 2205),
 	// invoice is available and installment too.
@@ -1052,7 +1066,7 @@ func TestCheckoutWithShipping(t *testing.T) {
 	}}
 	mails := &mailsFake{}
 	t.Setenv("TONKAGO_SHOP_ORDER_DOCUMENT_ID", "77")
-	order := func(ship string) site.NewObject {
+	order := func(ship string) createdFake {
 		request := site.DocumentFormRequest{
 			Objects: objects, Email: mails, RequestPath: "/shop/bestellung",
 			Values: url.Values{
@@ -1075,7 +1089,7 @@ func TestCheckoutWithShipping(t *testing.T) {
 			}
 		}
 		t.Fatal("no order created")
-		return site.NewObject{}
+		return createdFake{}
 	}
 	// 2 x 0.5 kg = 1 kg -> grid step 900; total 4900 + 900 = 5800.
 	created := order("post")

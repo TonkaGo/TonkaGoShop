@@ -36,7 +36,7 @@ type ledgerWriter interface {
 	updateRow(ctx context.Context, id int64, data map[string]any) error
 }
 
-type formLedger struct{ objects site.FormObjects }
+type formLedger struct{ objects site.Objects }
 
 func (l formLedger) createRow(ctx context.Context, data map[string]any) error {
 	_, err := storeNew(ctx, l.objects, ledgerFolder, "eintrag", classLedger, data)
@@ -44,7 +44,7 @@ func (l formLedger) createRow(ctx context.Context, data map[string]any) error {
 }
 
 func (l formLedger) updateRow(ctx context.Context, id int64, data map[string]any) error {
-	return l.objects.Update(ctx, id, data)
+	return l.objects.Replace(ctx, id, data)
 }
 
 func (s *hostStore) createRow(ctx context.Context, data map[string]any) error {
@@ -169,7 +169,7 @@ const stockLock = "stock"
 // With several places, the first one that has everything gets the order.
 // booked names the changed rows with their pieces; undo returns them when
 // the order cannot be stored.
-func reserveStock(ctx context.Context, objects site.FormObjects, positions []CartPosition, places []Location) (place *Location, booked map[string]int64, undo func(), err error) {
+func reserveStock(ctx context.Context, objects site.Objects, positions []CartPosition, places []Location) (place *Location, booked map[string]int64, undo func(), err error) {
 	undo = func() {}
 	limited := slices.DeleteFunc(slices.Clone(positions), func(position CartPosition) bool { return !position.Limited })
 	if len(limited) == 0 {
@@ -427,7 +427,7 @@ type LocationStock struct {
 }
 
 // nextNumber counts a counter up under a lock.
-func nextNumber(ctx context.Context, objects site.FormObjects, name string) (int64, error) {
+func nextNumber(ctx context.Context, objects site.Objects, name string) (int64, error) {
 	unlock, err := lockStore(ctx, "counter:"+name)
 	if err != nil {
 		return 0, err
@@ -448,7 +448,7 @@ func nextNumber(ctx context.Context, objects site.FormObjects, name string) (int
 }
 
 // orderNumber is the next number, counted per year: 2026-00042.
-func orderNumber(ctx context.Context, objects site.FormObjects) (string, error) {
+func orderNumber(ctx context.Context, objects site.Objects) (string, error) {
 	year := currentDay()[:4]
 	number, err := nextNumber(ctx, objects, "order-"+year)
 	if err != nil {

@@ -48,7 +48,7 @@ func TestCurrencyConversionAndFallback(t *testing.T) {
 
 func TestCheckoutCurrencySelection(t *testing.T) {
 	objects := currencyTestObjects()
-	order := func(currency string) (site.NewObject, map[string]string) {
+	order := func(currency string) (createdFake, map[string]string) {
 		request := site.DocumentFormRequest{
 			Objects: objects, RequestPath: "/shop/bestellung",
 			Values: url.Values{
@@ -66,7 +66,7 @@ func TestCheckoutCurrencySelection(t *testing.T) {
 				return objects.Created[i], result.Errors
 			}
 		}
-		return site.NewObject{}, result.Errors
+		return createdFake{}, result.Errors
 	}
 	// EUR via stored rate: 2450 CHF * 1.10 = 2695.
 	created, errs := order("EUR")
