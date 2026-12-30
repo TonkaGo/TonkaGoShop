@@ -76,7 +76,7 @@ func TestCheckoutStructuredAddress(t *testing.T) {
 	if len(result.Errors) > 0 {
 		t.Fatalf("errors = %v", result.Errors)
 	}
-	var order site.NewObject
+	var order createdFake
 	found := false
 	for i := len(objects.Created) - 1; i >= 0; i-- {
 		if objects.Created[i].ClassKey == classOrder {

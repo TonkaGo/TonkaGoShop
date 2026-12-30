@@ -66,7 +66,7 @@ func TestCheckoutCountryShipping(t *testing.T) {
 				"country_prices": `[{"country":"DE","price":2490},{"country":"AT","price":1990}]`,
 			}},
 	}}
-	order := func(country string) (site.NewObject, map[string]string) {
+	order := func(country string) (createdFake, map[string]string) {
 		request := site.DocumentFormRequest{
 			Objects: objects, RequestPath: "/shop/bestellung",
 			Values: url.Values{
@@ -84,7 +84,7 @@ func TestCheckoutCountryShipping(t *testing.T) {
 				return objects.Created[i], result.Errors
 			}
 		}
-		return site.NewObject{}, result.Errors
+		return createdFake{}, result.Errors
 	}
 	// DE: country price 2490 on top of 2450 = 4940.
 	created, errs := order("DE")

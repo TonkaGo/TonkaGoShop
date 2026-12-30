@@ -240,7 +240,7 @@ func checkRedemptionCap(ctx context.Context, objects site.ObjectReader, code str
 // order exists, so the row reserves the use: with a cap, counting and
 // writing happen under a lock and a failure refuses the code. undo
 // removes the row when the order cannot be stored.
-func redeemCode(ctx context.Context, objects site.FormObjects, input *checkoutInput) (undo func(), err error) {
+func redeemCode(ctx context.Context, objects site.Objects, input *checkoutInput) (undo func(), err error) {
 	undo = func() {}
 	if input.Code == "" {
 		return undo, nil
@@ -272,7 +272,7 @@ func redeemCode(ctx context.Context, objects site.FormObjects, input *checkoutIn
 }
 
 // recordRedemption writes one ledger row for a used code.
-func recordRedemption(ctx context.Context, objects site.FormObjects, input *checkoutInput) (int64, error) {
+func recordRedemption(ctx context.Context, objects site.Objects, input *checkoutInput) (int64, error) {
 	created, err := storeNew(ctx, objects, "/shop-rabatte-einloesung", "einloesung", classRedemption, map[string]any{
 		"code":   strings.ToLower(input.Code),
 		"order":  input.Slug,

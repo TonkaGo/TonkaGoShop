@@ -342,7 +342,7 @@ func findCustomer(ctx context.Context, objects site.ObjectReader, email string) 
 // updateCustomer takes the addresses of a confirmed order over into the
 // record of its customer. The confirmation link went to the address, so
 // only its owner gets here.
-func updateCustomer(ctx context.Context, objects site.FormObjects, order map[string]any) error {
+func updateCustomer(ctx context.Context, objects site.Objects, order map[string]any) error {
 	existing, err := findCustomer(ctx, objects, stringField(order, "email", ""))
 	if err != nil || existing == nil {
 		return err
@@ -365,14 +365,14 @@ func updateCustomer(ctx context.Context, objects site.FormObjects, order map[str
 			}
 		}
 	}
-	return objects.Update(ctx, existing.ID, data)
+	return objects.Replace(ctx, existing.ID, data)
 }
 
 // createCustomer stores a shop_customer object for a new buyer. The
 // checkout stays guest-first; the record is a convenience for repeat
 // orders (no login). An existing record stays as it is until the order
 // is confirmed (updateCustomer).
-func createCustomer(ctx context.Context, objects site.FormObjects, input *checkoutInput) error {
+func createCustomer(ctx context.Context, objects site.Objects, input *checkoutInput) error {
 	if input.Email == "" {
 		return nil
 	}

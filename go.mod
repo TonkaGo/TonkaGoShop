@@ -3,13 +3,13 @@ module github.com/TonkaGo/TonkaGoShop
 go 1.27.5
 
 require (
-	github.com/TonkaGo/TonkaGoCore v1.0.0-rc.9
+	github.com/TonkaGo/TonkaGoCore v1.0.0-rc.12.0.20261230164650-b6996268bec9
 	github.com/jackc/pgx/v5 v5.12.0
 	golang.org/x/text v0.44.0
 )
 
 require (
-	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.28.0.20261230103949-b9b5eb08f3eb // indirect
+	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.28.0.20261230163530-4b18d230c3c9 // indirect
 	github.com/alexedwards/scs/pgxstore v0.0.0-20261119174900-ed2e92329119 // indirect
 	github.com/alexedwards/scs/v2 v2.9.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect

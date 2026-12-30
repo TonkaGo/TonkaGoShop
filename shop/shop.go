@@ -754,7 +754,7 @@ func confirmOrder(ctx context.Context, request site.DocumentFormRequest, object 
 				data["payment_note"] = note
 			}
 		}
-		if err := request.Objects.Update(ctx, orderID, data); err != nil {
+		if err := request.Objects.Replace(ctx, orderID, data); err != nil {
 			return site.FormResult{}, fmt.Errorf("confirm shop order: %w", err)
 		}
 		if err := updateCustomer(ctx, request.Objects, data); err != nil {
@@ -845,7 +845,7 @@ func (input *checkoutInput) due() Price {
 
 // parseCheckout validates the submitted order; Errors carries
 // per-field messages, productErrors the catalog level problem.
-func parseCheckout(objects site.FormObjects, values url.Values, account *Account) (*checkoutInput, map[string]string, error) {
+func parseCheckout(objects site.Objects, values url.Values, account *Account) (*checkoutInput, map[string]string, error) {
 	errors := map[string]string{}
 	input := &checkoutInput{
 		Slug:           strings.TrimSpace(values.Get("product")),

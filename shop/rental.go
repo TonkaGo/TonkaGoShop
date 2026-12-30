@@ -351,45 +351,29 @@ func reservationForm(ctx context.Context, request site.DocumentFormRequest) (sit
 	input.Currency = price.Currency
 	input.Title = displayTitle(*product)
 
-	folder, err := request.Objects.EnsureFolder(ctx, reservationsFolder)
-	if err != nil {
-		return site.FormResult{}, fmt.Errorf("ensure reservations folder: %w", err)
-	}
-	key := newKey("reservierung")
+	path := reservationsFolder + "/" + newKey("reservierung")
 	// The published reservation carries the window only: any theme
 	// could render reservation objects, so customer PII lives on an
 	// unpublished contact record.
-	created, err := request.Objects.Create(ctx, site.NewObject{
-		ParentID:  &folder,
-		Key:       key,
-		ClassKey:  classReservation,
-		Published: true,
-		Data: map[string]any{
-			"product":   input.Slug,
-			"title":     input.Title,
-			"from_date": input.From,
-			"to_date":   input.To,
-			"days":      strconv.Itoa(input.Days),
-			"price":     input.Price,
-			"currency":  input.Currency,
-			"status":    "requested",
-		},
-	})
+	created, err := request.Objects.Create(ctx, classReservation, path, map[string]any{
+		"product":   input.Slug,
+		"title":     input.Title,
+		"from_date": input.From,
+		"to_date":   input.To,
+		"days":      strconv.Itoa(input.Days),
+		"price":     input.Price,
+		"currency":  input.Currency,
+		"status":    "requested",
+	}, site.Published())
 	if err != nil {
 		return site.FormResult{}, fmt.Errorf("create shop reservation: %w", err)
 	}
-	if _, err := request.Objects.Create(ctx, site.NewObject{
-		ParentID:  &folder,
-		Key:       key + "-kontakt",
-		ClassKey:  classReservationContact,
-		Published: false,
-		Data: map[string]any{
-			"reservation": strconv.FormatInt(created.ID, 10),
-			"product":     input.Slug,
-			"name":        input.Name,
-			"email":       input.Email,
-			"address":     input.Address,
-		},
+	if _, err := request.Objects.Create(ctx, classReservationContact, path+"-kontakt", map[string]any{
+		"reservation": strconv.FormatInt(created.ID, 10),
+		"product":     input.Slug,
+		"name":        input.Name,
+		"email":       input.Email,
+		"address":     input.Address,
 	}); err != nil {
 		slog.ErrorContext(ctx, "shop reservation contact create failed", "error", err)
 	}

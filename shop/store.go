@@ -88,12 +88,8 @@ func newKey(name string) string {
 }
 
 // storeNew creates an object of a visitor.
-func storeNew(ctx context.Context, objects site.FormObjects, folderPath, name, classKey string, data map[string]any) (site.CreatedObject, error) {
-	folder, err := objects.EnsureFolder(ctx, folderPath)
-	if err != nil {
-		return site.CreatedObject{}, fmt.Errorf("ensure folder %s: %w", folderPath, err)
-	}
-	return objects.Create(ctx, site.NewObject{ParentID: &folder, Key: newKey(name), ClassKey: classKey, Data: data})
+func storeNew(ctx context.Context, objects site.Objects, folderPath, name, classKey string, data map[string]any) (site.CreatedObject, error) {
+	return objects.Create(ctx, classKey, folderPath+"/"+newKey(name), data)
 }
 
 // lockStore runs one request after the other for the same name.

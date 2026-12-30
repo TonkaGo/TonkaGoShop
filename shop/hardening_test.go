@@ -52,8 +52,8 @@ func checkoutRequest(objects *objectsFake, values url.Values) site.DocumentFormR
 	return site.DocumentFormRequest{Objects: objects, RequestPath: "/shop/bestellung", Values: form}
 }
 
-func createdOf(objects *objectsFake, classKey string) []site.NewObject {
-	var found []site.NewObject
+func createdOf(objects *objectsFake, classKey string) []createdFake {
+	var found []createdFake
 	for _, created := range objects.Created {
 		if created.ClassKey == classKey {
 			found = append(found, created)

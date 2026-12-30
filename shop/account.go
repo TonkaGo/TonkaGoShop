@@ -248,7 +248,7 @@ func signIn(ctx context.Context, request site.DocumentFormRequest) (site.FormRes
 	}
 	data := maps.Clone(customer.Data)
 	data["last_login"] = now
-	if err := request.Objects.Update(ctx, customer.ID, data); err != nil {
+	if err := request.Objects.Replace(ctx, customer.ID, data); err != nil {
 		return site.FormResult{}, fmt.Errorf("sign in: %w", err)
 	}
 	return signedIn(request, customer.ID), nil
@@ -294,7 +294,7 @@ func saveProfile(ctx context.Context, request site.DocumentFormRequest, account 
 }
 
 // changeAccount edits the stored customer record.
-func changeAccount(ctx context.Context, objects site.FormObjects, id int64, change func(map[string]any)) error {
+func changeAccount(ctx context.Context, objects site.Objects, id int64, change func(map[string]any)) error {
 	unlock, err := lockStore(ctx, "customer:"+strconv.FormatInt(id, 10))
 	if err != nil {
 		return err
@@ -311,7 +311,7 @@ func changeAccount(ctx context.Context, objects site.FormObjects, id int64, chan
 			delete(data, key)
 		}
 	}
-	if err := objects.Update(ctx, id, data); err != nil {
+	if err := objects.Replace(ctx, id, data); err != nil {
 		return fmt.Errorf("save shop customer: %w", err)
 	}
 	return nil
