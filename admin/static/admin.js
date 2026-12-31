@@ -361,6 +361,7 @@
     var countrySelect = document.createElement("select");
     countrySelect.name = prefix + "_country";
     countrySelect.className = "address-country-select";
+    countrySelect.dataset.studioSelect = "";
     var empty = document.createElement("option");
     empty.value = "";
     empty.textContent = t("– please choose –");
@@ -1300,6 +1301,7 @@
         input = group;
       } else if (f.type === "select") {
         input = document.createElement("select");
+        input.dataset.studioSelect = "";
         f.options.forEach(function (opt) {
           var option = document.createElement("option");
           option.value = opt[0];
