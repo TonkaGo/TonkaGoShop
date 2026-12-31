@@ -43,19 +43,21 @@ database of its own.
 
 ## Install
 
-### 1. Register
+### 1. Add the bundle
 
-```go
-import shop "github.com/TonkaGo/TonkaGoShop"
+In a project that started from the [Skeleton](https://github.com/TonkaGo/skeleton):
 
-tonkago.Run(os.Args[1:], os.Stdout,
-	tonkago.WithBundle(shop.Bundle()),
-)
+```bash
+tonkago require shop
+bash scripts/update.sh
 ```
 
-Rebuild the application and run `tonkago translations install`. Templates, styles,
-scripts, page controllers and bricks are part of the bundle. Nothing is copied
-into your project.
+The [project tool](https://github.com/TonkaGo/TonkaGoCore/blob/main/docs/project-tool.md) adds the matching version, registers the bundle and prepares
+its database. Templates, styles, scripts, page controllers and
+bricks are part of the bundle. Nothing is copied into your project.
+
+Without this tool, register `shop.Bundle()` from
+`github.com/TonkaGo/TonkaGoShop` with `tonkago.WithBundle` and run `tonkago translations install`.
 
 ### 2. Set up
 
@@ -108,7 +110,7 @@ the bundle. See [Build your own layout](docs/custom-layout.md).
 
 1. Choose **Remove pages** under **Shop > Setup**. It deletes only the shop pages and
    mail documents. If you put a page of your own below them, move it first.
-2. Remove `WithBundle(shop.Bundle())` and the module, then rebuild.
+2. Run `tonkago remove shop` and `bash scripts/update.sh`.
 
 Products, orders, customers, classes and folders stay, and so do shop bricks on your
 pages. The shop never deletes them. Delete them yourself in Studio if you no longer
@@ -153,6 +155,6 @@ This deployment serves one shared shop catalog. To allow roles scoped to its web
 ## Texts and Studio controls
 
 The texts are delivered in five languages and appear in Studio under **Translations** as **Bundle · shop**.
-[Bundle translations](https://tonkago.github.io/TonkaGoDocs/Core/bundles/#bundle-translations) explains how to install and edit them.
+[Bundle translations](https://docs.tonkago.com/Core/bundles/#bundle-translations) explains how to install and edit them.
 Update Studio together with this bundle, because the pages use its
-[controls](https://tonkago.github.io/TonkaGoDocs/Studio/sdk-ui/#controls-in-bundle-pages).
+[controls](https://docs.tonkago.com/Studio/sdk-ui/#controls-in-bundle-pages).
