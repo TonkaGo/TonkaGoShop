@@ -614,7 +614,7 @@ The mails work like the pages. Put `shop-order-confirm.html`, `shop-order-status
 `Translate "…" "shop"` uses the texts of the bundle in five languages. Editors can change them in
 Studio under **Translations**. Do the same with your own texts, so that `Continue to delivery` also
 appears in the language of the visitor. See
-[Translations](https://tonkago.github.io/TonkaGoDocs/Core/translations/).
+[Translations](https://docs.tonkago.com/Core/translations/).
 
 ## Limits
 

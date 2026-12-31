@@ -35,7 +35,7 @@ only its own title, stock or price. The product page offers the variants for sel
 the catalog shows the product once.
 
 With the PIM bundle you create all combinations at once. See
-[Create variants](https://tonkago.github.io/TonkaGoDocs/PIM/guide/#create-variants).
+[Create variants](https://docs.tonkago.com/PIM/guide/#create-variants).
 
 ## Rental
 
