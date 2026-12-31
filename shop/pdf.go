@@ -72,7 +72,7 @@ func (d *pdfDocument) bytes() []byte {
 	object(fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", strings.Join(kids, " "), len(kids)))
 	object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
 	object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
-	object(fmt.Sprintf("<< /Title (%s) /Producer (TonkaGo Shop) >>", pdfEscape(winAnsi(d.title))))
+	object(fmt.Sprintf("<< /Title (%s) /Producer (TonkaGoShop) >>", pdfEscape(winAnsi(d.title))))
 	for i, page := range d.pages {
 		var packed bytes.Buffer
 		writer := zlib.NewWriter(&packed)
