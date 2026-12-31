@@ -1,3 +1,7 @@
+## Unreleased
+
+- The selects for orders and reservations and in all dialogs of the shop use the component of the Studio.
+
 ## 2026.12.0
 
 First stable version, together with Core and Studio 2026.12.0, which it needs.
