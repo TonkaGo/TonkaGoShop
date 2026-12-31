@@ -1,3 +1,7 @@
+## 2026.12.2-beta
+
+- **Overview**, **Setup** and **Features**: messages appear as a popup of the Studio.
+
 ## 2026.12.1
 
 - The selects for orders and reservations and in all dialogs of the shop use the component of the Studio.
