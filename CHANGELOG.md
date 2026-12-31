@@ -1,4 +1,4 @@
-## Unreleased
+## 2026.12.1
 
 - The selects for orders and reservations and in all dialogs of the shop use the component of the Studio.
 
